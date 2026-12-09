@@ -7,8 +7,8 @@
 | 02 | DONE | unit + integration (single site, multisite) in CI | Migration framework, provisioning, uninstall policy (ADR-0011) |
 | 03 | DONE | unit + integration in CI | Money, variable symbol, order status, clock, IDs (ADR-0012) |
 | 04 | DONE | unit + integration (single site, multisite) in CI | Roles and capabilities (ADR-0013), admin menu, settings, migration notice |
-| 05 | READY | — | Phase file awaiting user approval |
-| 06 | BLOCKED | — | — |
+| 05 | DONE | unit + integration (single site, multisite) in CI | Events: lifecycle (ADR-0014), `sd_events` table, repository with optimistic locking, admin list/form |
+| 06 | READY | — | — |
 | 07 | BLOCKED | — | — |
 | 08 | BLOCKED | — | — |
 | 09 | BLOCKED | — | — |

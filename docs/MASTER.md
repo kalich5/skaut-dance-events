@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 05 — Events**
-Status: READY (phase file awaiting user approval)
-File: `docs/phases/05-events.md`
+**Phase 06 — Hall Templates**
+Status: READY (needs detailing and approval)
+File: `docs/phases/06-hall-templates.md`
 
 ## Supported Platform and Compatibility
 
