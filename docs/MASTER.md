@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 04 — Admin Framework**
-Status: IN PROGRESS (approved)
-File: `docs/phases/04-admin-framework.md`
+**Phase 05 — Events**
+Status: READY (phase file to be completed and approved)
+File: `docs/phases/05-events.md`
 
 ## Supported Platform and Compatibility
 
