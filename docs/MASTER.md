@@ -20,7 +20,7 @@ loads only the context needed for the current task.
 
 ## Current phase
 **Phase 03 — Domain Foundation**
-Status: READY (phase file awaiting user approval)
+Status: IN PROGRESS (approved)
 File: `docs/phases/03-domain-foundation.md`
 
 ## Supported Platform and Compatibility

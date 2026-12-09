@@ -13,7 +13,10 @@
 	<arg name="parallel" value="8"/>
 
 	<config name="testVersion" value="8.3-"/>
-	<rule ref="PHPCompatibilityWP"/>
+	<rule ref="PHPCompatibilityWP">
+		<!-- False positive: treats `$this` in enum methods as a plain function. -->
+		<exclude name="PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext"/>
+	</rule>
 
 	<config name="minimum_wp_version" value="7.0"/>
 	<rule ref="WordPress">

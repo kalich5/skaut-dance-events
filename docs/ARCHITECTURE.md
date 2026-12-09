@@ -56,3 +56,23 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   drops tables and the version only where the site option
   `skaut_dance_events_delete_data_on_uninstall` is true (default false; admin
   toggle in phase 04). Tables to drop come from `Migration::tables()`.
+
+## Domain and application (ADR-0003, ADR-0012)
+- **`Domain`** holds value objects and rules: `Money\Money` and
+  `Money\Currency` (integer minor units, CZK only), `Payment\Variable_Symbol`,
+  `Order\Order_Status` (transitions of requirement 06), `Shared\Entity_Id`
+  (one subclass per entity, added with the entity) and `Shared\Domain_Exception`
+  (base of all rule violations). It uses no WordPress functions and no globals;
+  unit tests load it without WordPress.
+- **`Application`** holds use cases and the interfaces they need, e.g. `Clock`
+  (site timezone; `Infrastructure\WordPress\WordPress_Clock` in production).
+  Domain code receives times as arguments.
+- **Repositories**: interfaces in `Application`, implementations in
+  `Infrastructure\Persistence` built on `Table_Names` and prepared SQL. They act
+  on the current site only (ADR-0001).
+- **Use cases** validate input and load prices, availability and states from
+  repositories; client-supplied business values are never trusted (ADR-0003).
+- **Money in the database**: `BIGINT UNSIGNED` minor units + `CHAR(3)` currency
+  code.
+- Entities (Event, Hall, Order, …) are added by the phases that first use them,
+  together with their tables (ADR-0011).
