@@ -2,7 +2,7 @@
 
 | Phase | Status | Tests | Notes |
 |---|---|---|---|
-| 00 | READY | — | Repository audit |
+| 00 | IN PROGRESS | — | Audit report written (`docs/audit/00-repository-audit.md`); awaiting user review |
 | 01 | BLOCKED | — | — |
 | 02 | BLOCKED | — | — |
 | 03 | BLOCKED | — | — |

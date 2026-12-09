@@ -20,7 +20,7 @@ loads only the context needed for the current task.
 
 ## Current phase
 **Phase 00 — Repository Audit**
-Status: READY
+Status: IN PROGRESS (audit report awaiting user review)
 File: `docs/phases/00-repository-audit.md`
 
 ## Supported Platform and Compatibility

@@ -11,6 +11,7 @@ Read:
 
 Relevant requirements:
 - `docs/requirements/01-project-scope.md`
+- `docs/requirements/14-testing-and-compatibility.md`
 
 Also inspect relevant source code, tests and ADRs.
 

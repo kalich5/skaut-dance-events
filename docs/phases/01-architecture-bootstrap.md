@@ -14,6 +14,7 @@ Relevant requirements:
 - `docs/requirements/02-domain-model.md`
 - `docs/requirements/12-security-and-gdpr.md`
 - `docs/requirements/13-accessibility-and-performance.md`
+- `docs/requirements/14-testing-and-compatibility.md`
 
 Also inspect relevant source code, tests and ADRs.
 
