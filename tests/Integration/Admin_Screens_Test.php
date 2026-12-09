@@ -28,10 +28,13 @@ use WPDieException;
 final class Admin_Screens_Test extends WP_UnitTestCase {
 
 	/**
-	 * Installs the plugin roles.
+	 * Loads the admin API, which WordPress loads only on admin requests, and installs the plugin roles.
 	 */
 	public function set_up(): void {
 		parent::set_up();
+
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/template.php';
 
 		( new Role_Installer() )->provision();
 	}
@@ -111,11 +114,11 @@ final class Admin_Screens_Test extends WP_UnitTestCase {
 		$this->assertSame( 'sd_manage_settings', $settings->option_page_capability() );
 
 		update_option( Uninstaller::DELETE_DATA_OPTION, '1' );
-		$this->assertTrue( get_option( Uninstaller::DELETE_DATA_OPTION ) );
+		$this->assertTrue( (bool) get_option( Uninstaller::DELETE_DATA_OPTION ) );
 		update_option( Uninstaller::DELETE_DATA_OPTION, 'malicious<script>' );
-		$this->assertFalse( get_option( Uninstaller::DELETE_DATA_OPTION ), 'Only a checked checkbox enables deletion.' );
+		$this->assertFalse( (bool) get_option( Uninstaller::DELETE_DATA_OPTION ), 'Only a checked checkbox enables deletion.' );
 		update_option( Uninstaller::DELETE_DATA_OPTION, '' );
-		$this->assertFalse( get_option( Uninstaller::DELETE_DATA_OPTION ) );
+		$this->assertFalse( (bool) get_option( Uninstaller::DELETE_DATA_OPTION ) );
 	}
 
 	/**

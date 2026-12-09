@@ -70,9 +70,10 @@ final class Role_Installer_Test extends WP_UnitTestCase {
 	 */
 	public function test_lazy_check(): void {
 		$installer = new Role_Installer();
+		$installer->uninstall();
 
 		$installer->maybe_provision();
-		$this->assertNotNull( get_role( 'sd_event_manager' ) );
+		$this->assertNotNull( get_role( 'sd_event_manager' ), 'An outdated site is updated.' );
 
 		remove_role( 'sd_event_manager' );
 		$installer->maybe_provision();
