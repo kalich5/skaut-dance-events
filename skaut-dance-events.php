@@ -9,7 +9,6 @@
  * License:           MIT
  * License URI:       https://opensource.org/licenses/MIT
  * Text Domain:       skaut-dance-events
- * Domain Path:       /languages
  *
  * @package skaut-dance-events
  */

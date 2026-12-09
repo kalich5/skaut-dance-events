@@ -2,7 +2,7 @@
 Contributors: kalich5
 Tags: events, tickets, seating, reservations, bank transfer
 Requires at least: 7.0
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 8.3
 Stable tag: 0.1.0
 License: MIT
