@@ -6,7 +6,7 @@
 | 01 | DONE | unit + integration (single site, multisite) in CI | Skeleton, tooling, CI; see `docs/TESTING.md` |
 | 02 | DONE | unit + integration (single site, multisite) in CI | Migration framework, provisioning, uninstall policy (ADR-0011) |
 | 03 | DONE | unit + integration in CI | Money, variable symbol, order status, clock, IDs (ADR-0012) |
-| 04 | READY | — | Phase file awaiting user approval |
+| 04 | IN PROGRESS | unit + integration (single site, multisite) in CI | Roles and capabilities (ADR-0013), admin menu, settings, migration notice |
 | 05 | BLOCKED | — | — |
 | 06 | BLOCKED | — | — |
 | 07 | BLOCKED | — | — |

@@ -10,6 +10,7 @@
 declare( strict_types = 1 );
 
 use SkautDance\Events\Infrastructure\Database\Migrations;
+use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Lifecycle\Uninstaller;
 
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
@@ -18,4 +19,4 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 
 require_once __DIR__ . '/autoload.php';
 
-( new Uninstaller( Migrations::shipped() ) )->uninstall();
+( new Uninstaller( Migrations::shipped(), new Role_Installer() ) )->uninstall();

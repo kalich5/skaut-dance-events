@@ -31,8 +31,8 @@ Relevant ADRs: ADR-0001, ADR-0008, ADR-0011.
 ## Deliverables
 
 ### 1. Capabilities and roles
-- `Admin\Capability` — backed enum of the nine `sd_*` capabilities.
-- `Admin\Roles` — the matrix: role slug → capabilities. Roles:
+- `Application\Capability` — backed enum of the nine `sd_*` capabilities.
+- `Application\Roles` — the matrix: role slug → capabilities. Roles:
   `sd_event_manager`, `sd_payment_manager`, `sd_checkin_manager`, `sd_viewer`
   (each also gets `read` for the dashboard); the WordPress `administrator` role
   gets all `sd_*` capabilities. Display names translatable.

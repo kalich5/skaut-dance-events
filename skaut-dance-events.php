@@ -15,12 +15,18 @@
 
 declare( strict_types = 1 );
 
+use SkautDance\Events\Admin\Admin_Hooks;
+use SkautDance\Events\Admin\Menu;
+use SkautDance\Events\Admin\Migration_Error_Notice;
+use SkautDance\Events\Admin\Settings_Screen;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Hooks;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
+use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Lifecycle\Schema_Site_Provisioner;
+use SkautDance\Events\Lifecycle\Site_Provisioners;
 use SkautDance\Events\Lifecycle\Site_Tables;
 use SkautDance\Events\Plugin;
 
@@ -35,13 +41,17 @@ require_once __DIR__ . '/autoload.php';
 ( static function (): void {
 	$migrations = Migrations::shipped();
 	$migrator   = new Migrator( $migrations );
+	$roles      = new Role_Installer();
+	$settings   = new Settings_Screen();
 
 	( new Plugin(
 		__FILE__,
 		new WordPress_Hooks(),
-		new Activator( new Schema_Site_Provisioner( $migrator ), plugin_basename( __FILE__ ) ),
+		new Activator( new Site_Provisioners( new Schema_Site_Provisioner( $migrator ), $roles ), plugin_basename( __FILE__ ) ),
 		new Deactivator(),
 		$migrator,
-		new Site_Tables( $migrations )
+		new Site_Tables( $migrations ),
+		$roles,
+		new Admin_Hooks( new Menu( $settings ), $settings, new Migration_Error_Notice() )
 	) )->register();
 } )();

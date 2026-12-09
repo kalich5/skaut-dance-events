@@ -14,7 +14,7 @@ use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Database\Table_Names;
 
 /**
- * Removes the plugin's data when it is deleted: tables only on an explicit per-site setting (ADR-0011).
+ * Removes the plugin's roles and options, and its tables only on an explicit per-site setting (ADR-0011, ADR-0013).
  */
 final class Uninstaller {
 
@@ -23,9 +23,13 @@ final class Uninstaller {
 	/**
 	 * Constructs the uninstaller.
 	 *
-	 * @param Migrations $migrations The migrations, which know the plugin's tables.
+	 * @param Migrations     $migrations     The migrations, which know the plugin's tables.
+	 * @param Role_Installer $role_installer Removes the plugin roles and capabilities.
 	 */
-	public function __construct( private readonly Migrations $migrations ) {}
+	public function __construct(
+		private readonly Migrations $migrations,
+		private readonly Role_Installer $role_installer
+	) {}
 
 	/**
 	 * Uninstalls the plugin from the site, or from every site of a network.
@@ -61,6 +65,7 @@ final class Uninstaller {
 	private function uninstall_site(): void {
 		delete_option( Migrator::LOCK_OPTION );
 		delete_option( Migrator::ERROR_OPTION );
+		$this->role_installer->uninstall();
 
 		if ( ! (bool) get_option( self::DELETE_DATA_OPTION, false ) ) {
 			// Tables are kept, so the schema version stays for a later reinstall.

@@ -11,6 +11,7 @@ namespace SkautDance\Events\Tests\Integration;
 
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
+use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Lifecycle\Uninstaller;
 use SkautDance\Events\Tests\Integration\Fixtures\Create_Table_Migration;
 
@@ -46,7 +47,7 @@ final class Uninstaller_Test extends Database_Test_Case {
 
 		update_option( Migrator::ERROR_OPTION, array( 'version' => 1 ) );
 
-		( new Uninstaller( $this->migrations ) )->uninstall();
+		( new Uninstaller( $this->migrations, new Role_Installer() ) )->uninstall();
 
 		$this->assertTrue( $this->table_exists( $wpdb->prefix . 'sd_fixture_a' ) );
 		$this->assertSame( 1, (int) get_option( Migrator::VERSION_OPTION ) );
@@ -61,7 +62,7 @@ final class Uninstaller_Test extends Database_Test_Case {
 
 		update_option( Uninstaller::DELETE_DATA_OPTION, true );
 
-		( new Uninstaller( $this->migrations ) )->uninstall();
+		( new Uninstaller( $this->migrations, new Role_Installer() ) )->uninstall();
 
 		$this->assertFalse( $this->table_exists( $wpdb->prefix . 'sd_fixture_a' ) );
 		$this->assertFalse( get_option( Migrator::VERSION_OPTION ) );

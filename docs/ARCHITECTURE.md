@@ -19,9 +19,9 @@ Root namespace `SkautDance\Events\` → `src/`. File names follow PSR-4
 | Namespace | Responsibility | May depend on |
 |---|---|---|
 | `Domain` | Entities, value objects, domain rules (money, states, symbols). | nothing |
-| `Application` | Use cases, transactions, repository and service interfaces. | `Domain` |
+| `Application` | Use cases, transactions, repository and service interfaces, capabilities and roles. | `Domain` |
 | `Infrastructure` | Persistence (`$wpdb`, `{$wpdb->prefix}sd_*` tables), WordPress integration, email, QR, CSV. | `Application`, `Domain` |
-| `Admin` | Admin screens. | `Application`, `Domain` |
+| `Admin` | Admin screens, menu, notices. | `Application`, `Domain`; option names from `Infrastructure`/`Lifecycle` |
 | `Rest` | REST controllers and permission callbacks. | `Application`, `Domain` |
 | `Public` | Public pages, hall map, checkout UI. | `Application`, `Domain` |
 | `Lifecycle` | Activation, deactivation, site provisioning (ADR-0008). | `Application`, `Infrastructure` |
@@ -76,3 +76,18 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   code.
 - Entities (Event, Hall, Order, …) are added by the phases that first use them,
   together with their tables (ADR-0011).
+
+## Admin, roles and capabilities (ADR-0013)
+- **Capabilities** are `Application\Capability` (`sd_*`); the role matrix is
+  `Application\Roles` (requirement 12). Code checks capabilities, never roles.
+- **Roles** are stored per site. `Lifecycle\Role_Installer` installs them during
+  site provisioning (activation, new site) and lazily on `plugins_loaded` when
+  `skaut_dance_events_roles_version` is behind `Roles::VERSION` — bump it with
+  every matrix change. Uninstall removes the roles and all `sd_*` capabilities.
+- **Screens** implement `Admin\Screen`; `Admin\Menu` adds the ones the current
+  user may open under one "Dance Events" menu, whose top-level entry is the
+  first accessible screen. Each screen checks its capability again in
+  `render()` and escapes all output. New screens are passed to `Menu` in the
+  plugin file.
+- **Settings** use the Settings API (nonce, `options.php`) with
+  `option_page_capability_*` set to `sd_manage_settings`.

@@ -9,9 +9,11 @@ declare( strict_types = 1 );
 
 namespace SkautDance\Events\Tests\Integration;
 
+use SkautDance\Events\Admin\Menu;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
+use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Lifecycle\Site_Tables;
 use SkautDance\Events\Plugin;
 use WP_UnitTestCase;
@@ -49,16 +51,20 @@ final class Plugin_Loading_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that the loaded plugin hooked the lazy schema check and the table drop on site deletion.
+	 * Tests that the loaded plugin hooked the lazy schema and roles checks, the table drop on site deletion and the admin menu.
 	 */
 	public function test_schema_hooks_are_registered(): void {
-		$lazy_check = $this->find_callback( 'plugins_loaded', 10 );
+		$lazy_check = $this->find_callback( 'plugins_loaded', 10, Migrator::class );
+		$lazy_roles = $this->find_callback( 'plugins_loaded', 10, Role_Installer::class );
 		$site_drop  = $this->find_callback( 'wpmu_drop_tables', 10 );
+		$menu       = $this->find_callback( 'admin_menu', 10 );
 
 		$this->assertInstanceOf( Migrator::class, $lazy_check[0] );
 		$this->assertSame( 'migrate', $lazy_check[1] );
 		$this->assertInstanceOf( Site_Tables::class, $site_drop[0] );
 		$this->assertSame( 'add_to_dropped_tables', $site_drop[1] );
+		$this->assertSame( 'maybe_provision', $lazy_roles[1] );
+		$this->assertInstanceOf( Menu::class, $menu[0] );
 	}
 
 	/**
@@ -78,16 +84,17 @@ final class Plugin_Loading_Test extends WP_UnitTestCase {
 	 *
 	 * @param string $hook     The hook name.
 	 * @param int    $priority The priority.
+	 * @param string $class    The class of the callback object, or any plugin class.
 	 *
 	 * @return array{0: object, 1: string}
 	 */
-	private function find_callback( string $hook, int $priority ): array {
+	private function find_callback( string $hook, int $priority, string $class = 'SkautDance\\Events\\' ): array {
 		global $wp_filter;
 
 		foreach ( $wp_filter[ $hook ]->callbacks[ $priority ] ?? array() as $registered ) {
 			$function = $registered['function'];
 
-			if ( is_array( $function ) && is_object( $function[0] ) && str_starts_with( $function[0]::class, 'SkautDance\\Events\\' ) ) {
+			if ( is_array( $function ) && is_object( $function[0] ) && str_starts_with( $function[0]::class, $class ) ) {
 				return array( $function[0], (string) $function[1] );
 			}
 		}

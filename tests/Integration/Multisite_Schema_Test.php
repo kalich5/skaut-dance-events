@@ -12,6 +12,7 @@ namespace SkautDance\Events\Tests\Integration;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Lifecycle\Activator;
+use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Lifecycle\Schema_Site_Provisioner;
 use SkautDance\Events\Lifecycle\Site_Tables;
 use SkautDance\Events\Lifecycle\Uninstaller;
@@ -110,7 +111,7 @@ final class Multisite_Schema_Test extends Database_Test_Case {
 		$this->activator->activate( true );
 		update_blog_option( $opted_in, Uninstaller::DELETE_DATA_OPTION, true );
 
-		( new Uninstaller( $this->migrations ) )->uninstall();
+		( new Uninstaller( $this->migrations, new Role_Installer() ) )->uninstall();
 
 		$this->assertFalse( $this->table_exists( $this->table( $opted_in ) ) );
 		$this->assertTrue( $this->table_exists( $this->table( $opted_out ) ) );

@@ -10,10 +10,15 @@ declare( strict_types = 1 );
 namespace SkautDance\Events\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use SkautDance\Events\Admin\Admin_Hooks;
+use SkautDance\Events\Admin\Menu;
+use SkautDance\Events\Admin\Migration_Error_Notice;
+use SkautDance\Events\Admin\Settings_Screen;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
+use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Lifecycle\Schema_Site_Provisioner;
 use SkautDance\Events\Lifecycle\Site_Tables;
 use SkautDance\Events\Plugin;
@@ -37,7 +42,12 @@ final class Plugin_Test extends TestCase {
 		$site_tables = new Site_Tables( $migrations );
 		$activator   = new Activator( new Schema_Site_Provisioner( $migrator ), 'skaut-dance-events/skaut-dance-events.php' );
 		$deactivator = new Deactivator();
-		$plugin      = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables );
+		$roles       = new Role_Installer();
+		$settings    = new Settings_Screen();
+		$menu        = new Menu( $settings );
+		$notice      = new Migration_Error_Notice();
+		$admin       = new Admin_Hooks( $menu, $settings, $notice );
+		$plugin      = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin );
 
 		$plugin->register();
 
@@ -96,9 +106,18 @@ final class Plugin_Test extends TestCase {
 					'priority'      => 10,
 					'accepted_args' => 1,
 				),
+				array(
+					'callback'      => array( $roles, 'maybe_provision' ),
+					'priority'      => 10,
+					'accepted_args' => 1,
+				),
 			),
 			$hooks->actions['plugins_loaded']
 		);
-		$this->assertCount( 4, $hooks->actions, 'No other hooks are registered.' );
+		$this->assertSame( array( $menu, 'register' ), $hooks->actions['admin_menu'][0]['callback'] );
+		$this->assertSame( array( $settings, 'register_settings' ), $hooks->actions['admin_init'][0]['callback'] );
+		$this->assertSame( array( $settings, 'option_page_capability' ), $hooks->actions[ 'option_page_capability_' . Settings_Screen::OPTION_GROUP ][0]['callback'] );
+		$this->assertSame( array( $notice, 'render' ), $hooks->actions['admin_notices'][0]['callback'] );
+		$this->assertCount( 8, $hooks->actions, 'No other hooks are registered.' );
 	}
 }
