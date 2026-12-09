@@ -87,9 +87,8 @@ Relevant ADRs: ADR-0003, ADR-0005, ADR-0006, ADR-0011.
   class).
 - Integration: `WordPress_Clock` returns the site timezone
   (`timezone_string` option).
-- PHPStan level 8 must also confirm `Domain` uses no WordPress functions
-  (checked by a unit test that scans `src/Domain` for calls to WP functions is
-  **not** added — kept as a review rule to avoid brittle tests).
+- "No WordPress functions in `src/Domain`" is a review rule; the unit tests
+  load `Domain` without WordPress, so a stray call fails them.
 
 ### 8. Documentation
 - `docs/ARCHITECTURE.md` — domain and application section (above).
