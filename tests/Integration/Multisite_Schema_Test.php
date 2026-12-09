@@ -32,6 +32,11 @@ final class Multisite_Schema_Test extends Database_Test_Case {
 	private const BASENAME = 'skaut-dance-events/skaut-dance-events.php';
 
 	/**
+	 * Above the shipped versions: the plugin itself migrates new sites of a network where it is active.
+	 */
+	private const FIXTURE_VERSION = 100;
+
+	/**
 	 * The fixture migrations.
 	 *
 	 * @var Migrations
@@ -55,7 +60,7 @@ final class Multisite_Schema_Test extends Database_Test_Case {
 			$this->markTestSkipped( 'Needs a multisite network.' );
 		}
 
-		$this->migrations = new Migrations( array( new Create_Table_Migration( 1, 'fixture_a' ) ) );
+		$this->migrations = new Migrations( array( new Create_Table_Migration( self::FIXTURE_VERSION, 'fixture_a' ) ) );
 		$this->activator  = new Activator( new Schema_Site_Provisioner( new Migrator( $this->migrations ) ), self::BASENAME );
 	}
 
@@ -69,7 +74,7 @@ final class Multisite_Schema_Test extends Database_Test_Case {
 
 		foreach ( array_merge( array( get_current_blog_id() ), $site_ids ) as $site_id ) {
 			$this->assertTrue( $this->table_exists( $this->table( (int) $site_id ) ), "Site $site_id has its table." );
-			$this->assertSame( 1, (int) get_blog_option( (int) $site_id, Migrator::VERSION_OPTION ) );
+			$this->assertSame( self::FIXTURE_VERSION, (int) get_blog_option( (int) $site_id, Migrator::VERSION_OPTION ) );
 		}
 	}
 

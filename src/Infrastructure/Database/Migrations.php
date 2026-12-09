@@ -48,7 +48,11 @@ final class Migrations {
 	 * The migrations shipped with the plugin. Each phase that needs tables appends its migration here.
 	 */
 	public static function shipped(): self {
-		return new self( array() );
+		return new self(
+			array(
+				new Migration_0001_Events(),
+			)
+		);
 	}
 
 	/**

@@ -24,6 +24,15 @@ use WP_UnitTestCase;
 abstract class Database_Test_Case extends WP_UnitTestCase {
 
 	/**
+	 * Starts every test unmigrated: the plugin migrates the main site with the shipped migrations when it loads.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+
+		delete_option( Migrator::VERSION_OPTION );
+	}
+
+	/**
 	 * Drops the tables created by fixture migrations.
 	 */
 	public function tear_down(): void {

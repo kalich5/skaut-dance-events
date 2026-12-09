@@ -11,9 +11,12 @@ namespace SkautDance\Events\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use SkautDance\Events\Admin\Admin_Hooks;
+use SkautDance\Events\Admin\Event_Actions;
+use SkautDance\Events\Admin\Events_Screen;
 use SkautDance\Events\Admin\Menu;
 use SkautDance\Events\Admin\Migration_Error_Notice;
 use SkautDance\Events\Admin\Settings_Screen;
+use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Lifecycle\Activator;
@@ -22,6 +25,8 @@ use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Lifecycle\Schema_Site_Provisioner;
 use SkautDance\Events\Lifecycle\Site_Tables;
 use SkautDance\Events\Plugin;
+use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
+use SkautDance\Events\Tests\Unit\Event\In_Memory_Event_Repository;
 
 /**
  * Tests the wiring of the plugin without WordPress.
@@ -44,9 +49,11 @@ final class Plugin_Test extends TestCase {
 		$deactivator = new Deactivator();
 		$roles       = new Role_Installer();
 		$settings    = new Settings_Screen();
-		$menu        = new Menu( $settings );
+		$events      = new In_Memory_Event_Repository();
+		$menu        = new Menu( new Events_Screen( $events ), $settings );
 		$notice      = new Migration_Error_Notice();
-		$admin       = new Admin_Hooks( $menu, $settings, $notice );
+		$actions     = new Event_Actions( new Event_Service( $events, new Fixed_Clock( new \DateTimeImmutable() ) ) );
+		$admin       = new Admin_Hooks( $menu, $settings, $notice, $actions );
 		$plugin      = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin );
 
 		$plugin->register();
@@ -118,6 +125,14 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $settings, 'register_settings' ), $hooks->actions['admin_init'][0]['callback'] );
 		$this->assertSame( array( $settings, 'option_page_capability' ), $hooks->actions[ 'option_page_capability_' . Settings_Screen::OPTION_GROUP ][0]['callback'] );
 		$this->assertSame( array( $notice, 'render' ), $hooks->actions['admin_notices'][0]['callback'] );
-		$this->assertCount( 8, $hooks->actions, 'No other hooks are registered.' );
+		foreach ( array(
+			Event_Actions::SAVE   => 'handle_save',
+			Event_Actions::STATUS => 'handle_status',
+			Event_Actions::DELETE => 'handle_delete',
+		) as $action => $method ) {
+			$this->assertSame( array( $actions, $method ), $hooks->actions[ 'admin_post_' . $action ][0]['callback'] );
+		}
+
+		$this->assertCount( 11, $hooks->actions, 'No other hooks are registered.' );
 	}
 }

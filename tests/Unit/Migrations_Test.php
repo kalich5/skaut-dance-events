@@ -22,7 +22,7 @@ use SkautDance\Events\Infrastructure\Database\Migrations;
 final class Migrations_Test extends TestCase {
 
 	/**
-	 * Tests an empty list, which the plugin ships until the first feature table.
+	 * Tests an empty list, e.g. before the first feature table.
 	 */
 	public function test_empty(): void {
 		$migrations = new Migrations( array() );
@@ -30,7 +30,14 @@ final class Migrations_Test extends TestCase {
 		$this->assertSame( 0, $migrations->latest_version() );
 		$this->assertSame( array(), $migrations->pending( 0 ) );
 		$this->assertSame( array(), $migrations->tables() );
-		$this->assertSame( 0, Migrations::shipped()->latest_version() );
+	}
+
+	/**
+	 * Tests the migrations the plugin ships.
+	 */
+	public function test_shipped(): void {
+		$this->assertSame( 1, Migrations::shipped()->latest_version() );
+		$this->assertSame( array( 'events' ), Migrations::shipped()->tables() );
 	}
 
 	/**

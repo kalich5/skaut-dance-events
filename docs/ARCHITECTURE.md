@@ -91,3 +91,21 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   plugin file.
 - **Settings** use the Settings API (nonce, `options.php`) with
   `option_page_capability_*` set to `sd_manage_settings`.
+
+## Persistence and events (ADR-0014)
+- **Repositories** (`Infrastructure\Persistence\Wpdb_*`) take `$wpdb` and name
+  tables through `Table_Names` on every call, so they follow `switch_to_blog()`.
+  Table names go through the `%i` placeholder; every value is prepared.
+- **Times** are `DATETIME` in UTC; conversion to the site timezone happens only
+  in the admin (input `datetime-local`, display `wp_date`).
+- **Optimistic locking**: rows that admins edit carry `version`; updates use
+  `WHERE id = … AND version = …` and raise `Application\Concurrent_Modification`
+  when no row matched. Missing records raise `Application\Not_Found`.
+- **Admin forms** post to `admin-post.php` (`admin_post_*`), check the
+  capability and a nonce bound to the action and record ID, then redirect
+  (POST/redirect/GET) with a message or error code in the URL. Rejected input
+  is kept for five minutes in a per-user transient to refill the form.
+- **Events**: `Domain\Event` (`Event`, `Event_Data`, `Event_Status`),
+  `Application\Event` (`Event_Repository`, `Event_Service`), table `sd_events`
+  (migration 1), admin `Admin\Events_Screen` (top-level menu entry),
+  `Admin\Event_List_Table`, `Admin\Event_Actions`.

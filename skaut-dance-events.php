@@ -16,11 +16,16 @@
 declare( strict_types = 1 );
 
 use SkautDance\Events\Admin\Admin_Hooks;
+use SkautDance\Events\Admin\Event_Actions;
+use SkautDance\Events\Admin\Events_Screen;
 use SkautDance\Events\Admin\Menu;
 use SkautDance\Events\Admin\Migration_Error_Notice;
 use SkautDance\Events\Admin\Settings_Screen;
+use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
+use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Hooks;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
@@ -43,6 +48,7 @@ require_once __DIR__ . '/autoload.php';
 	$migrator   = new Migrator( $migrations );
 	$roles      = new Role_Installer();
 	$settings   = new Settings_Screen();
+	$events     = new Wpdb_Event_Repository( $GLOBALS['wpdb'] );
 
 	( new Plugin(
 		__FILE__,
@@ -52,6 +58,11 @@ require_once __DIR__ . '/autoload.php';
 		$migrator,
 		new Site_Tables( $migrations ),
 		$roles,
-		new Admin_Hooks( new Menu( $settings ), $settings, new Migration_Error_Notice() )
+		new Admin_Hooks(
+			new Menu( new Events_Screen( $events ), $settings ),
+			$settings,
+			new Migration_Error_Notice(),
+			new Event_Actions( new Event_Service( $events, new WordPress_Clock() ) )
+		)
 	) )->register();
 } )();

@@ -22,11 +22,13 @@ final class Admin_Hooks {
 	 * @param Menu                   $menu     The admin menu.
 	 * @param Settings_Screen        $settings The settings screen.
 	 * @param Migration_Error_Notice $notice   The migration error notice.
+	 * @param Event_Actions          $events   The event form handlers.
 	 */
 	public function __construct(
 		private readonly Menu $menu,
 		private readonly Settings_Screen $settings,
-		private readonly Migration_Error_Notice $notice
+		private readonly Migration_Error_Notice $notice,
+		private readonly Event_Actions $events
 	) {}
 
 	/**
@@ -39,5 +41,8 @@ final class Admin_Hooks {
 		$hooks->add_action( 'admin_init', array( $this->settings, 'register_settings' ) );
 		$hooks->add_filter( 'option_page_capability_' . Settings_Screen::OPTION_GROUP, array( $this->settings, 'option_page_capability' ) );
 		$hooks->add_action( 'admin_notices', array( $this->notice, 'render' ) );
+		$hooks->add_action( 'admin_post_' . Event_Actions::SAVE, array( $this->events, 'handle_save' ) );
+		$hooks->add_action( 'admin_post_' . Event_Actions::STATUS, array( $this->events, 'handle_status' ) );
+		$hooks->add_action( 'admin_post_' . Event_Actions::DELETE, array( $this->events, 'handle_delete' ) );
 	}
 }
