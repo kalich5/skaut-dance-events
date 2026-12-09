@@ -9,6 +9,17 @@ MVP:
 
 Use a payment abstraction such as `PaymentProviderInterface`.
 
+CSV bank import:
+- built-in preset for the Fio banka CSV export;
+- generic import where the admin maps columns once (booking date, amount,
+  currency, variable symbol, counter-account, message, bank transaction ID) and
+  the mapping is saved per site;
+- re-importing the same file or overlapping statements must not create duplicate
+  payments (deduplicate by bank transaction ID, or by a fingerprint of the mapped
+  fields when no ID exists).
+
+Bank APIs (including Fio API) are future extensions.
+
 Matching may use variable symbol, amount, currency and available payment metadata.
 Ambiguous payments must never be auto-marked as paid.
 

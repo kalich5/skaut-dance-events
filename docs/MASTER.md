@@ -59,6 +59,7 @@ reference-only; it is not a runtime dependency.
 11. Reports and exports
 12. Security and GDPR
 13. Accessibility and performance
+14. Testing and compatibility
 
 See `docs/requirements/README.md`.
 
@@ -146,8 +147,13 @@ monitor → reconcile → close → check-in → archive → new event/year.
 - Ambiguous payments are not auto-marked paid; late, over- and underpayments are
   flagged for manual review.
 - Attendee names per ticket are optional.
+- Bank CSV import: Fio preset plus generic saved column mapping.
+- Personal data is anonymized manually by an admin; financial records are kept.
+- Network activation provisions tables for all existing and new sites.
+- Each phase file is completed and approved before the phase starts.
 
 ## Future extensions
-Bank APIs, PDF/QR tickets, waiting lists, promo codes, invoices, multilingual
-admin UI, refunds, SMS and advanced analytics are future architecture targets,
-not MVP requirements.
+Bank APIs (incl. Fio API), PDF/QR tickets, waiting lists, promo codes, invoices,
+multilingual admin UI, refunds, SMS, advanced analytics, automatic data retention
+and advanced hall editor features (multi-select, z-order, locking, touch editing)
+are future architecture targets, not MVP requirements.

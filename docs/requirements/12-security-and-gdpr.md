@@ -30,3 +30,10 @@ data minimization, authorized export, anonymization where appropriate, retention
 secure access and practical separation of personal and financial records.
 Legally required financial records must not be destroyed merely to remove personal
 data.
+
+Retention (MVP): no automatic retention period. An admin can anonymize personal
+data manually, per order or for a whole event (buyer name, email, phone, attendee
+names, guest tokens). Anonymization keeps financial records (amounts, variable
+symbols, payments, order items and states) intact, is irreversible, requires
+explicit confirmation and is refused for orders with unresolved payments (Needs
+Review). Automatic retention may be added later.
