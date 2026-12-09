@@ -74,7 +74,9 @@ Consequence: PHPUnit (WordPress integration tests), PHPStan and PHPCS cannot run
 locally today. Composer itself needs `openssl` (and practically `curl`, `zip`,
 `mbstring`). Running WordPress tests needs a database and the WP test suite.
 
-Options for phase 01 (decision needed, question P1):
+**Decided (P1): option C** — see ADR-0010.
+
+Options considered for phase 01 (question P1):
 - **A** Docker Desktop + `@wordpress/env` (PHP 8.3, WP 7.0, MySQL, Multisite in a
   container); Composer runs inside the container.
 - **B** Native: enable PHP extensions, install Composer, MariaDB/MySQL and svn.
@@ -121,7 +123,7 @@ reference pins `^6.8`).
 | R4 | Auto-cancellation racing with an incoming payment (ADR-0006). | Lock the order row during both transitions; late payment → Needs Review (ADR-0007). | 15, 20 |
 | R5 | Variable symbol sequence collisions. | Per-site/year sequence row incremented atomically inside a transaction; unique index on symbol. | 16 |
 | R6 | Hall editor complexity (even with the reduced MVP, ADR-0009) and JS tooling choice. | Decide JS stack in phase 07 file; command-based undo model. | 07 |
-| R7 | No local toolchain; validation possible only in CI. | Decide P1 before phase 01. | 01 |
+| R7 | No local toolchain; validation possible only in CI. | Accepted: CI is the authoritative validation (ADR-0010); CI must be green before merge. | 01 |
 | R8 | Network activation on large networks may time out (ADR-0008). | Batch provisioning plus lazy per-site migration. | 02 |
 | R9 | Money formatting for QR Platba/SPD (decimal amount from integer minor units). | Single money value object with tested formatting. | 03, 17 |
 | R10 | Guest token leakage. | Store only hashes, constant-time comparison, invalidate on anonymization. | 14, 30 |
@@ -142,7 +144,8 @@ Deliverables:
 - `.gitignore` and `.gitattributes` per §2.
 - GitHub Actions CI: platform check, lint (PHPCS + PHPStan), tests on PHP 8.3 +
   WP 7.0 and PHP 8.4/8.5 + latest WP, one multisite job, Plugin Check.
-- `docs/TESTING.md`; local environment per decision P1.
+- `docs/TESTING.md` describing CI as the place where tests run (ADR-0010) and
+  the optional local setup for PHPStan/PHPCS.
 - No `package.json` until a phase needs JavaScript (07/10).
 
 Acceptance criteria: CI green on all jobs; PHPCS and PHPStan clean; smoke tests
@@ -150,9 +153,9 @@ pass on single site and multisite; no business logic or database tables.
 
 ## 9. Questions for the user
 
-- **P1** Local environment for phase 01: A (Docker + wp-env), B (native) or C
-  (CI-only for WordPress tests)?
+- **P1** Local environment for phase 01 — **answered: C, tests only in CI**
+  (ADR-0010).
 - **P2** Is `kalich5/skaut-drive-documents` the intended "Skaut Documents"
-  reference repository?
+  reference repository? — **answered: yes** (recorded in requirement 14).
 - **G1–G7** Blocking specification gaps (§4), to be answered before the listed
   phase starts.

@@ -25,7 +25,8 @@ Where practical, also test current supported PHP and WordPress releases.
 
 ## Reference Repository
 
-Claude Code may inspect the existing **Skaut Documents** repository/tests in the
+Claude Code may inspect the existing **Skaut Documents** repository/tests
+(`kalich5/skaut-drive-documents`, fork of `skaut/skaut-google-drive-documents`) in the
 user's GitHub environment as a reference for WordPress test bootstrap, PHPUnit
 configuration, factories, fixtures, integration-test structure, Multisite setup,
 CI matrix and reusable testing utilities.
