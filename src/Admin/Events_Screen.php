@@ -12,10 +12,13 @@ namespace SkautDance\Events\Admin;
 use DateTimeImmutable;
 use SkautDance\Events\Application\Capability;
 use SkautDance\Events\Application\Event\Event_Repository;
+use SkautDance\Events\Application\Hall\Event_Hall_Repository;
+use SkautDance\Events\Application\Hall\Hall_Template_Repository;
 use SkautDance\Events\Domain\Event\Event;
 use SkautDance\Events\Domain\Event\Event_Data;
 use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Domain\Event\Event_Status;
+use SkautDance\Events\Domain\Hall\Event_Hall;
 
 /**
  * The Events screen: list, add/edit form, status change and delete confirmation.
@@ -29,9 +32,15 @@ final class Events_Screen implements Screen {
 	/**
 	 * Constructs the screen.
 	 *
-	 * @param Event_Repository $events The events of the current site.
+	 * @param Event_Repository         $events    The events of the current site.
+	 * @param Event_Hall_Repository    $halls     The event halls.
+	 * @param Hall_Template_Repository $templates The hall templates to choose from.
 	 */
-	public function __construct( private readonly Event_Repository $events ) {}
+	public function __construct(
+		private readonly Event_Repository $events,
+		private readonly Event_Hall_Repository $halls,
+		private readonly Hall_Template_Repository $templates
+	) {}
 
 	/**
 	 * The page slug.
@@ -138,7 +147,7 @@ final class Events_Screen implements Screen {
 		);
 		$this->render_notice( $error );
 
-		$table = new Event_List_Table( $this->events );
+		$table = new Event_List_Table( $this->events, $this->halls );
 		$table->prepare_items();
 		$table->views();
 		echo '<form method="get"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '">';
@@ -191,6 +200,7 @@ final class Events_Screen implements Screen {
 
 		if ( null !== $event ) {
 			$this->render_status( $event, $id );
+			$this->render_hall( $event, $id );
 		}
 	}
 
@@ -240,6 +250,110 @@ final class Events_Screen implements Screen {
 				esc_html__( 'Delete event', 'skaut-dance-events' )
 			);
 		}
+	}
+
+	/**
+	 * Renders the hall snapshot and, before sales, the forms to assign, reload or remove it (ADR-0018).
+	 *
+	 * @param Event $event The event.
+	 * @param int   $id    The event ID.
+	 */
+	private function render_hall( Event $event, int $id ): void {
+		$hall = $this->halls->find( new Event_Id( $id ) );
+
+		printf( '<h2>%s</h2>', esc_html__( 'Hall', 'skaut-dance-events' ) );
+
+		if ( null === $hall ) {
+			printf( '<p>%s</p>', esc_html__( 'No hall is assigned yet.', 'skaut-dance-events' ) );
+		} else {
+			$this->render_hall_summary( $hall );
+		}
+
+		if ( ! $event->status->allows_hall_change() ) {
+			printf( '<p class="description">%s</p>', esc_html__( 'The hall is locked because sales have opened.', 'skaut-dance-events' ) );
+
+			return;
+		}
+
+		$this->render_hall_forms( $event, $id, $hall );
+	}
+
+	/**
+	 * Renders the source, counts and preview of an event hall.
+	 *
+	 * @param Event_Hall $hall The hall.
+	 */
+	private function render_hall_summary( Event_Hall $hall ): void {
+		printf(
+			'<p>%s</p>',
+			esc_html(
+				sprintf(
+						/* translators: 1: template name, 2: template version, 3: number of seats, 4: number of tables */
+					__( 'Copied from "%1$s" (version %2$d): %3$d seats, %4$d tables.', 'skaut-dance-events' ),
+					$hall->template_name,
+					$hall->template_version,
+					$hall->layout->seat_count(),
+					$hall->layout->table_count()
+				)
+			)
+		);
+
+			$source = null === $hall->template_id ? null : $this->templates->find( $hall->template_id );
+
+		if ( null !== $source && $source->version !== $hall->template_version ) {
+			printf( '<p class="description">%s</p>', esc_html__( 'The template has changed since it was copied. The event keeps its copy until you load the template again.', 'skaut-dance-events' ) );
+		}
+
+			echo Hall_Layout_Preview::render( $hall->layout, $hall->template_name ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Every value is escaped inside the preview.
+	}
+
+	/**
+	 * Renders the forms to assign, reload or remove the hall.
+	 *
+	 * @param Event           $event The event.
+	 * @param int             $id    The event ID.
+	 * @param Event_Hall|null $hall  The current hall.
+	 */
+	private function render_hall_forms( Event $event, int $id, ?Event_Hall $hall ): void {
+		// shortcut: offers the first 500 templates by name; add a search when sites keep more.
+		$templates = $this->templates->list( 1, 500 );
+
+		if ( array() === $templates ) {
+			printf( '<p>%s</p>', esc_html__( 'Create a hall template first.', 'skaut-dance-events' ) );
+		} else {
+			$this->hall_form_start( Event_Hall_Actions::ASSIGN, $event, $id );
+			printf( '<label for="sde-event-template">%s</label> <select id="sde-event-template" name="template">', esc_html__( 'Hall template', 'skaut-dance-events' ) );
+
+			foreach ( $templates as $template ) {
+				$template_id = null === $template->id ? 0 : $template->id->value();
+				printf( '<option value="%d"%s>%s</option>', absint( $template_id ), selected( $template_id, $hall?->template_id?->value(), false ), esc_html( $template->name ) );
+			}
+
+			echo '</select> ';
+			submit_button( null === $hall ? __( 'Assign hall', 'skaut-dance-events' ) : __( 'Load again from template', 'skaut-dance-events' ), 'secondary', 'submit', false );
+			echo '</form>';
+		}
+
+		if ( null !== $hall ) {
+			$this->hall_form_start( Event_Hall_Actions::REMOVE, $event, $id );
+			submit_button( __( 'Remove hall', 'skaut-dance-events' ), 'delete', 'submit', false );
+			echo '</form>';
+		}
+	}
+
+	/**
+	 * Opens a hall form with the action, event, loaded version and nonce.
+	 *
+	 * @param string $action The form action.
+	 * @param Event  $event  The event.
+	 * @param int    $id     The event ID.
+	 */
+	private function hall_form_start( string $action, Event $event, int $id ): void {
+		printf( '<form method="post" action="%s" class="sde-event-hall">', esc_url( admin_url( 'admin-post.php' ) ) );
+		printf( '<input type="hidden" name="action" value="%s">', esc_attr( $action ) );
+		printf( '<input type="hidden" name="event" value="%d">', absint( $id ) );
+		printf( '<input type="hidden" name="version" value="%d">', absint( $event->version ) );
+		wp_nonce_field( Event_Hall_Actions::nonce_action( $action, $id ) );
 	}
 
 	/**
@@ -335,6 +449,8 @@ final class Events_Screen implements Screen {
 				'updated' => __( 'Event updated.', 'skaut-dance-events' ),
 				'status'  => __( 'Event status changed.', 'skaut-dance-events' ),
 				'deleted' => __( 'Event deleted.', 'skaut-dance-events' ),
+				'hall_assigned' => __( 'The hall was copied into the event.', 'skaut-dance-events' ),
+				'hall_removed'  => __( 'The hall was removed from the event.', 'skaut-dance-events' ),
 				default   => '',
 			};
 
@@ -373,6 +489,8 @@ final class Events_Screen implements Screen {
 			'conflict'     => __( 'Someone else changed this event in the meantime. Review the current values and try again.', 'skaut-dance-events' ),
 			'forbidden'    => __( 'This change is not allowed in the current status of the event.', 'skaut-dance-events' ),
 			'not_found'    => __( 'The event does not exist.', 'skaut-dance-events' ),
+			'hall_locked'  => __( 'The hall cannot change once sales have opened.', 'skaut-dance-events' ),
+			'template_not_found' => __( 'Choose an existing hall template.', 'skaut-dance-events' ),
 			default        => __( 'The request could not be processed.', 'skaut-dance-events' ),
 		};
 	}

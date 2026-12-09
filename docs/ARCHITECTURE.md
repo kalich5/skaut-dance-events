@@ -138,3 +138,18 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   `Canvas.tsx` (SVG, drag, rotate, resize, pan), `Properties.tsx`,
   `Editor.tsx`, `index.tsx` (mount). Toolchain: `package.json` scripts
   `build`, `start`, `lint:js`, `format`, `typecheck`, `test:js`.
+
+## Event halls (ADR-0018)
+- `Domain\Hall\Event_Hall` is the snapshot of a template for one event;
+  `seats()` expands sellable seats (`Event_Seat`, keys `t1:3` / `s1`) with
+  `Table_Seats`. `Event_Status::allows_hall_change()` (Draft, Preparing) guards
+  every change; otherwise `Event_Hall_Locked`.
+- `Application\Hall\Event_Hall_Service`: `assign` (also loads again) and
+  `remove`, with the loaded event version.
+- Migration 3: `sd_event_halls` (layout copy, source template, counts) and
+  `sd_event_seats` (one row per sellable seat). `Wpdb_Event_Hall_Repository`
+  replaces both and bumps the event version in one transaction
+  (`Infrastructure\Database\Transaction` / `Wpdb_Transaction`).
+- Admin: the event edit screen has a "Hall" section (summary, preview, assign /
+  load again / remove forms handled by `Admin\Event_Hall_Actions`); the event
+  list has a hall column.

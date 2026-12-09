@@ -23,6 +23,12 @@ and WordPress Plugin Check on the package built by `git archive` (files marked
 `bin/install-wp-tests.sh` is the standard WP-CLI script taken from the reference
 repository, without the download of a third-party `db.php` drop-in.
 
+## Transactions in tests
+The WordPress test suite wraps every test in a transaction, and START TRANSACTION
+would commit it. Integration tests therefore give repositories a
+`TestsIntegrationSavepoint_Transaction`; `Wpdb_Transaction` is tested on its
+own with a temporary table (ADR-0018).
+
 ## Multisite tests
 One integration job runs with `WP_MULTISITE=1` and `--fail-on-skipped`, so
 multisite tests cannot silently skip there. Tests that need a network call

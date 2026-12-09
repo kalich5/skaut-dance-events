@@ -15,7 +15,9 @@ use SkautDance\Events\Admin\Events_Screen;
 use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Domain\Event\Event_Status;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Lifecycle\Role_Installer;
 use WP_UnitTestCase;
@@ -228,7 +230,7 @@ final class Event_Admin_Test extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_viewer' ) ) );
 
 		$this->expectException( WPDieException::class );
-		( new Events_Screen( $this->events ) )->render();
+		$this->screen()->render();
 	}
 
 	/**
@@ -289,9 +291,18 @@ final class Event_Admin_Test extends WP_UnitTestCase {
 		$_GET                   = $query; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Test request.
 		$_SERVER['REQUEST_URI'] = '/wp-admin/admin.php?page=' . Events_Screen::SLUG;
 		ob_start();
-		( new Events_Screen( $this->events ) )->render();
+		$this->screen()->render();
 		$_GET = array();
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The Events screen on the current site.
+	 */
+	private function screen(): Events_Screen {
+		global $wpdb;
+
+		return new Events_Screen( $this->events, new Wpdb_Event_Hall_Repository( $wpdb, new Savepoint_Transaction() ), new Wpdb_Hall_Template_Repository( $wpdb ) );
 	}
 }

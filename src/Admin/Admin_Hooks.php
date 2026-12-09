@@ -24,6 +24,7 @@ final class Admin_Hooks {
 	 * @param Migration_Error_Notice $notice   The migration error notice.
 	 * @param Event_Actions          $events   The event form handlers.
 	 * @param Hall_Template_Actions  $halls    The hall template handlers.
+	 * @param Event_Hall_Actions     $event_halls The event hall handlers.
 	 * @param Hall_Editor_Assets     $editor   The hall editor scripts.
 	 */
 	public function __construct(
@@ -32,6 +33,7 @@ final class Admin_Hooks {
 		private readonly Migration_Error_Notice $notice,
 		private readonly Event_Actions $events,
 		private readonly Hall_Template_Actions $halls,
+		private readonly Event_Hall_Actions $event_halls,
 		private readonly Hall_Editor_Assets $editor
 	) {}
 
@@ -53,6 +55,8 @@ final class Admin_Hooks {
 		$hooks->add_action( 'admin_post_' . Hall_Template_Actions::DELETE, array( $this->halls, 'handle_delete' ) );
 		$hooks->add_action( 'admin_post_' . Hall_Template_Actions::IMPORT, array( $this->halls, 'handle_import' ) );
 		$hooks->add_action( 'admin_post_' . Hall_Template_Actions::EXPORT, array( $this->halls, 'handle_export' ) );
+		$hooks->add_action( 'admin_post_' . Event_Hall_Actions::ASSIGN, array( $this->event_halls, 'handle_assign' ) );
+		$hooks->add_action( 'admin_post_' . Event_Hall_Actions::REMOVE, array( $this->event_halls, 'handle_remove' ) );
 		$hooks->add_action( 'admin_enqueue_scripts', array( $this->editor, 'enqueue' ) );
 	}
 }

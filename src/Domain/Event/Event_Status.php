@@ -70,4 +70,11 @@ enum Event_Status: string {
 	public function is_deletable(): bool {
 		return self::Draft === $this || self::Preparing === $this;
 	}
+
+	/**
+	 * Whether the hall of an event in this status may be assigned, replaced or removed (ADR-0018): only before sales.
+	 */
+	public function allows_hall_change(): bool {
+		return self::Draft === $this || self::Preparing === $this;
+	}
 }

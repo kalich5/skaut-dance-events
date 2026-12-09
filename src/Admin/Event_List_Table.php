@@ -10,6 +10,7 @@ declare( strict_types = 1 );
 namespace SkautDance\Events\Admin;
 
 use SkautDance\Events\Application\Event\Event_Repository;
+use SkautDance\Events\Application\Hall\Event_Hall_Repository;
 use SkautDance\Events\Domain\Event\Event;
 use SkautDance\Events\Domain\Event\Event_Status;
 use WP_List_Table;
@@ -24,9 +25,10 @@ final class Event_List_Table extends WP_List_Table {
 	/**
 	 * Constructs the table.
 	 *
-	 * @param Event_Repository $events The events of the current site.
+	 * @param Event_Repository      $events The events of the current site.
+	 * @param Event_Hall_Repository $halls  The event halls.
 	 */
-	public function __construct( private readonly Event_Repository $events ) {
+	public function __construct( private readonly Event_Repository $events, private readonly Event_Hall_Repository $halls ) {
 		parent::__construct(
 			array(
 				'singular' => 'event',
@@ -46,6 +48,7 @@ final class Event_List_Table extends WP_List_Table {
 			'name'      => __( 'Name', 'skaut-dance-events' ),
 			'starts_at' => __( 'Starts', 'skaut-dance-events' ),
 			'venue'     => __( 'Venue', 'skaut-dance-events' ),
+			'hall'      => __( 'Hall', 'skaut-dance-events' ),
 			'status'    => __( 'Status', 'skaut-dance-events' ),
 		);
 	}
@@ -135,9 +138,23 @@ final class Event_List_Table extends WP_List_Table {
 		return match ( $column_name ) {
 			'starts_at' => esc_html( Events_Screen::format_time( $item->data->starts_at ) ),
 			'venue'     => esc_html( $item->data->venue ),
+			'hall'      => esc_html( $this->hall( $item ) ),
 			'status'    => esc_html( Events_Screen::status_label( $item->status ) ),
 			default     => '',
 		};
+	}
+
+	/**
+	 * The hall name and seat count of an event, or a dash.
+	 *
+	 * @param Event $event The event.
+	 */
+	private function hall( Event $event ): string {
+		// shortcut: one query per row of a 20-row page; batch it if the list grows.
+		$hall = null === $event->id ? null : $this->halls->find( $event->id );
+
+		/* translators: 1: hall name, 2: number of seats */
+		return null === $hall ? '—' : sprintf( __( '%1$s (%2$d seats)', 'skaut-dance-events' ), $hall->template_name, $hall->layout->seat_count() );
 	}
 
 	/**

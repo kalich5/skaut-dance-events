@@ -10,18 +10,28 @@ declare( strict_types = 1 );
 namespace SkautDance\Events\Tests\Integration;
 
 use DateTimeImmutable;
+use SkautDance\Events\Application\Event\Event_Service;
+use SkautDance\Events\Application\Hall\Event_Hall_Service;
+use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Domain\Hall\Hall_Layout;
 use SkautDance\Events\Domain\Hall\Hall_Template;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Lifecycle\Site_Tables;
+use SkautDance\Events\Tests\Unit\Event\Event_Test;
+use SkautDance\Events\Tests\Unit\Hall\Hall_Layout_Test;
 
 /**
  * Tests that hall templates stay on their site (ADR-0001).
  *
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository
  * @covers \SkautDance\Events\Infrastructure\Database\Migration_0002_Hall_Templates
+ * @covers \SkautDance\Events\Infrastructure\Database\Migration_0003_Event_Halls
+ * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository
  */
 final class Multisite_Halls_Test extends Database_Test_Case {
 
@@ -63,14 +73,44 @@ final class Multisite_Halls_Test extends Database_Test_Case {
 		global $wpdb;
 
 		$site_id = $this->migrated_site();
-		$table   = $wpdb->get_blog_prefix( $site_id ) . 'sd_hall_templates';
-		$this->assertTrue( $this->table_exists( $table ) );
+		$tables  = array( 'sd_hall_templates', 'sd_event_halls', 'sd_event_seats' );
+
+		foreach ( $tables as $table ) {
+			$this->assertTrue( $this->table_exists( $wpdb->get_blog_prefix( $site_id ) . $table ) );
+		}
+
 		add_filter( 'wpmu_drop_tables', array( new Site_Tables( Migrations::shipped() ), 'add_to_dropped_tables' ), 10, 2 );
 
 		wp_delete_site( $site_id );
 
-		$this->assertFalse( $this->table_exists( $table ) );
-		$this->assertTrue( $this->table_exists( $wpdb->base_prefix . 'sd_hall_templates' ), 'The main site keeps its templates.' );
+		foreach ( $tables as $table ) {
+			$this->assertFalse( $this->table_exists( $wpdb->get_blog_prefix( $site_id ) . $table ) );
+			$this->assertTrue( $this->table_exists( $wpdb->base_prefix . $table ), 'The main site keeps its tables.' );
+		}
+	}
+
+	/**
+	 * Tests that an event hall and its seats stay on their site, and template and event IDs of another site do not
+	 * resolve.
+	 */
+	public function test_event_halls_are_isolated_per_site(): void {
+		global $wpdb;
+
+		$site_id = $this->migrated_site();
+
+		switch_to_blog( $site_id );
+		$events    = new Wpdb_Event_Repository( $wpdb );
+		$templates = new Wpdb_Hall_Template_Repository( $wpdb );
+		$halls     = new Wpdb_Event_Hall_Repository( $wpdb, new Savepoint_Transaction() );
+		$event     = ( new Event_Service( $events, new WordPress_Clock() ) )->create( Event_Test::data() );
+		$template  = $templates->insert( Hall_Template::create( 'Other site hall', '', Hall_Layout::from_array( Hall_Layout_Test::document() ), new DateTimeImmutable() ) );
+		( new Event_Hall_Service( $events, $templates, $halls, new WordPress_Clock() ) )->assign( $event, 1, $template );
+		$this->assertCount( 14, $halls->seats( $event ) );
+		restore_current_blog();
+
+		$main = new Wpdb_Event_Hall_Repository( $wpdb, new Savepoint_Transaction() );
+		$this->assertNotSame( 'Other site hall', $main->find( $event )?->template_name, 'The event ID of another site does not reach its hall.' );
+		$this->assertNotSame( 14, count( $main->seats( new Event_Id( $event->value() ) ) ) );
 	}
 
 	/**

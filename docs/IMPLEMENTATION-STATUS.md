@@ -10,7 +10,7 @@
 | 05 | DONE | unit + integration (single site, multisite) in CI | Events: lifecycle (ADR-0014), `sd_events` table, repository with optimistic locking, admin list/form |
 | 06 | DONE | unit + integration (single site, multisite) in CI | Hall templates: layout JSON (ADR-0016), `sd_hall_templates`, import/export, SVG preview, admin screen |
 | 07 | DONE | unit + integration (single site, multisite) + JS (Vitest) in CI | Visual hall editor (TS, @wordpress/scripts), REST layout save with version check (ADR-0017), static preview fallback |
-| 08 | READY | — | Phase file detailed, awaiting approval |
+| 08 | IN PROGRESS | — | Approved |
 | 09 | BLOCKED | — | — |
 | 10 | BLOCKED | — | — |
 | 11 | BLOCKED | — | — |
