@@ -286,7 +286,7 @@ final class Event_Admin_Test extends WP_UnitTestCase {
 	 * @param array<string, string> $query The query arguments.
 	 */
 	private function render( array $query ): string {
-		$_GET = $query; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Test request.
+		$_GET                   = $query; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Test request.
 		$_SERVER['REQUEST_URI'] = '/wp-admin/admin.php?page=' . Events_Screen::SLUG;
 		ob_start();
 		( new Events_Screen( $this->events ) )->render();
