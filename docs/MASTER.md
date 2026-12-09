@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 00 — Repository Audit**
-Status: IN PROGRESS (audit report awaiting user review)
-File: `docs/phases/00-repository-audit.md`
+**Phase 01 — Architecture Bootstrap**
+Status: READY (phase file awaiting user approval)
+File: `docs/phases/01-architecture-bootstrap.md`
 
 ## Supported Platform and Compatibility
 

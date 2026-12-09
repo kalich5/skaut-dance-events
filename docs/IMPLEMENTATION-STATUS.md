@@ -2,8 +2,8 @@
 
 | Phase | Status | Tests | Notes |
 |---|---|---|---|
-| 00 | IN PROGRESS | — | Audit report written (`docs/audit/00-repository-audit.md`); awaiting user review |
-| 01 | BLOCKED | — | — |
+| 00 | DONE | n/a (docs only) | Audit: `docs/audit/00-repository-audit.md` |
+| 01 | READY | — | Phase file awaiting user approval |
 | 02 | BLOCKED | — | — |
 | 03 | BLOCKED | — | — |
 | 04 | BLOCKED | — | — |
