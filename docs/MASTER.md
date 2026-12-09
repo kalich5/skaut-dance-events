@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 06 — Hall Templates**
-Status: IN PROGRESS (approved)
-File: `docs/phases/06-hall-templates.md`
+**Phase 07 — Hall Editor**
+Status: READY (needs detailing and approval)
+File: `docs/phases/07-hall-editor.md`
 
 ## Supported Platform and Compatibility
 

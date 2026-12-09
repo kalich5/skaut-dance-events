@@ -8,8 +8,8 @@
 | 03 | DONE | unit + integration in CI | Money, variable symbol, order status, clock, IDs (ADR-0012) |
 | 04 | DONE | unit + integration (single site, multisite) in CI | Roles and capabilities (ADR-0013), admin menu, settings, migration notice |
 | 05 | DONE | unit + integration (single site, multisite) in CI | Events: lifecycle (ADR-0014), `sd_events` table, repository with optimistic locking, admin list/form |
-| 06 | IN PROGRESS | — | Approved |
-| 07 | BLOCKED | — | — |
+| 06 | DONE | unit + integration (single site, multisite) in CI | Hall templates: layout JSON (ADR-0016), `sd_hall_templates`, import/export, SVG preview, admin screen |
+| 07 | READY | — | — |
 | 08 | BLOCKED | — | — |
 | 09 | BLOCKED | — | — |
 | 10 | BLOCKED | — | — |
