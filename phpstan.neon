@@ -6,6 +6,7 @@ parameters:
   paths:
     - skaut-dance-events.php
     - uninstall.php
+    - autoload.php
     - src
     - tests
   scanFiles:

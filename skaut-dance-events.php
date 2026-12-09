@@ -15,10 +15,13 @@
 
 declare( strict_types = 1 );
 
+use SkautDance\Events\Infrastructure\Database\Migrations;
+use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Hooks;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
-use SkautDance\Events\Lifecycle\Noop_Site_Provisioner;
+use SkautDance\Events\Lifecycle\Schema_Site_Provisioner;
+use SkautDance\Events\Lifecycle\Site_Tables;
 use SkautDance\Events\Plugin;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -27,26 +30,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 define( 'SKAUT_DANCE_EVENTS_FILE', __FILE__ );
 
-// The plugin has no runtime Composer dependencies, so it ships its own PSR-4 autoloader.
-spl_autoload_register(
-	static function ( string $class_name ): void {
-		$prefix = 'SkautDance\\Events\\';
+require_once __DIR__ . '/autoload.php';
 
-		if ( ! str_starts_with( $class_name, $prefix ) ) {
-			return;
-		}
+( static function (): void {
+	$migrations = Migrations::shipped();
+	$migrator   = new Migrator( $migrations );
 
-		$path = __DIR__ . '/src/' . str_replace( '\\', '/', substr( $class_name, strlen( $prefix ) ) ) . '.php';
-
-		if ( is_readable( $path ) ) {
-			require $path;
-		}
-	}
-);
-
-( new Plugin(
-	__FILE__,
-	new WordPress_Hooks(),
-	new Activator( new Noop_Site_Provisioner(), plugin_basename( __FILE__ ) ),
-	new Deactivator()
-) )->register();
+	( new Plugin(
+		__FILE__,
+		new WordPress_Hooks(),
+		new Activator( new Schema_Site_Provisioner( $migrator ), plugin_basename( __FILE__ ) ),
+		new Deactivator(),
+		$migrator,
+		new Site_Tables( $migrations )
+	) )->register();
+} )();

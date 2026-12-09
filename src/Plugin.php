@@ -9,8 +9,10 @@ declare( strict_types = 1 );
 
 namespace SkautDance\Events;
 
+use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
+use SkautDance\Events\Lifecycle\Site_Tables;
 
 /**
  * The single entry point of the plugin: wires everything to WordPress hooks.
@@ -28,12 +30,16 @@ final class Plugin {
 	 * @param Hooks       $hooks       The hook registrar.
 	 * @param Activator   $activator   Handles activation and site provisioning.
 	 * @param Deactivator $deactivator Handles deactivation.
+	 * @param Migrator    $migrator    Migrates the current site's tables.
+	 * @param Site_Tables $site_tables Drops the plugin's tables with a deleted site.
 	 */
 	public function __construct(
 		private readonly string $file,
 		private readonly Hooks $hooks,
 		private readonly Activator $activator,
-		private readonly Deactivator $deactivator
+		private readonly Deactivator $deactivator,
+		private readonly Migrator $migrator,
+		private readonly Site_Tables $site_tables
 	) {}
 
 	/**
@@ -44,6 +50,9 @@ final class Plugin {
 		$this->hooks->on_deactivation( $this->file, array( $this->deactivator, 'deactivate' ) );
 		// Priority 200: after WordPress core has finished initializing the new site.
 		$this->hooks->add_action( 'wp_initialize_site', array( $this->activator, 'provision_new_site' ), 200 );
+		$this->hooks->add_filter( 'wpmu_drop_tables', array( $this->site_tables, 'add_to_dropped_tables' ), 10, 2 );
+		// Lazy check: migrates the current site if it is behind, e.g. after a plugin update.
+		$this->hooks->add_action( 'plugins_loaded', array( $this->migrator, 'migrate' ) );
 		$this->hooks->add_action( 'init', array( $this, 'load_textdomain' ) );
 	}
 

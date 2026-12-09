@@ -20,7 +20,7 @@ loads only the context needed for the current task.
 
 ## Current phase
 **Phase 02 — Database Foundation**
-Status: READY (phase file awaiting user approval)
+Status: IN PROGRESS (approved)
 File: `docs/phases/02-database-foundation.md`
 
 ## Supported Platform and Compatibility

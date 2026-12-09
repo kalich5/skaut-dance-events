@@ -37,9 +37,13 @@ multisite tests cannot silently skip there. Tests that need a network call
   `SkautDance\Events\Tests\Integration`, extends `WP_UnitTestCase`. WordPress
   rolls back the database and restores hooks after each test. Inject test
   doubles (e.g. `Recording_Site_Provisioner`) instead of relying on globals.
-- Concurrency and migration tests cannot rely on `WP_UnitTestCase`
-  transactions and temporary tables (audit risk R2); they get a dedicated
-  harness in phases 02/12.
+- Migration tests extend `Database_Test_Case` with fixture migrations from
+  `tests/Integration/Fixtures`. The WordPress test suite turns `CREATE TABLE`
+  into temporary tables, which keeps the per-test rollback; existence is checked
+  by querying the table (temporary tables are not in `SHOW TABLES`). Real DDL
+  side effects (implicit commits) are therefore not covered (audit risk R2).
+- Concurrency tests cannot rely on `WP_UnitTestCase` transactions; they get a
+  dedicated harness in phase 12.
 
 ## Optional local static analysis
 Not required (ADR-0010). With Composer and PHP 8.3 (extensions `openssl`,

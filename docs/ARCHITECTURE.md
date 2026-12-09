@@ -1,8 +1,9 @@
 # Architecture
 
 ## Entry point
-`skaut-dance-events.php` registers a small PSR-4 autoloader (the plugin has no
-runtime Composer dependencies), builds the object graph and calls
+`skaut-dance-events.php` loads `autoload.php`, a small PSR-4 autoloader (the
+plugin has no runtime Composer dependencies; `uninstall.php` uses it too),
+builds the object graph and calls
 `Plugin::register()`. `Plugin` only wires callbacks to WordPress hooks; it holds
 no business logic.
 
@@ -31,5 +32,27 @@ are used only outside `Domain` and `Application`.
 ## Multisite
 Every site has its own tables and data (ADR-0001). `Lifecycle\Activator`
 provisions the current site, every site on network activation, and each new site
-on `wp_initialize_site` when the plugin is network-active (ADR-0008). The
-provisioner is a no-op until phase 02 adds the schema.
+on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
+`Lifecycle\Schema_Site_Provisioner`, which runs the `Migrator`.
+
+## Database (ADR-0002, ADR-0011)
+- **Tables** are named only through `Infrastructure\Database\Table_Names`:
+  `{$wpdb->prefix}sd_<name>`, short names `[a-z0-9_]+`. Never `wp_`.
+- **Migrations** implement `Infrastructure\Database\Migration` (`version()`,
+  `tables()`, `up()`), are listed in order in `Migrations::shipped()` and follow
+  the conventions in the interface docblock (`CREATE TABLE IF NOT EXISTS`,
+  InnoDB, `get_charset_collate()`, explicit keys and indexes). A phase that needs
+  a table appends a migration; shipped migrations are never edited.
+- **`Migrator`** brings the current site to the newest version. It stores the
+  version (`skaut_dance_events_db_version`) after each migration, so a failure
+  is resumable; it records failures in `skaut_dance_events_db_error` and the
+  server log; a per-site lock (`skaut_dance_events_db_lock`, atomic
+  `INSERT IGNORE`, 5-minute expiry) prevents parallel runs.
+- **When it runs**: on activation (every site on network activation), for a new
+  network site (`wp_initialize_site`), and lazily on `plugins_loaded` when the
+  stored version is behind (one autoloaded option read per request).
+- **Data removal**: deleting a network site drops its plugin tables via
+  `wpmu_drop_tables`. Uninstall removes the lock/error options on every site and
+  drops tables and the version only where the site option
+  `skaut_dance_events_delete_data_on_uninstall` is true (default false; admin
+  toggle in phase 04). Tables to drop come from `Migration::tables()`.

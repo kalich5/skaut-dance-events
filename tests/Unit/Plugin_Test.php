@@ -10,9 +10,12 @@ declare( strict_types = 1 );
 namespace SkautDance\Events\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use SkautDance\Events\Infrastructure\Database\Migrations;
+use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
-use SkautDance\Events\Lifecycle\Noop_Site_Provisioner;
+use SkautDance\Events\Lifecycle\Schema_Site_Provisioner;
+use SkautDance\Events\Lifecycle\Site_Tables;
 use SkautDance\Events\Plugin;
 
 /**
@@ -29,9 +32,12 @@ final class Plugin_Test extends TestCase {
 	 */
 	public function test_register_wires_all_hooks(): void {
 		$hooks       = new Fake_Hooks();
-		$activator   = new Activator( new Noop_Site_Provisioner(), 'skaut-dance-events/skaut-dance-events.php' );
+		$migrations  = new Migrations( array( new Fake_Migration( 1, array( 'events' ) ) ) );
+		$migrator    = new Migrator( $migrations );
+		$site_tables = new Site_Tables( $migrations );
+		$activator   = new Activator( new Schema_Site_Provisioner( $migrator ), 'skaut-dance-events/skaut-dance-events.php' );
 		$deactivator = new Deactivator();
-		$plugin      = new Plugin( self::FILE, $hooks, $activator, $deactivator );
+		$plugin      = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables );
 
 		$plugin->register();
 
@@ -73,6 +79,26 @@ final class Plugin_Test extends TestCase {
 			),
 			$hooks->actions['init']
 		);
-		$this->assertCount( 2, $hooks->actions, 'No other actions are registered.' );
+		$this->assertSame(
+			array(
+				array(
+					'callback'      => array( $site_tables, 'add_to_dropped_tables' ),
+					'priority'      => 10,
+					'accepted_args' => 2,
+				),
+			),
+			$hooks->actions['wpmu_drop_tables']
+		);
+		$this->assertSame(
+			array(
+				array(
+					'callback'      => array( $migrator, 'migrate' ),
+					'priority'      => 10,
+					'accepted_args' => 1,
+				),
+			),
+			$hooks->actions['plugins_loaded']
+		);
+		$this->assertCount( 4, $hooks->actions, 'No other hooks are registered.' );
 	}
 }

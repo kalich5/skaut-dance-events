@@ -54,6 +54,18 @@ final class Fake_Hooks implements Hooks {
 	}
 
 	/**
+	 * Records a filter; filters and actions share one list, as in WordPress.
+	 *
+	 * @param string   $hook          The filter name.
+	 * @param callable $callback      The callback.
+	 * @param int      $priority      The priority.
+	 * @param int      $accepted_args The number of arguments the callback accepts.
+	 */
+	public function add_filter( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): void {
+		$this->add_action( $hook, $callback, $priority, $accepted_args );
+	}
+
+	/**
 	 * Records the activation callback.
 	 *
 	 * @param string   $file     The main plugin file.
