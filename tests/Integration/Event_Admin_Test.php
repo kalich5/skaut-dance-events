@@ -193,13 +193,13 @@ final class Event_Admin_Test extends WP_UnitTestCase {
 	 * Tests the list, with escaped names and status filters.
 	 */
 	public function test_render_list(): void {
-		$this->create( '<script>alert(1)</script>' );
+		$this->create( 'Tom & Jerry "<b>Ball</b>"' );
 		set_current_screen( 'toplevel_page_' . Events_Screen::SLUG );
 
 		$html = $this->render( array() );
 
-		$this->assertStringContainsString( '&lt;script&gt;alert(1)&lt;/script&gt;', $html );
-		$this->assertStringNotContainsString( '<script>alert(1)', $html );
+		$this->assertStringContainsString( 'Tom &amp; Jerry &quot;Ball&quot;', $html, 'Tags are stripped on input, the rest is escaped on output.' );
+		$this->assertStringNotContainsString( '<b>Ball', $html );
 		$this->assertStringContainsString( 'status=preparing', $html );
 	}
 
