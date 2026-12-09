@@ -20,7 +20,7 @@ loads only the context needed for the current task.
 
 ## Current phase
 **Phase 07 — Hall Editor**
-Status: READY (phase file awaiting user approval)
+Status: IN PROGRESS (approved)
 File: `docs/phases/07-hall-editor.md`
 
 ## Supported Platform and Compatibility

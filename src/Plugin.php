@@ -11,6 +11,7 @@ namespace SkautDance\Events;
 
 use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Infrastructure\Database\Migrator;
+use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -28,14 +29,15 @@ final class Plugin {
 	/**
 	 * Constructs the plugin.
 	 *
-	 * @param string         $file           The absolute path of the main plugin file.
-	 * @param Hooks          $hooks          The hook registrar.
-	 * @param Activator      $activator      Handles activation and site provisioning.
-	 * @param Deactivator    $deactivator    Handles deactivation.
-	 * @param Migrator       $migrator       Migrates the current site's tables.
-	 * @param Site_Tables    $site_tables    Drops the plugin's tables with a deleted site.
-	 * @param Role_Installer $role_installer Keeps the roles of the current site up to date.
-	 * @param Admin_Hooks    $admin          Registers the admin menu, settings and notices.
+	 * @param string                 $file           The absolute path of the main plugin file.
+	 * @param Hooks                  $hooks          The hook registrar.
+	 * @param Activator              $activator      Handles activation and site provisioning.
+	 * @param Deactivator            $deactivator    Handles deactivation.
+	 * @param Migrator               $migrator       Migrates the current site's tables.
+	 * @param Site_Tables            $site_tables    Drops the plugin's tables with a deleted site.
+	 * @param Role_Installer         $role_installer Keeps the roles of the current site up to date.
+	 * @param Admin_Hooks            $admin          Registers the admin menu, settings and notices.
+	 * @param Hall_Layout_Controller $rest   Registers the REST routes.
 	 */
 	public function __construct(
 		private readonly string $file,
@@ -45,7 +47,8 @@ final class Plugin {
 		private readonly Migrator $migrator,
 		private readonly Site_Tables $site_tables,
 		private readonly Role_Installer $role_installer,
-		private readonly Admin_Hooks $admin
+		private readonly Admin_Hooks $admin,
+		private readonly Hall_Layout_Controller $rest
 	) {}
 
 	/**
@@ -62,6 +65,7 @@ final class Plugin {
 		$this->hooks->add_action( 'plugins_loaded', array( $this->role_installer, 'maybe_provision' ) );
 		$this->hooks->add_action( 'init', array( $this, 'load_textdomain' ) );
 		$this->admin->register( $this->hooks );
+		$this->rest->register( $this->hooks );
 	}
 
 	/**

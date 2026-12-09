@@ -13,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Admin\Event_Actions;
 use SkautDance\Events\Admin\Events_Screen;
+use SkautDance\Events\Admin\Hall_Editor_Assets;
 use SkautDance\Events\Admin\Hall_Template_Actions;
 use SkautDance\Events\Admin\Halls_Screen;
 use SkautDance\Events\Admin\Menu;
@@ -22,6 +23,7 @@ use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
+use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -59,9 +61,12 @@ final class Plugin_Test extends TestCase {
 		$notice       = new Migration_Error_Notice();
 		$clock        = new Fixed_Clock( new \DateTimeImmutable() );
 		$actions      = new Event_Actions( new Event_Service( $events, $clock ) );
-		$hall_actions = new Hall_Template_Actions( new Hall_Template_Service( $halls, $clock ) );
-		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions );
-		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin );
+		$hall_service = new Hall_Template_Service( $halls, $clock );
+		$hall_actions = new Hall_Template_Actions( $hall_service );
+		$editor       = new Hall_Editor_Assets( self::FILE );
+		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions, $editor );
+		$rest         = new Hall_Layout_Controller( $hall_service );
+		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest );
 
 		$plugin->register();
 
@@ -150,6 +155,9 @@ final class Plugin_Test extends TestCase {
 			$this->assertSame( array( $hall_actions, $method ), $hooks->actions[ 'admin_post_' . $action ][0]['callback'] );
 		}
 
-		$this->assertCount( 16, $hooks->actions, 'No other hooks are registered.' );
+		$this->assertSame( array( $editor, 'enqueue' ), $hooks->actions['admin_enqueue_scripts'][0]['callback'] );
+		$this->assertSame( array( $rest, 'register_routes' ), $hooks->actions['rest_api_init'][0]['callback'] );
+
+		$this->assertCount( 18, $hooks->actions, 'No other hooks are registered.' );
 	}
 }

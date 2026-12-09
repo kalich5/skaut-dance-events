@@ -123,3 +123,18 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   duplicate, delete, import upload, export download with `nosniff`) and
   `Admin\Hall_Layout_Preview`, a static SVG with `role="img"`, title and
   description, every value escaped.
+
+## Hall editor (ADR-0017)
+- REST: `Infrastructure\Rest\Hall_Layout_Controller` registers
+  `skaut-dance-events/v1/hall-templates/{id}/layout` (GET, PUT) on
+  `rest_api_init`; permission `sd_manage_halls`; `PUT` goes through
+  `Hall_Template_Service::replace_layout` with the loaded version.
+- Admin: `Admin\Hall_Editor_Assets` enqueues `build/hall-editor.js` and `.css`
+  on the Edit Hall screen only. `Halls_Screen` wraps the static preview in
+  `#sde-hall-editor` with `data-template`, `data-version` and `data-layout`.
+- JS (`assets/src/hall-editor/`, TypeScript): `layout.ts` (types, limits,
+  client validation, seat placement mirroring `Table_Seats`), `operations.ts`
+  (pure edits), `history.ts` (undo/redo), `api.ts` (`apiFetch`), `keyboard.ts`,
+  `Canvas.tsx` (SVG, drag, rotate, resize, pan), `Properties.tsx`,
+  `Editor.tsx`, `index.tsx` (mount). Toolchain: `package.json` scripts
+  `build`, `start`, `lint:js`, `format`, `typecheck`, `test:js`.

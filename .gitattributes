@@ -15,3 +15,9 @@
 /phpunit.xml.dist   export-ignore
 /phpunit-unit.xml.dist export-ignore
 /tests              export-ignore
+/.nvmrc             export-ignore
+/eslint.config.cjs   export-ignore
+/package.json       export-ignore
+/package-lock.json  export-ignore
+/tsconfig.json      export-ignore
+/assets             export-ignore

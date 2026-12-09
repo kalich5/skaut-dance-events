@@ -1,0 +1,25 @@
+{
+	"name": "skaut-dance-events",
+	"private": true,
+	"description": "Build tooling for the Skaut Dance Events plugin.",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"build": "wp-scripts build hall-editor=./assets/src/hall-editor/index.tsx --output-path=build",
+		"start": "wp-scripts start hall-editor=./assets/src/hall-editor/index.tsx --output-path=build",
+		"lint:js": "wp-scripts lint-js assets/src",
+		"format": "wp-scripts format assets/src",
+		"typecheck": "tsc --noEmit",
+		"test:js": "wp-scripts test-unit-js --run --dir assets/src"
+	},
+	"devDependencies": {
+		"@types/react": "^19.3.3",
+		"@wordpress/api-fetch": "^8.3.0",
+		"@wordpress/components": "^45.1.0",
+		"@wordpress/element": "^10.3.0",
+		"@wordpress/i18n": "^7.3.0",
+		"@wordpress/scripts": "^37.3.0",
+		"typescript": "^6.0.3",
+		"vite": "^8.4.2",
+		"vitest": "^5.1.2"
+	}
+}

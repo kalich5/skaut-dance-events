@@ -26,7 +26,7 @@ Also inspect the phase 06 hall code (`Domain\Hall`, `Hall_Template_Service`,
 ## Decisions (2026-12-09)
 - **Stack**: TypeScript, built with `@wordpress/scripts`; UI with
   `@wordpress/element` (React) and `@wordpress/components`, loaded as WordPress
-  script dependencies (no bundled copy, no CDN). Jest tests via `wp-scripts`.
+  script dependencies (no bundled copy, no CDN). Tests via `wp-scripts` (Vitest since `@wordpress/scripts` 36; see ADR-0017).
 - **Saving**: REST endpoint
   `PUT /skaut-dance-events/v1/hall-templates/{id}/layout` with the loaded
   version; conflicts return 409, validation errors 422 with the document path.
@@ -95,7 +95,7 @@ Also inspect the phase 06 hall code (`Domain\Hall`, `Hall_Template_Service`,
 - PHP integration: route registration, permission (other roles 403, logged
   out 401), nonce, round trip GET/PUT, 409, 422 path, 413, other-site ID 404,
   multisite isolation; enqueue only on the edit screen.
-- JS (Jest): commands and undo/redo, snapping, seat placement against shared
+- JS (Vitest): commands and undo/redo, snapping, seat placement against shared
   fixtures, client validation, keyboard handlers, save flow (success, 409, 422)
   with mocked `apiFetch`.
 

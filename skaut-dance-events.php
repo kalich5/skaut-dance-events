@@ -18,6 +18,7 @@ declare( strict_types = 1 );
 use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Admin\Event_Actions;
 use SkautDance\Events\Admin\Events_Screen;
+use SkautDance\Events\Admin\Hall_Editor_Assets;
 use SkautDance\Events\Admin\Hall_Template_Actions;
 use SkautDance\Events\Admin\Halls_Screen;
 use SkautDance\Events\Admin\Menu;
@@ -29,6 +30,7 @@ use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Hooks;
 use SkautDance\Events\Lifecycle\Activator;
@@ -48,13 +50,14 @@ define( 'SKAUT_DANCE_EVENTS_FILE', __FILE__ );
 require_once __DIR__ . '/autoload.php';
 
 ( static function (): void {
-	$migrations = Migrations::shipped();
-	$migrator   = new Migrator( $migrations );
-	$roles      = new Role_Installer();
-	$settings   = new Settings_Screen();
-	$events     = new Wpdb_Event_Repository( $GLOBALS['wpdb'] );
-	$halls      = new Wpdb_Hall_Template_Repository( $GLOBALS['wpdb'] );
-	$clock      = new WordPress_Clock();
+	$migrations   = Migrations::shipped();
+	$migrator     = new Migrator( $migrations );
+	$roles        = new Role_Installer();
+	$settings     = new Settings_Screen();
+	$events       = new Wpdb_Event_Repository( $GLOBALS['wpdb'] );
+	$halls        = new Wpdb_Hall_Template_Repository( $GLOBALS['wpdb'] );
+	$clock        = new WordPress_Clock();
+	$hall_service = new Hall_Template_Service( $halls, $clock );
 
 	( new Plugin(
 		__FILE__,
@@ -69,7 +72,9 @@ require_once __DIR__ . '/autoload.php';
 			$settings,
 			new Migration_Error_Notice(),
 			new Event_Actions( new Event_Service( $events, $clock ) ),
-			new Hall_Template_Actions( new Hall_Template_Service( $halls, $clock ) )
-		)
+			new Hall_Template_Actions( $hall_service ),
+			new Hall_Editor_Assets( __FILE__ )
+		),
+		new Hall_Layout_Controller( $hall_service )
 	) )->register();
 } )();

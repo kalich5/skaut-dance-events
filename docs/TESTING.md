@@ -10,6 +10,7 @@ A phase is done only when every CI job is green.
 |---|---|---|---|
 | `unit` | `phpunit-unit.xml.dist` | PHP 8.3, 8.4, 8.5 | Composer only — no WordPress, no database |
 | `integration` | `phpunit.xml.dist` | PHP 8.3 + WP 7.0, PHP 8.4/8.5 + latest WP, PHP 8.3 + WP 7.0 multisite | WordPress test suite (`bin/install-wp-tests.sh`) and MySQL |
+| `js` | `package.json` (`npm run lint:js`, `typecheck`, `test:js`, `build`) | Node from `.nvmrc` | `npm ci` — ESLint, TypeScript, Vitest, webpack build |
 
 PHPUnit 9.6 with `yoast/phpunit-polyfills`. `forceCoversAnnotation` is on, so
 every test class needs `@covers` (or `@coversNothing`).

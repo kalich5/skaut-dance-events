@@ -36,6 +36,20 @@ final class Hall_Layout_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the seat positions shared with the JS editor (tests/Fixtures/table-seats.json) are still current.
+	 */
+	public function test_seat_fixture_shared_with_editor(): void {
+		$cases = json_decode( (string) file_get_contents( dirname( __DIR__, 2 ) . '/Fixtures/table-seats.json' ), true, 16, JSON_THROW_ON_ERROR ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local fixture.
+
+		$this->assertIsArray( $cases );
+		$this->assertNotEmpty( $cases );
+
+		foreach ( $cases as $case ) {
+			$this->assertSame( $case['seats'], Table_Seats::of( $case['table'] ) );
+		}
+	}
+
+	/**
 	 * Tests the canvas size change, which must keep all objects inside.
 	 */
 	public function test_with_size(): void {

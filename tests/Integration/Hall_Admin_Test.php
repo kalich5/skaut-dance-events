@@ -260,6 +260,11 @@ final class Hall_Admin_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( '&lt;script&gt;', $html );
 		$this->assertStringNotContainsString( '<script>alert', $html );
 		$this->assertSame( 8 + 6, substr_count( $html, '<circle ' ), 'One circle per table seat, disabled ones included.' );
+
+		$this->assertMatchesRegularExpression( '/<div id="sde-hall-editor" class="sde-hall-editor" data-template="' . $id . '" data-version="2"/', $html, 'The editor mounts on the preview.' );
+		preg_match( '/data-layout="([^"]*)"/', $html, $match );
+		$this->assertEquals( Hall_Layout::from_array( $document ), Hall_Layout::from_json( html_entity_decode( $match[1] ?? '', ENT_QUOTES ) ), 'The attribute carries the escaped layout JSON.' );
+		$this->assertStringContainsString( 'id="sde-hall-version"', $html );
 	}
 
 	/**

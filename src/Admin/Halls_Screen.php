@@ -165,7 +165,7 @@ final class Halls_Screen implements Screen {
 		printf( '<form method="post" action="%s" novalidate>', esc_url( admin_url( 'admin-post.php' ) ) );
 		printf( '<input type="hidden" name="action" value="%s">', esc_attr( Hall_Template_Actions::SAVE ) );
 		printf( '<input type="hidden" name="template" value="%d">', absint( $id ) );
-		printf( '<input type="hidden" name="version" value="%d">', null === $template ? 0 : absint( $template->version ) );
+		printf( '<input type="hidden" id="sde-hall-version" name="version" value="%d">', null === $template ? 0 : absint( $template->version ) );
 		wp_nonce_field( Hall_Template_Actions::nonce_action( Hall_Template_Actions::SAVE, $id ) );
 
 		echo '<table class="form-table" role="presentation"><tbody>';
@@ -217,7 +217,16 @@ final class Halls_Screen implements Screen {
 				)
 			)
 		);
+		// The editor script (ADR-0017) mounts here; the static preview is the fallback without JavaScript.
+		printf(
+			'<div id="sde-hall-editor" class="sde-hall-editor" data-template="%d" data-version="%d" data-name="%s" data-layout="%s">',
+			absint( $id ),
+			absint( $template->version ),
+			esc_attr( $template->name ),
+			esc_attr( $template->layout->to_json() )
+		);
 		echo Hall_Layout_Preview::render( $template->layout, $template->name ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Every value is escaped inside the preview.
+		echo '</div>';
 		printf(
 			'<p><a class="button" href="%s">%s</a> <a class="button" href="%s">%s</a> <a class="submitdelete" href="%s">%s</a></p>',
 			esc_url( Hall_Template_Actions::link( Hall_Template_Actions::EXPORT, $id ) ),

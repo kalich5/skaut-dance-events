@@ -1,0 +1,159 @@
+// Hall editor (admin only). Colours follow the WordPress admin palette.
+
+.sde-editor {
+	margin-top: 8px;
+}
+
+.sde-editor__toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	justify-content: space-between;
+	margin-bottom: 8px;
+}
+
+.sde-editor__group {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	align-items: center;
+}
+
+.sde-editor__zoom {
+	min-width: 4em;
+	text-align: center;
+}
+
+.sde-editor__status {
+	min-height: 1.5em;
+	margin-bottom: 8px;
+
+	&.is-error {
+		color: #b32d2e;
+		font-weight: 600;
+	}
+
+	&.is-success {
+		color: #00691d;
+	}
+}
+
+.sde-editor__body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 300px;
+	gap: 16px;
+	align-items: start;
+}
+
+.sde-editor__viewport {
+	overflow: auto;
+	max-height: 75vh;
+	padding: 10px;
+	background: #f0f0f1;
+	border: 1px solid #c3c4c7;
+}
+
+.sde-canvas {
+	display: block;
+	touch-action: none;
+	user-select: none;
+
+	&.is-panning {
+		cursor: grab;
+	}
+}
+
+.sde-canvas__object {
+	cursor: move;
+	outline: none;
+
+	.sde-canvas__shape,
+	.sde-canvas__seat {
+		stroke: #50575e;
+		stroke-width: 2px;
+	}
+
+	.sde-canvas__seat {
+		fill: #fff;
+
+		&.is-disabled {
+			fill: none;
+		}
+	}
+
+	&--label .sde-canvas__shape {
+		stroke: #a7aaad;
+	}
+
+	// Selection and focus are shown by shape (dashed frame, thick outline), not colour alone.
+	&.is-selected .sde-canvas__shape,
+	&:focus-visible .sde-canvas__shape {
+		stroke: #2271b1;
+		stroke-width: 4px;
+	}
+}
+
+.sde-canvas__text {
+	fill: #1d2327;
+	pointer-events: none;
+}
+
+.sde-canvas__frame {
+	fill: none;
+	stroke: #2271b1;
+	stroke-width: 2px;
+	stroke-dasharray: 6 4;
+	pointer-events: none;
+}
+
+.sde-canvas__handle {
+	fill: #fff;
+	stroke: #2271b1;
+	stroke-width: 2px;
+
+	&--resize {
+		cursor: nwse-resize;
+	}
+
+	&--rotate {
+		cursor: grab;
+	}
+}
+
+.sde-properties {
+	padding: 12px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+
+	h3 {
+		margin-top: 0;
+	}
+
+	.components-base-control {
+		margin-bottom: 12px;
+	}
+}
+
+.sde-properties__grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0 8px;
+}
+
+.sde-properties__seats {
+	max-height: 320px;
+	overflow: auto;
+	margin-bottom: 12px;
+}
+
+.sde-properties__seat {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 8px;
+	align-items: end;
+}
+
+.sde-properties__actions {
+	display: flex;
+	gap: 8px;
+}
