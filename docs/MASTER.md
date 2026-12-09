@@ -138,9 +138,14 @@ monitor → reconcile → close → check-in → archive → new event/year.
 - Guest checkout; no WP account required.
 - Server is authoritative.
 - Reservations last 15 minutes.
-- Orders are due after 3 days; 24-hour grace follows.
-- Variable symbols are unique per site/year and never reused.
-- Ambiguous payments are not auto-marked paid.
+- Orders are due after 3 days; 24-hour grace follows; then unpaid orders are
+  cancelled automatically (can be disabled per event).
+- Order statuses: Pending Payment, Overdue, Paid, Cancelled.
+- Variable symbols are unique per site/year (year of order creation) and never
+  reused.
+- Ambiguous payments are not auto-marked paid; late, over- and underpayments are
+  flagged for manual review.
+- Attendee names per ticket are optional.
 
 ## Future extensions
 Bank APIs, PDF/QR tickets, waiting lists, promo codes, invoices, multilingual
