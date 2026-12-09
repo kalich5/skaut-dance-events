@@ -7,6 +7,8 @@ bank-transfer payment management plugin for scout dance/ball events.
 1. `CLAUDE.md`
 2. `docs/MASTER.md`
 3. `docs/IMPLEMENTATION-STATUS.md`
-4. `docs/phases/00-repository-audit.md`
+4. the current phase file named in `docs/MASTER.md`
 
 The project is intentionally implemented phase-by-phase.
+
+Architecture: `docs/ARCHITECTURE.md`. Tests and CI: `docs/TESTING.md`.
