@@ -23,7 +23,8 @@ and WordPress Plugin Check on the package built by `git archive` (files marked
 repository, without the download of a third-party `db.php` drop-in.
 
 ## Multisite tests
-One integration job runs with `WP_MULTISITE=1`. Tests that need a network call
+One integration job runs with `WP_MULTISITE=1` and `--fail-on-skipped`, so
+multisite tests cannot silently skip there. Tests that need a network call
 `markTestSkipped()` in `set_up()` when `! is_multisite()`, create sites with
 `self::factory()->blog->create()` and simulate network activation through the
 `active_sitewide_plugins` site option (see `Multisite_Provisioning_Test`).

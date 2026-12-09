@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 01 — Architecture Bootstrap**
-Status: READY (phase file awaiting user approval)
-File: `docs/phases/01-architecture-bootstrap.md`
+**Phase 02 — Database Foundation**
+Status: READY (phase file to be completed and approved)
+File: `docs/phases/02-database-foundation.md`
 
 ## Supported Platform and Compatibility
 

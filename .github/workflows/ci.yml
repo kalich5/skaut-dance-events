@@ -158,7 +158,7 @@ jobs:
         env:
           WP_MULTISITE: ${{ matrix.versions.multisite || '0' }}
         run: |
-          vendor/bin/phpunit -c phpunit.xml.dist
+          vendor/bin/phpunit -c phpunit.xml.dist ${{ matrix.versions.multisite && '--fail-on-skipped' || '' }}
 
   plugin-check:
     name: "Plugin Check"
