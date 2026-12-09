@@ -20,7 +20,7 @@ loads only the context needed for the current task.
 
 ## Current phase
 **Phase 08 — Event Hall Snapshot**
-Status: READY (needs detailing and approval)
+Status: READY (phase file awaiting user approval)
 File: `docs/phases/08-event-hall-snapshot.md`
 
 ## Supported Platform and Compatibility
