@@ -20,7 +20,7 @@ loads only the context needed for the current task.
 
 ## Current phase
 **Phase 05 — Events**
-Status: READY (phase file to be completed and approved)
+Status: READY (phase file awaiting user approval)
 File: `docs/phases/05-events.md`
 
 ## Supported Platform and Compatibility

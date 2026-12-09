@@ -7,7 +7,7 @@
 | 02 | DONE | unit + integration (single site, multisite) in CI | Migration framework, provisioning, uninstall policy (ADR-0011) |
 | 03 | DONE | unit + integration in CI | Money, variable symbol, order status, clock, IDs (ADR-0012) |
 | 04 | DONE | unit + integration (single site, multisite) in CI | Roles and capabilities (ADR-0013), admin menu, settings, migration notice |
-| 05 | READY | — | Phase file to be completed and approved before start (G1 open) |
+| 05 | READY | — | Phase file awaiting user approval |
 | 06 | BLOCKED | — | — |
 | 07 | BLOCKED | — | — |
 | 08 | BLOCKED | — | — |

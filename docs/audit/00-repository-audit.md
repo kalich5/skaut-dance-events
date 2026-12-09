@@ -45,7 +45,7 @@ workflows, no build tooling.
 
 | # | Question | Evidence | Blocking |
 |---|---|---|---|
-| G1 | Which event state transitions are allowed? Is *Sold Out* set automatically and reverted when seats are released? | `03-events.md:11,15` | Phase 05 |
+| G1 | Which event state transitions are allowed? Is *Sold Out* set automatically and reverted when seats are released? — **Answered**: transitions in requirement 03; Sold Out derived from availability; sales window is a sale condition; delete only Draft/Preparing. | `03-events.md:11,15` | Phase 05 |
 | G2 | Ticket types vs. seats: how is capacity of standing tickets modelled; can one table mix ticket types; is the whole-table price set per table or per ticket type; can single seats of a "whole-table" table be sold individually? | `05-ticket-types-and-pricing.md:4,12` | Phase 09 (affects 02/03 schema) |
 | G3 | Reservation limits: max seats per reservation/guest, one active reservation per guest, is renewal allowed and how many times? | `07-reservations.md:7` | Phase 12 |
 | G4 | Is "3 days" exactly 72 hours or the end of the third calendar day (site timezone)? Is the order number the variable symbol or a separate identifier? | `06-orders-and-checkout.md:32`, `10-check-in.md:6` | Phases 14–16 |
