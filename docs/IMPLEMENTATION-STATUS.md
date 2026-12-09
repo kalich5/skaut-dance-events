@@ -1,0 +1,64 @@
+# Implementation Status
+
+| Phase | Status | Tests | Notes |
+|---|---|---|---|
+| 00 | READY | — | Repository audit |
+| 01 | BLOCKED | — | — |
+| 02 | BLOCKED | — | — |
+| 03 | BLOCKED | — | — |
+| 04 | BLOCKED | — | — |
+| 05 | BLOCKED | — | — |
+| 06 | BLOCKED | — | — |
+| 07 | BLOCKED | — | — |
+| 08 | BLOCKED | — | — |
+| 09 | BLOCKED | — | — |
+| 10 | BLOCKED | — | — |
+| 11 | BLOCKED | — | — |
+| 12 | BLOCKED | — | — |
+| 13 | BLOCKED | — | — |
+| 14 | BLOCKED | — | — |
+| 15 | BLOCKED | — | — |
+| 16 | BLOCKED | — | — |
+| 17 | BLOCKED | — | — |
+| 18 | BLOCKED | — | — |
+| 19 | BLOCKED | — | — |
+| 20 | BLOCKED | — | — |
+| 21 | BLOCKED | — | — |
+| 22 | BLOCKED | — | — |
+| 23 | BLOCKED | — | — |
+| 24 | BLOCKED | — | — |
+| 25 | BLOCKED | — | — |
+| 26 | BLOCKED | — | — |
+| 27 | BLOCKED | — | — |
+| 28 | BLOCKED | — | — |
+| 29 | BLOCKED | — | — |
+| 30 | BLOCKED | — | — |
+| 31 | BLOCKED | — | — |
+| 32 | BLOCKED | — | — |
+| 33 | BLOCKED | — | — |
+| 34 | BLOCKED | — | — |
+| 35 | BLOCKED | — | — |
+| 36 | BLOCKED | — | — |
+| 37 | BLOCKED | — | — |
+| 38 | BLOCKED | — | — |
+| 39 | BLOCKED | — | — |
+| 40 | BLOCKED | — | — |
+| 41 | BLOCKED | — | — |
+| 42 | BLOCKED | — | — |
+| 43 | BLOCKED | — | — |
+| 44 | BLOCKED | — | — |
+| 45 | BLOCKED | — | — |
+| 46 | BLOCKED | — | — |
+| 47 | BLOCKED | — | — |
+| 48 | BLOCKED | — | — |
+| 49 | BLOCKED | — | — |
+| 50 | BLOCKED | — | — |
+
+## Status values
+- READY
+- IN PROGRESS
+- BLOCKED
+- DONE
+- DEFERRED
+
+Update this file after every completed phase.
