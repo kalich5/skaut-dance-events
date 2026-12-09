@@ -141,7 +141,7 @@ final class Hall_Layout_Rest_Test extends WP_UnitTestCase {
 		$this->assertSame( 400, $this->raw_put( $id, '{"layout":' )->get_status(), 'Malformed JSON.' );
 		$this->assertSame( 400, $this->raw_put( $id, '{"layout":{}}' )->get_status(), 'No version.' );
 		$this->assertSame( 400, $this->raw_put( $id, '{"layout":{},"version":"1"}' )->get_status(), 'The version is not an integer.' );
-		$this->assertSame( 413, $this->raw_put( $id, str_repeat( ' ', Hall_Layout_Controller::MAX_BODY_BYTES + 1 ) )->get_status() );
+		$this->assertSame( 413, $this->raw_put( $id, '{"layout":{},"version":1,"pad":"' . str_repeat( 'x', Hall_Layout_Controller::MAX_BODY_BYTES ) . '"}' )->get_status() );
 		$this->assertSame( 404, $this->get( $id + 1000 )->get_status() );
 		$this->assertSame( 404, $this->put( $id + 1000, Hall_Layout_Test::document(), 1 )->get_status() );
 		$this->assertSame( 1, $this->stored( $id )->version );

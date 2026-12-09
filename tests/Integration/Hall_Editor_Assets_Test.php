@@ -74,7 +74,7 @@ final class Hall_Editor_Assets_Test extends WP_UnitTestCase {
 		$this->assertTrue( wp_script_is( Hall_Editor_Assets::HANDLE, 'enqueued' ) );
 		$this->assertTrue( wp_style_is( Hall_Editor_Assets::HANDLE, 'enqueued' ) );
 		$script = wp_scripts()->registered[ Hall_Editor_Assets::HANDLE ];
-		$this->assertSame( array( 'wp-element', 'wp-components' ), $script->deps );
+		$this->assertSame( array( 'wp-element', 'wp-components' ), array_slice( $script->deps, 0, 2 ), 'The build dependencies; translations add wp-i18n.' );
 		$this->assertSame( 'abc', $script->ver );
 	}
 
