@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 07 — Hall Editor**
-Status: IN PROGRESS (approved)
-File: `docs/phases/07-hall-editor.md`
+**Phase 08 — Event Hall Snapshot**
+Status: READY (needs detailing and approval)
+File: `docs/phases/08-event-hall-snapshot.md`
 
 ## Supported Platform and Compatibility
 
