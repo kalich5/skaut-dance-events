@@ -1,0 +1,178 @@
+---
+name: "CI"
+"on":
+  push:
+    branches: "**"
+  pull_request:
+permissions:
+  contents: read
+env:
+  cache-version: 1
+jobs:
+  platform:
+    name: "PHP 8.3 platform check"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Setup PHP"
+        uses: shivammathur/setup-php@2.40.0
+        with:
+          php-version: "8.3"
+          coverage: none
+
+      - name: "Check platform requirements"
+        run: |
+          composer check-platform-reqs --no-dev
+
+  lint:
+    name: "Lint (PHPCS, PHPStan)"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Setup PHP"
+        uses: shivammathur/setup-php@2.40.0
+        with:
+          php-version: "8.3"
+          coverage: none
+
+      - name: "Cache Composer dependencies"
+        uses: actions/cache@v6
+        with:
+          path: "~/.composer/cache"
+          key: >-
+            composer-${{ runner.os }}-${{ env.cache-version }}-${{
+            hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-${{ env.cache-version }}-
+
+      - name: "Install Composer dependencies"
+        run: |
+          composer install -n --prefer-dist
+
+      - name: "PHPCS"
+        run: |
+          vendor/bin/phpcs
+
+      - name: "PHPStan"
+        run: |
+          vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
+  unit:
+    name: "Unit (PHP ${{ matrix.php }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.3", "8.4", "8.5"]
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Setup PHP"
+        uses: shivammathur/setup-php@2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: "Cache Composer dependencies"
+        uses: actions/cache@v6
+        with:
+          path: "~/.composer/cache"
+          key: >-
+            composer-${{ runner.os }}-${{ env.cache-version }}-${{
+            hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-${{ env.cache-version }}-
+
+      - name: "Install Composer dependencies"
+        run: |
+          composer install -n --prefer-dist
+
+      - name: "Run unit tests"
+        run: |
+          vendor/bin/phpunit -c phpunit-unit.xml.dist
+
+  integration:
+    name: >-
+      Integration (PHP ${{ matrix.versions.php }}, WordPress ${{
+      matrix.versions.wordpress }}${{ matrix.versions.multisite && ', multisite'
+      || '' }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        versions:
+          - {php: "8.3", wordpress: "7.0"}
+          - {php: "8.4", wordpress: "latest"}
+          - {php: "8.5", wordpress: "latest"}
+          - {php: "8.3", wordpress: "7.0", multisite: "1"}
+    services:
+      mysql:
+        image: mysql:8
+        ports:
+          - 3306:3306
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        options: >-
+          --health-cmd="mysqladmin ping" --health-interval=10s
+          --health-timeout=5s --health-retries=5
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Install SVN"
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        with:
+          packages: subversion
+          version: ${{ env.cache-version }}
+
+      - name: "Setup PHP"
+        uses: shivammathur/setup-php@2.40.0
+        with:
+          php-version: ${{ matrix.versions.php }}
+          coverage: none
+
+      - name: "Cache Composer dependencies"
+        uses: actions/cache@v6
+        with:
+          path: "~/.composer/cache"
+          key: >-
+            composer-${{ runner.os }}-${{ env.cache-version }}-${{
+            hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-${{ env.cache-version }}-
+
+      - name: "Install Composer dependencies"
+        run: |
+          composer install -n --prefer-dist
+
+      - name: "Prepare WordPress test environment"
+        run: |
+          ./bin/install-wp-tests.sh wordpress_test root '' 127.0.0.1 ${{ matrix.versions.wordpress }}
+
+      - name: "Run integration tests"
+        env:
+          WP_MULTISITE: ${{ matrix.versions.multisite || '0' }}
+        run: |
+          vendor/bin/phpunit -c phpunit.xml.dist ${{ matrix.versions.multisite && '--fail-on-skipped' || '' }}
+
+  plugin-check:
+    name: "Plugin Check"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Build plugin package"
+        run: |
+          mkdir -p build/skaut-dance-events
+          git archive HEAD | tar -x -C build/skaut-dance-events
+
+      - name: "Run Plugin Check"
+        uses: wordpress/plugin-check-action@v1
+        with:
+          build-dir: build/skaut-dance-events

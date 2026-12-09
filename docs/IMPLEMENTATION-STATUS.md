@@ -2,9 +2,9 @@
 
 | Phase | Status | Tests | Notes |
 |---|---|---|---|
-| 00 | READY | — | Repository audit |
-| 01 | BLOCKED | — | — |
-| 02 | BLOCKED | — | — |
+| 00 | DONE | n/a (docs only) | Audit: `docs/audit/00-repository-audit.md` |
+| 01 | DONE | unit + integration (single site, multisite) in CI | Skeleton, tooling, CI; see `docs/TESTING.md` |
+| 02 | READY | — | Phase file to be completed and approved |
 | 03 | BLOCKED | — | — |
 | 04 | BLOCKED | — | — |
 | 05 | BLOCKED | — | — |

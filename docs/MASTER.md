@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 00 — Repository Audit**
-Status: READY
-File: `docs/phases/00-repository-audit.md`
+**Phase 02 — Database Foundation**
+Status: READY (phase file to be completed and approved)
+File: `docs/phases/02-database-foundation.md`
 
 ## Supported Platform and Compatibility
 
@@ -59,6 +59,7 @@ reference-only; it is not a runtime dependency.
 11. Reports and exports
 12. Security and GDPR
 13. Accessibility and performance
+14. Testing and compatibility
 
 See `docs/requirements/README.md`.
 
@@ -138,11 +139,21 @@ monitor → reconcile → close → check-in → archive → new event/year.
 - Guest checkout; no WP account required.
 - Server is authoritative.
 - Reservations last 15 minutes.
-- Orders are due after 3 days; 24-hour grace follows.
-- Variable symbols are unique per site/year and never reused.
-- Ambiguous payments are not auto-marked paid.
+- Orders are due after 3 days; 24-hour grace follows; then unpaid orders are
+  cancelled automatically (can be disabled per event).
+- Order statuses: Pending Payment, Overdue, Paid, Cancelled.
+- Variable symbols are unique per site/year (year of order creation) and never
+  reused.
+- Ambiguous payments are not auto-marked paid; late, over- and underpayments are
+  flagged for manual review.
+- Attendee names per ticket are optional.
+- Bank CSV import: Fio preset plus generic saved column mapping.
+- Personal data is anonymized manually by an admin; financial records are kept.
+- Network activation provisions tables for all existing and new sites.
+- Each phase file is completed and approved before the phase starts.
 
 ## Future extensions
-Bank APIs, PDF/QR tickets, waiting lists, promo codes, invoices, multilingual
-admin UI, refunds, SMS and advanced analytics are future architecture targets,
-not MVP requirements.
+Bank APIs (incl. Fio API), PDF/QR tickets, waiting lists, promo codes, invoices,
+multilingual admin UI, refunds, SMS, advanced analytics, automatic data retention
+and advanced hall editor features (multi-select, z-order, locking, touch editing)
+are future architecture targets, not MVP requirements.

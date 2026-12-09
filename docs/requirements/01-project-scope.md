@@ -7,6 +7,11 @@ The plugin must be WordPress Multisite compatible. It may be network-activated b
 events operate on individual sites. All business data is site-specific. Use
 `$wpdb->prefix`; never hardcode `wp_`.
 
+Table provisioning (see ADR-0008): on network activation tables are created for
+every existing site; a site created later gets its tables when it is initialized;
+schema versions are also checked lazily per site so missed sites self-heal; when a
+site is deleted its plugin tables are dropped.
+
 Technical identifiers and documentation are English-first. User-facing strings use
 WordPress i18n.
 
