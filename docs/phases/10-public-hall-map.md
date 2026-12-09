@@ -13,6 +13,7 @@ Relevant requirements:
 - `docs/requirements/04-halls-and-layout.md`
 - `docs/requirements/07-reservations.md`
 - `docs/requirements/13-accessibility-and-performance.md`
+- `docs/requirements/15-public-frontend-and-theming.md` (ADR-0015)
 
 Also inspect relevant source code, tests and ADRs.
 

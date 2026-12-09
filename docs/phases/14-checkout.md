@@ -13,6 +13,7 @@ Relevant requirements:
 - `docs/requirements/06-orders-and-checkout.md`
 - `docs/requirements/07-reservations.md`
 - `docs/requirements/12-security-and-gdpr.md`
+- `docs/requirements/15-public-frontend-and-theming.md` (ADR-0015)
 
 Also inspect relevant source code, tests and ADRs.
 
