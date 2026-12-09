@@ -4,8 +4,8 @@
 |---|---|---|---|
 | 00 | DONE | n/a (docs only) | Audit: `docs/audit/00-repository-audit.md` |
 | 01 | DONE | unit + integration (single site, multisite) in CI | Skeleton, tooling, CI; see `docs/TESTING.md` |
-| 02 | IN PROGRESS | unit + integration (single site, multisite) in CI | Migration framework, provisioning, uninstall policy (ADR-0011) |
-| 03 | BLOCKED | — | — |
+| 02 | DONE | unit + integration (single site, multisite) in CI | Migration framework, provisioning, uninstall policy (ADR-0011) |
+| 03 | READY | — | Phase file to be completed and approved before start |
 | 04 | BLOCKED | — | — |
 | 05 | BLOCKED | — | — |
 | 06 | BLOCKED | — | — |

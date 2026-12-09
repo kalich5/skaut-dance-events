@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 02 — Database Foundation**
-Status: IN PROGRESS (approved)
-File: `docs/phases/02-database-foundation.md`
+**Phase 03 — Domain Foundation**
+Status: READY (phase file to be completed and approved)
+File: `docs/phases/03-domain-foundation.md`
 
 ## Supported Platform and Compatibility
 
