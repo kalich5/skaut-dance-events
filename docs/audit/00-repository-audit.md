@@ -50,7 +50,7 @@ workflows, no build tooling.
 | G3 | Reservation limits: max seats per reservation/guest, one active reservation per guest, is renewal allowed and how many times? | `07-reservations.md:7` | Phase 12 |
 | G4 | Is "3 days" exactly 72 hours or the end of the third calendar day (site timezone)? Is the order number the variable symbol or a separate identifier? | `06-orders-and-checkout.md:32`, `10-check-in.md:6` | Phases 14–16 |
 | G5 | When is the payment reminder sent? What is the difference between the "payment received" and "confirmed" emails? | `09-emails.md:5,9` | Phase 18 |
-| G6 | Exact role → capability mapping (e.g. may Viewer export? may Event Manager see payments read-only?). | `12-security-and-gdpr.md:17-26` | Phase 04 |
+| G6 | Exact role → capability mapping (e.g. may Viewer export? may Event Manager see payments read-only?). — **Answered**: matrix in requirement 12 (Event Manager has full payment access; export for Administrator, Event Manager, Payment Manager). | `12-security-and-gdpr.md:17-26` | Phase 04 |
 | G7 | Approve the domain model additions listed in D4. — **Answered: approved**, added to requirement 02. | `02-domain-model.md` | Phase 03 |
 | G8 | Revenue definition in reports (paid only, or including unpaid orders). | `11-reports-and-exports.md:10,16` | Non-blocking (phase 23) |
 | G9 | Is CZK the only currency in the MVP (QR Platba amount format, CSV filtering)? | `08-payments.md:40` | Non-blocking (phase 17) |
