@@ -18,13 +18,17 @@ declare( strict_types = 1 );
 use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Admin\Event_Actions;
 use SkautDance\Events\Admin\Events_Screen;
+use SkautDance\Events\Admin\Hall_Template_Actions;
+use SkautDance\Events\Admin\Halls_Screen;
 use SkautDance\Events\Admin\Menu;
 use SkautDance\Events\Admin\Migration_Error_Notice;
 use SkautDance\Events\Admin\Settings_Screen;
 use SkautDance\Events\Application\Event\Event_Service;
+use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Hooks;
 use SkautDance\Events\Lifecycle\Activator;
@@ -49,6 +53,8 @@ require_once __DIR__ . '/autoload.php';
 	$roles      = new Role_Installer();
 	$settings   = new Settings_Screen();
 	$events     = new Wpdb_Event_Repository( $GLOBALS['wpdb'] );
+	$halls      = new Wpdb_Hall_Template_Repository( $GLOBALS['wpdb'] );
+	$clock      = new WordPress_Clock();
 
 	( new Plugin(
 		__FILE__,
@@ -59,10 +65,11 @@ require_once __DIR__ . '/autoload.php';
 		new Site_Tables( $migrations ),
 		$roles,
 		new Admin_Hooks(
-			new Menu( new Events_Screen( $events ), $settings ),
+			new Menu( new Events_Screen( $events ), new Halls_Screen( $halls ), $settings ),
 			$settings,
 			new Migration_Error_Notice(),
-			new Event_Actions( new Event_Service( $events, new WordPress_Clock() ) )
+			new Event_Actions( new Event_Service( $events, $clock ) ),
+			new Hall_Template_Actions( new Hall_Template_Service( $halls, $clock ) )
 		)
 	) )->register();
 } )();

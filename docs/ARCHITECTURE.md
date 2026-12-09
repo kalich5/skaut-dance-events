@@ -109,3 +109,17 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   `Application\Event` (`Event_Repository`, `Event_Service`), table `sd_events`
   (migration 1), admin `Admin\Events_Screen` (top-level menu entry),
   `Admin\Event_List_Table`, `Admin\Event_Actions`.
+
+## Hall templates (ADR-0016)
+- `Domain\Hall\Hall_Layout` validates the layout JSON document and returns its
+  canonical form; `Table_Seats` places table seats automatically and counts
+  sellable seats. `Hall_Template` holds name, description, layout and version.
+- `Application\Hall\Hall_Template_Service`: create, update (name, description,
+  canvas size), `replace_layout` (phase 07 editor), duplicate, delete, import,
+  export. Table `sd_hall_templates` (migration 2) stores the layout as
+  `LONGTEXT` plus `seat_count` for listings; loaded layouts are validated again.
+- Admin: `Admin\Halls_Screen` (`sd_manage_halls`, submenu after Events),
+  `Admin\Hall_Template_List_Table`, `Admin\Hall_Template_Actions` (save,
+  duplicate, delete, import upload, export download with `nosniff`) and
+  `Admin\Hall_Layout_Preview`, a static SVG with `role="img"`, title and
+  description, every value escaped.

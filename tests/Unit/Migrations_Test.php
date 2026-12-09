@@ -36,8 +36,8 @@ final class Migrations_Test extends TestCase {
 	 * Tests the migrations the plugin ships.
 	 */
 	public function test_shipped(): void {
-		$this->assertSame( 1, Migrations::shipped()->latest_version() );
-		$this->assertSame( array( 'events' ), Migrations::shipped()->tables() );
+		$this->assertSame( 2, Migrations::shipped()->latest_version() );
+		$this->assertSame( array( 'events', 'hall_templates' ), Migrations::shipped()->tables() );
 	}
 
 	/**

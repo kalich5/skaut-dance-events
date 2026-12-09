@@ -13,10 +13,13 @@ use PHPUnit\Framework\TestCase;
 use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Admin\Event_Actions;
 use SkautDance\Events\Admin\Events_Screen;
+use SkautDance\Events\Admin\Hall_Template_Actions;
+use SkautDance\Events\Admin\Halls_Screen;
 use SkautDance\Events\Admin\Menu;
 use SkautDance\Events\Admin\Migration_Error_Notice;
 use SkautDance\Events\Admin\Settings_Screen;
 use SkautDance\Events\Application\Event\Event_Service;
+use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Lifecycle\Activator;
@@ -27,6 +30,7 @@ use SkautDance\Events\Lifecycle\Site_Tables;
 use SkautDance\Events\Plugin;
 use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
 use SkautDance\Events\Tests\Unit\Event\In_Memory_Event_Repository;
+use SkautDance\Events\Tests\Unit\Hall\In_Memory_Hall_Template_Repository;
 
 /**
  * Tests the wiring of the plugin without WordPress.
@@ -41,20 +45,23 @@ final class Plugin_Test extends TestCase {
 	 * Tests that activation, deactivation, new-site provisioning and translations are hooked.
 	 */
 	public function test_register_wires_all_hooks(): void {
-		$hooks       = new Fake_Hooks();
-		$migrations  = new Migrations( array( new Fake_Migration( 1, array( 'events' ) ) ) );
-		$migrator    = new Migrator( $migrations );
-		$site_tables = new Site_Tables( $migrations );
-		$activator   = new Activator( new Schema_Site_Provisioner( $migrator ), 'skaut-dance-events/skaut-dance-events.php' );
-		$deactivator = new Deactivator();
-		$roles       = new Role_Installer();
-		$settings    = new Settings_Screen();
-		$events      = new In_Memory_Event_Repository();
-		$menu        = new Menu( new Events_Screen( $events ), $settings );
-		$notice      = new Migration_Error_Notice();
-		$actions     = new Event_Actions( new Event_Service( $events, new Fixed_Clock( new \DateTimeImmutable() ) ) );
-		$admin       = new Admin_Hooks( $menu, $settings, $notice, $actions );
-		$plugin      = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin );
+		$hooks        = new Fake_Hooks();
+		$migrations   = new Migrations( array( new Fake_Migration( 1, array( 'events' ) ) ) );
+		$migrator     = new Migrator( $migrations );
+		$site_tables  = new Site_Tables( $migrations );
+		$activator    = new Activator( new Schema_Site_Provisioner( $migrator ), 'skaut-dance-events/skaut-dance-events.php' );
+		$deactivator  = new Deactivator();
+		$roles        = new Role_Installer();
+		$settings     = new Settings_Screen();
+		$events       = new In_Memory_Event_Repository();
+		$halls        = new In_Memory_Hall_Template_Repository();
+		$menu         = new Menu( new Events_Screen( $events ), new Halls_Screen( $halls ), $settings );
+		$notice       = new Migration_Error_Notice();
+		$clock        = new Fixed_Clock( new \DateTimeImmutable() );
+		$actions      = new Event_Actions( new Event_Service( $events, $clock ) );
+		$hall_actions = new Hall_Template_Actions( new Hall_Template_Service( $halls, $clock ) );
+		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions );
+		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin );
 
 		$plugin->register();
 
@@ -133,6 +140,16 @@ final class Plugin_Test extends TestCase {
 			$this->assertSame( array( $actions, $method ), $hooks->actions[ 'admin_post_' . $action ][0]['callback'] );
 		}
 
-		$this->assertCount( 11, $hooks->actions, 'No other hooks are registered.' );
+		foreach ( array(
+			Hall_Template_Actions::SAVE      => 'handle_save',
+			Hall_Template_Actions::DUPLICATE => 'handle_duplicate',
+			Hall_Template_Actions::DELETE    => 'handle_delete',
+			Hall_Template_Actions::IMPORT    => 'handle_import',
+			Hall_Template_Actions::EXPORT    => 'handle_export',
+		) as $action => $method ) {
+			$this->assertSame( array( $hall_actions, $method ), $hooks->actions[ 'admin_post_' . $action ][0]['callback'] );
+		}
+
+		$this->assertCount( 16, $hooks->actions, 'No other hooks are registered.' );
 	}
 }

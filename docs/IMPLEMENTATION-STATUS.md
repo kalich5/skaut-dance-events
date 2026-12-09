@@ -8,7 +8,7 @@
 | 03 | DONE | unit + integration in CI | Money, variable symbol, order status, clock, IDs (ADR-0012) |
 | 04 | DONE | unit + integration (single site, multisite) in CI | Roles and capabilities (ADR-0013), admin menu, settings, migration notice |
 | 05 | DONE | unit + integration (single site, multisite) in CI | Events: lifecycle (ADR-0014), `sd_events` table, repository with optimistic locking, admin list/form |
-| 06 | READY | — | — |
+| 06 | IN PROGRESS | — | Approved |
 | 07 | BLOCKED | — | — |
 | 08 | BLOCKED | — | — |
 | 09 | BLOCKED | — | — |

@@ -51,6 +51,7 @@ final class Migrations {
 		return new self(
 			array(
 				new Migration_0001_Events(),
+				new Migration_0002_Hall_Templates(),
 			)
 		);
 	}
