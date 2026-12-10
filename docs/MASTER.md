@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 11 — REST API**
+**Phase 12 — Reservation Engine**
 Status: READY (needs detailing and approval)
-File: `docs/phases/11-rest-api.md`
+File: `docs/phases/12-reservation-engine.md`
 
 ## Supported Platform and Compatibility
 
