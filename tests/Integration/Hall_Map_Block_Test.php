@@ -108,6 +108,7 @@ final class Hall_Map_Block_Test extends WP_UnitTestCase {
 	public function tear_down(): void {
 		if ( '' !== $this->theme ) {
 			$GLOBALS['wp_stylesheet_path'] = $this->stylesheet_path; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound, WordPress.WP.GlobalVariablesOverride.Prohibited -- Restores the core cache.
+			$this->rmdir( $this->theme );
 			$this->delete_folders( $this->theme );
 		}
 
