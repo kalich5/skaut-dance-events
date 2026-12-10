@@ -169,9 +169,9 @@ final class Ticket_Types_Section {
 		printf(
 			'<tr><th scope="row"><label for="ticket-kind">%1$s</label></th><td><select id="ticket-kind" name="kind"><option value="seated"%2$s>%3$s</option><option value="standing"%4$s>%5$s</option></select></td></tr>',
 			esc_html__( 'Kind', 'skaut-dance-events' ),
-			selected( Ticket_Kind::Seated, $data->kind ?? Ticket_Kind::Seated, false ),
+			selected( Ticket_Kind::Seated->value, ( $data->kind ?? Ticket_Kind::Seated )->value, false ),
 			esc_html__( 'Seated (assigned to tables and seats)', 'skaut-dance-events' ),
-			selected( Ticket_Kind::Standing, $data->kind ?? null, false ),
+			selected( Ticket_Kind::Standing->value, $data?->kind->value, false ),
 			esc_html__( 'Standing (capacity only)', 'skaut-dance-events' )
 		);
 		$this->input_row( 'ticket-price', 'price', __( 'Price (CZK)', 'skaut-dance-events' ), 'text', null === $data ? '' : $data->price->to_decimal(), ' required inputmode="decimal"' );
@@ -182,7 +182,7 @@ final class Ticket_Types_Section {
 		printf(
 			'<tr><th scope="row">%1$s</th><td><label><input type="checkbox" name="visibility" value="hidden"%2$s> %3$s</label><br><label><input type="checkbox" name="active" value="1"%4$s> %5$s</label></td></tr>',
 			esc_html__( 'Availability', 'skaut-dance-events' ),
-			checked( Ticket_Visibility::Hidden, $data->visibility ?? Ticket_Visibility::Public, false ),
+			checked( Ticket_Visibility::Hidden->value, ( $data->visibility ?? Ticket_Visibility::Public )->value, false ),
 			esc_html__( 'Hidden from the public page', 'skaut-dance-events' ),
 			checked( $data->active ?? true, true, false ),
 			esc_html__( 'Active (can be sold)', 'skaut-dance-events' )
