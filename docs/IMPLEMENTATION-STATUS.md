@@ -12,8 +12,8 @@
 | 07 | DONE | unit + integration (single site, multisite) + JS (Vitest) in CI | Visual hall editor (TS, @wordpress/scripts), REST layout save with version check (ADR-0017), static preview fallback |
 | 08 | DONE | unit + integration (single site, multisite) in CI | Event hall snapshot: `sd_event_halls` + `sd_event_seats` (migration 3), atomic assign/reload/remove before sales (ADR-0018), first DB transaction |
 | 09 | DONE | unit + integration (single site, multisite) in CI | Ticket types per event (`sd_ticket_types`, migration 4), seat assignment per table/standalone seat, whole-table price, server-side `Price_Calculator`, lock rules after Sales Open (ADR-0019) |
-| 10 | IN PROGRESS | — | Approved |
-| 11 | BLOCKED | — | — |
+| 10 | DONE | unit + integration (single site, multisite) + JS in CI | Public hall map: dynamic block `skaut-dance-events/hall-map` (no shortcode), public read model (Sales Open/Paused/Closed only), themable SVG with non-colour seat states, summary table, pan/zoom, theme template overrides (ADR-0020) |
+| 11 | READY | — | Needs detailing and approval |
 | 12 | BLOCKED | — | — |
 | 13 | BLOCKED | — | — |
 | 14 | BLOCKED | — | — |

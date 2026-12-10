@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 10 — Public Hall Map**
-Status: IN PROGRESS (approved)
-File: `docs/phases/10-public-hall-map.md`
+**Phase 11 — REST API**
+Status: READY (needs detailing and approval)
+File: `docs/phases/11-rest-api.md`
 
 ## Supported Platform and Compatibility
 
