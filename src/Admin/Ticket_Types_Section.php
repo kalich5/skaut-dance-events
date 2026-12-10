@@ -15,11 +15,11 @@ use SkautDance\Events\Application\Ticket\Ticket_Type_Repository;
 use SkautDance\Events\Domain\Event\Event;
 use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Domain\Hall\Event_Seat;
-use SkautDance\Events\Domain\Money\Money;
 use SkautDance\Events\Domain\Ticket\Ticket_Kind;
 use SkautDance\Events\Domain\Ticket\Ticket_Type;
 use SkautDance\Events\Domain\Ticket\Ticket_Type_Data;
 use SkautDance\Events\Domain\Ticket\Ticket_Visibility;
+use SkautDance\Events\Infrastructure\WordPress\Money_Formatter;
 
 /**
  * The ticket types and seat assignment sections of the event edit screen (ADR-0019).
@@ -33,20 +33,6 @@ final class Ticket_Types_Section {
 	 * @param Event_Hall_Repository  $halls The event seats.
 	 */
 	public function __construct( private readonly Ticket_Type_Repository $types, private readonly Event_Hall_Repository $halls ) {}
-
-	/**
-	 * A price for display, e.g. `2 500,00 CZK`, without floating point.
-	 *
-	 * @param Money $money The amount.
-	 */
-	public static function format_money( Money $money ): string {
-		global $wp_locale;
-
-		[ $major, $minor ] = array_pad( explode( '.', $money->to_decimal() ), 2, '' );
-		$decimal           = $wp_locale instanceof \WP_Locale ? $wp_locale->number_format['decimal_point'] : '.';
-
-		return number_format_i18n( (int) $major ) . ( '' === $minor ? '' : $decimal . $minor ) . ' ' . $money->currency()->code();
-	}
 
 	/**
 	 * Renders both sections.
@@ -111,8 +97,8 @@ final class Ticket_Types_Section {
 				esc_html( $data->name ),
 				esc_html( $this->flags( $data ) ),
 				esc_html( Ticket_Kind::Seated === $data->kind ? __( 'Seated', 'skaut-dance-events' ) : __( 'Standing', 'skaut-dance-events' ) ),
-				esc_html( self::format_money( $data->price ) ),
-				esc_html( null === $data->table_price ? '—' : self::format_money( $data->table_price ) ),
+				esc_html( Money_Formatter::format( $data->price ) ),
+				esc_html( null === $data->table_price ? '—' : Money_Formatter::format( $data->table_price ) ),
 				esc_html(
 					Ticket_Kind::Seated === $data->kind
 						/* translators: %d: number of seats */

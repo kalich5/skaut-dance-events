@@ -14,6 +14,7 @@ use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Domain\Event\Event_Id;
+use SkautDance\Events\Domain\Event\Event_Status;
 use SkautDance\Events\Domain\Hall\Hall_Layout;
 use SkautDance\Events\Domain\Hall\Hall_Template;
 use SkautDance\Events\Infrastructure\Database\Migrations;
@@ -37,6 +38,7 @@ use SkautDance\Events\Tests\Unit\Ticket\Ticket_Type_Test;
  * @covers \SkautDance\Events\Infrastructure\Database\Migration_0004_Ticket_Types
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository
+ * @covers \SkautDance\Events\Frontend\Hall_Map_Block
  */
 final class Multisite_Halls_Test extends Database_Test_Case {
 
@@ -150,5 +152,26 @@ final class Multisite_Halls_Test extends Database_Test_Case {
 		$main = new Wpdb_Ticket_Type_Repository( $wpdb, new Savepoint_Transaction() );
 		$this->assertNotSame( 'Other site type', $main->find( $id )?->data->name, 'The ID of another site does not reach its type.' );
 		$this->assertSame( 4, (int) get_blog_option( $site_id, 'skaut_dance_events_db_version' ) );
+	}
+
+	/**
+	 * Tests that the hall map block on one site does not show a public event of another site.
+	 */
+	public function test_hall_map_block_is_isolated_per_site(): void {
+		global $wpdb;
+
+		$site_id = $this->migrated_site();
+
+		switch_to_blog( $site_id );
+		$events  = new Wpdb_Event_Repository( $wpdb );
+		$service = new Event_Service( $events, new WordPress_Clock() );
+		$id      = $service->create( Event_Test::data( array( 'name' => 'Other site ball' ) ) );
+		$service->change_status( $id, 1, Event_Status::Preparing );
+		$service->change_status( $id, 2, Event_Status::Sales_Open );
+		$block = '<!-- wp:skaut-dance-events/hall-map {"event":' . $id->value() . '} /-->';
+		$this->assertStringContainsString( 'Other site ball', do_blocks( $block ) );
+		restore_current_blog();
+
+		$this->assertStringNotContainsString( 'Other site ball', do_blocks( $block ) );
 	}
 }

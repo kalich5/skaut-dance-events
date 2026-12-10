@@ -23,9 +23,11 @@ use SkautDance\Events\Admin\Settings_Screen;
 use SkautDance\Events\Admin\Ticket_Type_Actions;
 use SkautDance\Events\Admin\Ticket_Types_Section;
 use SkautDance\Events\Application\Event\Event_Service;
+use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
+use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
@@ -77,7 +79,8 @@ final class Plugin_Test extends TestCase {
 		$editor       = new Hall_Editor_Assets( self::FILE );
 		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions, $event_hall, $ticket_types, $editor );
 		$rest         = new Hall_Layout_Controller( $hall_service );
-		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest );
+		$frontend     = new Hall_Map_Block( self::FILE, new Public_Hall_Map( $events, $event_halls, $tickets, $clock ), $events );
+		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend );
 
 		$plugin->register();
 
@@ -113,6 +116,11 @@ final class Plugin_Test extends TestCase {
 			array(
 				array(
 					'callback'      => array( $plugin, 'load_textdomain' ),
+					'priority'      => 10,
+					'accepted_args' => 1,
+				),
+				array(
+					'callback'      => array( $frontend, 'register_block' ),
 					'priority'      => 10,
 					'accepted_args' => 1,
 				),
@@ -168,6 +176,7 @@ final class Plugin_Test extends TestCase {
 
 		$this->assertSame( array( $editor, 'enqueue' ), $hooks->actions['admin_enqueue_scripts'][0]['callback'] );
 		$this->assertSame( array( $rest, 'register_routes' ), $hooks->actions['rest_api_init'][0]['callback'] );
+		$this->assertSame( array( $frontend, 'editor_data' ), $hooks->actions['enqueue_block_editor_assets'][0]['callback'] );
 
 		$this->assertSame( array( $event_hall, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Event_Hall_Actions::ASSIGN ][0]['callback'] );
 		$this->assertSame( array( $event_hall, 'handle_remove' ), $hooks->actions[ 'admin_post_' . Event_Hall_Actions::REMOVE ][0]['callback'] );
@@ -175,6 +184,6 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $ticket_types, 'handle_delete' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::DELETE ][0]['callback'] );
 		$this->assertSame( array( $ticket_types, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::ASSIGN ][0]['callback'] );
 
-		$this->assertCount( 23, $hooks->actions, 'No other hooks are registered.' );
+		$this->assertCount( 24, $hooks->actions, 'No other hooks are registered.' );
 	}
 }

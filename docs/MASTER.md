@@ -20,7 +20,7 @@ loads only the context needed for the current task.
 
 ## Current phase
 **Phase 10 — Public Hall Map**
-Status: READY (needs detailing and approval)
+Status: IN PROGRESS (approved)
 File: `docs/phases/10-public-hall-map.md`
 
 ## Supported Platform and Compatibility

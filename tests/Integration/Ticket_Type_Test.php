@@ -29,6 +29,7 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
+use SkautDance\Events\Infrastructure\WordPress\Money_Formatter;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Tests\Unit\Event\Event_Test;
@@ -43,6 +44,7 @@ use WPDieException;
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository
  * @covers \SkautDance\Events\Infrastructure\Database\Migration_0004_Ticket_Types
+ * @covers \SkautDance\Events\Infrastructure\WordPress\Money_Formatter
  * @covers \SkautDance\Events\Admin\Ticket_Type_Actions
  * @covers \SkautDance\Events\Admin\Ticket_Types_Section
  */
@@ -384,7 +386,7 @@ final class Ticket_Type_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'value="350.00"', $html );
 		$this->assertMatchesRegularExpression( '/name="types\[t1\]".*?<option value="' . $vip->value() . '" selected/s', $html );
 		$this->assertStringContainsString( 'Table 1', $html );
-		$this->assertStringStartsWith( '350', Ticket_Types_Section::format_money( Ticket_Data::czk( 350 ) ) );
+		$this->assertStringStartsWith( '350', Money_Formatter::format( Ticket_Data::czk( 350 ) ) );
 	}
 
 	/**

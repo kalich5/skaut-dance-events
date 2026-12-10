@@ -28,9 +28,11 @@ use SkautDance\Events\Admin\Settings_Screen;
 use SkautDance\Events\Admin\Ticket_Type_Actions;
 use SkautDance\Events\Admin\Ticket_Types_Section;
 use SkautDance\Events\Application\Event\Event_Service;
+use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
+use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Database\Wpdb_Transaction;
@@ -87,6 +89,7 @@ require_once __DIR__ . '/autoload.php';
 			new Ticket_Type_Actions( new Ticket_Type_Service( $events, $tickets, $event_halls, $clock ) ),
 			new Hall_Editor_Assets( __FILE__ )
 		),
-		new Hall_Layout_Controller( $hall_service )
+		new Hall_Layout_Controller( $hall_service ),
+		new Hall_Map_Block( __FILE__, new Public_Hall_Map( $events, $event_halls, $tickets, $clock ), $events )
 	) )->register();
 } )();

@@ -13,6 +13,15 @@ The project is intentionally implemented phase-by-phase.
 
 Architecture: `docs/ARCHITECTURE.md`. Tests and CI: `docs/TESTING.md`.
 
-The admin hall editor is TypeScript built with `@wordpress/scripts`:
-`npm ci && npm run build` (output in `build/`, which a release package must
-include).
+The admin hall editor and the public blocks are TypeScript built with
+`@wordpress/scripts`: `npm ci && npm run build` (output in `build/`, which a
+release package must include).
+
+## Public blocks
+- **Hall map** (`skaut-dance-events/hall-map`): choose the event in the block
+  settings; the map is public from the opening of ticket sales. There are no
+  shortcodes.
+- Templates can be overridden by copying `templates/<name>.php` to
+  `<your theme>/skaut-dance-events/<name>.php`; the variables are listed in
+  each template. Colours follow the theme (`--sde-*` custom properties on
+  `.sde-hall-map`). ADR-0015, ADR-0020.

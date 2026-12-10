@@ -173,3 +173,15 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 - Admin: the event edit screen renders `Admin\Ticket_Types_Section` (types
   list, add/edit form, seat assignment form) handled by
   `Admin\Ticket_Type_Actions`.
+
+## Public hall map (ADR-0020)
+- `Application\Frontend\Public_Hall_Map` → `Hall_Map` (event, layout,
+  `Sales_State`, seat key → public type + availability, public types,
+  available counts). Returns null for non-public events; nothing else leaves.
+- `Frontend\Hall_Map_Block` registers the dynamic block from
+  `blocks/hall-map/block.json` (no shortcode, ADR-0015), the built scripts
+  `build/hall-map-editor.js` and `build/hall-map-view.js`, and the editor's
+  event list. `Frontend\Hall_Map_Svg` draws the hall; `Frontend\Templates`
+  renders `templates/*.php`, overridable from the theme.
+- `Infrastructure\WordPress\Money_Formatter` formats money for people (admin
+  and public).

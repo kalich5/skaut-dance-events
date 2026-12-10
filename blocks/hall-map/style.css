@@ -1,0 +1,153 @@
+/*
+ * Public hall map (ADR-0015, ADR-0020): structure only. Colours and spacing come from the theme presets
+ * through --sde-* custom properties; override any of them on .sde-hall-map. States are also told apart by
+ * the seat outline and a cross, never by colour alone.
+ */
+:where(.sde-hall-map) {
+	--sde-text: var(--wp--preset--color--contrast, currentcolor);
+	--sde-surface: var(--wp--preset--color--base, #fff);
+	--sde-accent: var(--wp--preset--color--accent, var(--wp--preset--color--accent-1, var(--wp--preset--color--primary, #2271b1)));
+	--sde-muted: color-mix(in srgb, var(--sde-text) 12%, var(--sde-surface));
+	--sde-line: var(--sde-text);
+	--sde-seat-available: var(--sde-accent);
+	--sde-seat-unavailable: var(--sde-surface);
+	--sde-gap: var(--wp--preset--spacing--30, 1rem);
+
+	display: grid;
+	gap: var(--sde-gap);
+}
+
+:where(.sde-hall-map__sales) {
+	margin: 0;
+}
+
+:where(.sde-hall-map__controls:not([hidden])) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--sde-gap) / 2);
+}
+
+:where(.sde-hall-map__button) {
+	min-width: 2.75rem;
+	min-height: 2.75rem;
+	padding: 0 0.75rem;
+	border: 1px solid var(--sde-line);
+	border-radius: 0.25rem;
+	background: var(--sde-surface);
+	color: var(--sde-text);
+	font: inherit;
+	cursor: pointer;
+}
+
+:where(.sde-hall-map__button:focus-visible) {
+	outline: 3px solid currentcolor;
+	outline-offset: 2px;
+}
+
+:where(.sde-hall-map__viewport) {
+	overflow: hidden;
+	border: 1px solid var(--sde-muted);
+	background: var(--sde-surface);
+	touch-action: pan-y;
+}
+
+:where(.sde-hall-map__viewport.is-zoomed) {
+	cursor: grab;
+	touch-action: none;
+}
+
+:where(.sde-hall-map__svg) {
+	display: block;
+	width: 100%;
+	height: auto;
+	user-select: none;
+}
+
+:where(.sde-hall-map__shape) {
+	fill: var(--sde-muted);
+	stroke: var(--sde-line);
+}
+
+:where(.sde-hall-map__object--table .sde-hall-map__shape) {
+	fill: var(--sde-surface);
+}
+
+:where(.sde-hall-map__caption) {
+	fill: var(--sde-text);
+	font-family: inherit;
+}
+
+:where(.sde-hall-map__seat circle, .sde-hall-map__cross) {
+	stroke: var(--sde-line);
+}
+
+:where(.sde-hall-map__seat--available circle) {
+	fill: var(--sde-seat-available);
+}
+
+:where(.sde-hall-map__seat--unavailable circle) {
+	fill: var(--sde-seat-unavailable);
+	stroke-dasharray: 4 3;
+}
+
+:where(.sde-hall-map__legend) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--sde-gap) / 2) var(--sde-gap);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+:where(.sde-hall-map__swatch) {
+	display: inline-block;
+	box-sizing: border-box;
+	width: 1em;
+	height: 1em;
+	border: 2px solid var(--sde-line);
+	border-radius: 50%;
+	vertical-align: -0.125em;
+	line-height: 0.8;
+	text-align: center;
+}
+
+:where(.sde-hall-map__swatch--available) {
+	background: var(--sde-seat-available);
+}
+
+:where(.sde-hall-map__swatch--unavailable) {
+	border-style: dashed;
+	background: var(--sde-seat-unavailable);
+}
+
+:where(.sde-hall-map__swatch--unavailable)::after {
+	content: "×";
+	font-size: 0.75em;
+}
+
+:where(.sde-hall-map__table) {
+	overflow-x: auto;
+}
+
+:where(.sde-hall-map__summary) {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+:where(.sde-hall-map__summary caption) {
+	text-align: start;
+	font-weight: 600;
+}
+
+:where(.sde-hall-map__summary th, .sde-hall-map__summary td) {
+	padding: 0.5em;
+	border-bottom: 1px solid var(--sde-muted);
+	text-align: start;
+	vertical-align: top;
+}
+
+:where(.sde-hall-map__description) {
+	display: block;
+	font-weight: 400;
+	font-size: 0.875em;
+}
