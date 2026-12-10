@@ -153,3 +153,23 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 - Admin: the event edit screen has a "Hall" section (summary, preview, assign /
   load again / remove forms handled by `Admin\Event_Hall_Actions`); the event
   list has a hall column.
+
+## Ticket types (ADR-0019)
+- `Domain\Ticket\Ticket_Type` (+ `Ticket_Type_Data`, `Ticket_Kind`,
+  `Ticket_Visibility`) belongs to one event; seated types are assigned to
+  tables and standalone seats, standing types have a capacity.
+  `with_data()` / `assert_deletable()` enforce what is locked after sales
+  open (`Ticket_Type_Locked`); `is_on_sale()` combines the event and type
+  windows.
+- `Domain\Ticket\Price_Calculator` prices `Ticket_Selection`s (seats, whole
+  tables, standing quantities) from stored types only; `Money::from_decimal()`
+  parses admin input exactly.
+- `Application\Ticket\Ticket_Type_Service`: create, update, delete and
+  `assign` (object ID → type) with versions.
+- Migration 4: `sd_ticket_types` and `sd_event_seats.ticket_type_id`.
+  `Wpdb_Ticket_Type_Repository` guards updates and deletions by type version
+  and event status; `Wpdb_Event_Hall_Repository::assign_types()` writes the
+  assignment with the event version claim and keeps it on hall reload.
+- Admin: the event edit screen renders `Admin\Ticket_Types_Section` (types
+  list, add/edit form, seat assignment form) handled by
+  `Admin\Ticket_Type_Actions`.

@@ -12,6 +12,7 @@ namespace SkautDance\Events\Tests\Integration;
 use DateTimeImmutable;
 use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
+use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Domain\Hall\Hall_Layout;
 use SkautDance\Events\Domain\Hall\Hall_Template;
@@ -20,10 +21,12 @@ use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Lifecycle\Site_Tables;
 use SkautDance\Events\Tests\Unit\Event\Event_Test;
 use SkautDance\Events\Tests\Unit\Hall\Hall_Layout_Test;
+use SkautDance\Events\Tests\Unit\Ticket\Ticket_Type_Test;
 
 /**
  * Tests that hall templates stay on their site (ADR-0001).
@@ -31,6 +34,8 @@ use SkautDance\Events\Tests\Unit\Hall\Hall_Layout_Test;
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository
  * @covers \SkautDance\Events\Infrastructure\Database\Migration_0002_Hall_Templates
  * @covers \SkautDance\Events\Infrastructure\Database\Migration_0003_Event_Halls
+ * @covers \SkautDance\Events\Infrastructure\Database\Migration_0004_Ticket_Types
+ * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository
  */
 final class Multisite_Halls_Test extends Database_Test_Case {
@@ -73,7 +78,7 @@ final class Multisite_Halls_Test extends Database_Test_Case {
 		global $wpdb;
 
 		$site_id = $this->migrated_site();
-		$tables  = array( 'sd_hall_templates', 'sd_event_halls', 'sd_event_seats' );
+		$tables  = array( 'sd_hall_templates', 'sd_event_halls', 'sd_event_seats', 'sd_ticket_types' );
 
 		foreach ( $tables as $table ) {
 			$this->assertTrue( $this->table_exists( $wpdb->get_blog_prefix( $site_id ) . $table ) );
@@ -124,5 +129,26 @@ final class Multisite_Halls_Test extends Database_Test_Case {
 		restore_current_blog();
 
 		return $site_id;
+	}
+
+	/**
+	 * Tests that ticket types stay on their site: an ID of another site does not resolve.
+	 */
+	public function test_ticket_types_are_isolated_per_site(): void {
+		global $wpdb;
+
+		$site_id = $this->migrated_site();
+
+		switch_to_blog( $site_id );
+		$events = new Wpdb_Event_Repository( $wpdb );
+		$types  = new Wpdb_Ticket_Type_Repository( $wpdb, new Savepoint_Transaction() );
+		$event  = ( new Event_Service( $events, new WordPress_Clock() ) )->create( Event_Test::data() );
+		$id     = ( new Ticket_Type_Service( $events, $types, new Wpdb_Event_Hall_Repository( $wpdb, new Savepoint_Transaction() ), new WordPress_Clock() ) )->create( $event, Ticket_Type_Test::data( array( 'name' => 'Other site type' ) ) );
+		$this->assertSame( 'Other site type', $types->find( $id )?->data->name );
+		restore_current_blog();
+
+		$main = new Wpdb_Ticket_Type_Repository( $wpdb, new Savepoint_Transaction() );
+		$this->assertNotSame( 'Other site type', $main->find( $id )?->data->name, 'The ID of another site does not reach its type.' );
+		$this->assertSame( 4, (int) get_blog_option( $site_id, 'skaut_dance_events_db_version' ) );
 	}
 }

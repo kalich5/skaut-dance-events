@@ -40,6 +40,37 @@ final class Money {
 	}
 
 	/**
+	 * Parses a decimal amount such as `350`, `350,5` or `2 500.00` without floating point.
+	 *
+	 * @param string   $value    The amount in major units, with `.` or `,` and at most the currency's minor digits.
+	 * @param Currency $currency The currency.
+	 *
+	 * @throws Domain_Exception If the value is not a non-negative amount or is too large.
+	 */
+	public static function from_decimal( string $value, Currency $currency ): self {
+		$digits = $currency->minor_units();
+		$value  = (string) preg_replace( '/[\s\x{00A0}\x{202F}]+/u', '', $value );
+
+		if ( 1 !== preg_match( '/^(\d{1,12})(?:[.,](\d{1,' . $digits . '}))?$/', $value, $matches ) ) {
+			throw new Domain_Exception( 'Not a valid amount of money.' );
+		}
+
+		$minor = str_pad( $matches[2] ?? '', $digits, '0' );
+
+		return new self( (int) ( $matches[1] . $minor ), $currency );
+	}
+
+	/**
+	 * The amount as a decimal string with a dot, e.g. `2500.00`.
+	 */
+	public function to_decimal(): string {
+		$digits = $this->currency->minor_units();
+		$factor = 10 ** $digits;
+
+		return intdiv( $this->minor_amount, $factor ) . ( 0 === $digits ? '' : '.' . str_pad( (string) ( $this->minor_amount % $factor ), $digits, '0', STR_PAD_LEFT ) );
+	}
+
+	/**
 	 * The amount in minor units.
 	 */
 	public function minor_amount(): int {

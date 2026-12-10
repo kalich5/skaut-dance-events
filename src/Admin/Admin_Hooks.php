@@ -25,6 +25,7 @@ final class Admin_Hooks {
 	 * @param Event_Actions          $events   The event form handlers.
 	 * @param Hall_Template_Actions  $halls    The hall template handlers.
 	 * @param Event_Hall_Actions     $event_halls The event hall handlers.
+	 * @param Ticket_Type_Actions    $tickets  The ticket type handlers.
 	 * @param Hall_Editor_Assets     $editor   The hall editor scripts.
 	 */
 	public function __construct(
@@ -34,6 +35,7 @@ final class Admin_Hooks {
 		private readonly Event_Actions $events,
 		private readonly Hall_Template_Actions $halls,
 		private readonly Event_Hall_Actions $event_halls,
+		private readonly Ticket_Type_Actions $tickets,
 		private readonly Hall_Editor_Assets $editor
 	) {}
 
@@ -57,6 +59,9 @@ final class Admin_Hooks {
 		$hooks->add_action( 'admin_post_' . Hall_Template_Actions::EXPORT, array( $this->halls, 'handle_export' ) );
 		$hooks->add_action( 'admin_post_' . Event_Hall_Actions::ASSIGN, array( $this->event_halls, 'handle_assign' ) );
 		$hooks->add_action( 'admin_post_' . Event_Hall_Actions::REMOVE, array( $this->event_halls, 'handle_remove' ) );
+		$hooks->add_action( 'admin_post_' . Ticket_Type_Actions::SAVE, array( $this->tickets, 'handle_save' ) );
+		$hooks->add_action( 'admin_post_' . Ticket_Type_Actions::DELETE, array( $this->tickets, 'handle_delete' ) );
+		$hooks->add_action( 'admin_post_' . Ticket_Type_Actions::ASSIGN, array( $this->tickets, 'handle_assign' ) );
 		$hooks->add_action( 'admin_enqueue_scripts', array( $this->editor, 'enqueue' ) );
 	}
 }

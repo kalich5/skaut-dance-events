@@ -11,7 +11,7 @@
 | 06 | DONE | unit + integration (single site, multisite) in CI | Hall templates: layout JSON (ADR-0016), `sd_hall_templates`, import/export, SVG preview, admin screen |
 | 07 | DONE | unit + integration (single site, multisite) + JS (Vitest) in CI | Visual hall editor (TS, @wordpress/scripts), REST layout save with version check (ADR-0017), static preview fallback |
 | 08 | DONE | unit + integration (single site, multisite) in CI | Event hall snapshot: `sd_event_halls` + `sd_event_seats` (migration 3), atomic assign/reload/remove before sales (ADR-0018), first DB transaction |
-| 09 | READY | — | Needs detailing and approval |
+| 09 | IN PROGRESS | — | Approved |
 | 10 | BLOCKED | — | — |
 | 11 | BLOCKED | — | — |
 | 12 | BLOCKED | — | — |

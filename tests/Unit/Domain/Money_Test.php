@@ -153,4 +153,34 @@ final class Money_Test extends TestCase {
 	private static function amount( int $minor_amount ): Money {
 		return new Money( $minor_amount, Currency::czk() );
 	}
+
+	/**
+	 * Tests exact decimal parsing and formatting.
+	 */
+	public function test_decimal(): void {
+		$czk = Currency::czk();
+
+		foreach ( array(
+			'350'      => 35000,
+			'350,5'    => 35050,
+			'349.99'   => 34999,
+			'2 500,00' => 250000,
+			'0'        => 0,
+			'0.01'     => 1,
+		) as $value => $minor ) {
+			$this->assertSame( $minor, Money::from_decimal( (string) $value, $czk )->minor_amount(), (string) $value );
+		}
+
+		$this->assertSame( '2500.00', ( new Money( 250000, $czk ) )->to_decimal() );
+		$this->assertSame( '0.05', ( new Money( 5, $czk ) )->to_decimal() );
+
+		foreach ( array( '', '-1', '1.234', '1e3', 'abc', '1,', '.5', '1234567890123' ) as $invalid ) {
+			try {
+				Money::from_decimal( $invalid, $czk );
+				$this->fail( $invalid );
+			} catch ( Domain_Exception ) {
+				$this->addToAssertionCount( 1 );
+			}
+		}
+	}
 }

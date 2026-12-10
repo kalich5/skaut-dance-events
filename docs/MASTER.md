@@ -20,7 +20,7 @@ loads only the context needed for the current task.
 
 ## Current phase
 **Phase 09 — Ticket Types And Pricing**
-Status: READY (needs detailing and approval)
+Status: IN PROGRESS (approved)
 File: `docs/phases/09-ticket-types-and-pricing.md`
 
 ## Supported Platform and Compatibility

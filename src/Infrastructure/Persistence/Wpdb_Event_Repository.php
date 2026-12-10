@@ -171,8 +171,8 @@ final class Wpdb_Event_Repository implements Event_Repository {
 			throw new Concurrent_Modification( 'The event was changed in the meantime.' );
 		}
 
-		// The hall snapshot goes with the event (ADR-0018); event IDs are never reused, so a failure here leaves only unreachable rows.
-		foreach ( array( 'event_seats', 'event_halls' ) as $table ) {
+		// The hall snapshot and ticket types go with the event (ADR-0018, ADR-0019); event IDs are never reused, so a failure here leaves only unreachable rows.
+		foreach ( array( 'event_seats', 'event_halls', 'ticket_types' ) as $table ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
 			$this->wpdb->delete( ( new Table_Names( $this->wpdb->prefix ) )->get( $table ), array( 'event_id' => $this->id( $event ) ), array( '%d' ) );
 		}

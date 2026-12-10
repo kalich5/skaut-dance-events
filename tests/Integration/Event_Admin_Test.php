@@ -12,12 +12,14 @@ namespace SkautDance\Events\Tests\Integration;
 use DateTimeImmutable;
 use SkautDance\Events\Admin\Event_Actions;
 use SkautDance\Events\Admin\Events_Screen;
+use SkautDance\Events\Admin\Ticket_Types_Section;
 use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Domain\Event\Event_Status;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Lifecycle\Role_Installer;
 use WP_UnitTestCase;
@@ -303,6 +305,8 @@ final class Event_Admin_Test extends WP_UnitTestCase {
 	private function screen(): Events_Screen {
 		global $wpdb;
 
-		return new Events_Screen( $this->events, new Wpdb_Event_Hall_Repository( $wpdb, new Savepoint_Transaction() ), new Wpdb_Hall_Template_Repository( $wpdb ) );
+		$halls = new Wpdb_Event_Hall_Repository( $wpdb, new Savepoint_Transaction() );
+
+		return new Events_Screen( $this->events, $halls, new Wpdb_Hall_Template_Repository( $wpdb ), new Ticket_Types_Section( new Wpdb_Ticket_Type_Repository( $wpdb, new Savepoint_Transaction() ), $halls ) );
 	}
 }

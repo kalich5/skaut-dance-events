@@ -39,6 +39,7 @@ interface Event_Hall_Repository {
 
 	/**
 	 * Replaces the hall and seats of an event, or removes them, and increments the event version, all or nothing.
+	 * Seats of objects that still exist keep their ticket type.
 	 *
 	 * @param Event             $event The event with the version it was loaded with.
 	 * @param Event_Hall|null   $hall  The new hall, or null to remove it.
@@ -47,4 +48,16 @@ interface Event_Hall_Repository {
 	 * @throws Concurrent_Modification If the event changed or left Draft/Preparing in the meantime; nothing is written.
 	 */
 	public function replace( Event $event, ?Event_Hall $hall, DateTimeImmutable $now ): void;
+
+	/**
+	 * Assigns ticket types to tables and standalone seats and increments the event version, all or nothing. Objects
+	 * left out become unassigned.
+	 *
+	 * @param Event              $event The event with the version it was loaded with.
+	 * @param array<string, int> $types The ticket type ID per object ID.
+	 * @param DateTimeImmutable  $now   The current time.
+	 *
+	 * @throws Concurrent_Modification If the event changed or left Draft/Preparing in the meantime; nothing is written.
+	 */
+	public function assign_types( Event $event, array $types, DateTimeImmutable $now ): void;
 }

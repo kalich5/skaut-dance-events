@@ -53,6 +53,7 @@ final class Migrations {
 				new Migration_0001_Events(),
 				new Migration_0002_Hall_Templates(),
 				new Migration_0003_Event_Halls(),
+				new Migration_0004_Ticket_Types(),
 			)
 		);
 	}

@@ -97,7 +97,8 @@ final class Wpdb_Event_Hall_Repository implements Event_Hall_Repository {
 				$this->nullable( $row, 'table_number' ),
 				null === $this->nullable( $row, 'seat_number' ) ? null : (int) $this->string( $row, 'seat_number' ),
 				$this->nullable( $row, 'seat_row' ),
-				$this->string( $row, 'label' )
+				$this->string( $row, 'label' ),
+				null === $this->nullable( $row, 'ticket_type_id' ) ? null : (int) $this->string( $row, 'ticket_type_id' )
 			);
 		}
 
@@ -123,14 +124,90 @@ final class Wpdb_Event_Hall_Repository implements Event_Hall_Repository {
 		$this->transaction->run(
 			function () use ( $event, $event_id, $hall, $now ): void {
 				$this->claim( $event, $event_id, $now );
+				$types = $this->assigned_types( $event_id );
 				$this->clear( $event_id );
 
 				if ( null !== $hall ) {
 					$this->insert_hall( $event_id, $hall );
 					$this->insert_seats( $event_id, $hall->seats() );
+					$this->apply_types( $event_id, $types );
 				}
 			}
 		);
+	}
+
+	/**
+	 * Assigns ticket types to the tables and standalone seats of an event and increments the event version, all or
+	 * nothing. Objects left out become unassigned (ADR-0019).
+	 *
+	 * @param Event              $event The event with the version it was loaded with.
+	 * @param array<string, int> $types The ticket type ID per object ID.
+	 * @param DateTimeImmutable  $now   The current time.
+	 *
+	 * @throws RuntimeException If the event was never stored.
+	 */
+	public function assign_types( Event $event, array $types, DateTimeImmutable $now ): void {
+		if ( null === $event->id ) {
+			throw new RuntimeException( 'The event has not been stored yet.' );
+		}
+
+		$event_id = $event->id->value();
+
+		$this->transaction->run(
+			function () use ( $event, $event_id, $types, $now ): void {
+				$this->claim( $event, $event_id, $now );
+				$this->apply_types( $event_id, $types );
+			}
+		);
+	}
+
+	/**
+	 * The assigned ticket type per object ID.
+	 *
+	 * @param int $event_id The event ID.
+	 *
+	 * @return array<string, int>
+	 */
+	private function assigned_types( int $event_id ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+		$rows  = $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT DISTINCT object_id, ticket_type_id FROM %i WHERE event_id = %d AND ticket_type_id IS NOT NULL', $this->table( 'event_seats' ), $event_id ), ARRAY_A );
+		$types = array();
+
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$types[ $this->string( $row, 'object_id' ) ] = (int) $this->string( $row, 'ticket_type_id' );
+		}
+
+		return $types;
+	}
+
+	/**
+	 * Sets the ticket type of every seat: the one of its object, or NULL. Unknown object IDs match no seat.
+	 *
+	 * @param int                $event_id The event ID.
+	 * @param array<string, int> $types    The ticket type ID per object ID.
+	 *
+	 * @throws RuntimeException If an update fails.
+	 */
+	private function apply_types( int $event_id, array $types ): void {
+		$table   = $this->table( 'event_seats' );
+		$queries = array( $this->wpdb->prepare( 'UPDATE %i SET ticket_type_id = NULL WHERE event_id = %d', $table, $event_id ) );
+		$objects = array();
+
+		foreach ( $types as $object_id => $type_id ) {
+			$objects[ $type_id ][] = (string) $object_id;
+		}
+
+		foreach ( $objects as $type_id => $ids ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Only placeholders are interpolated.
+			$queries[] = $this->wpdb->prepare( 'UPDATE %i SET ticket_type_id = %d WHERE event_id = %d AND object_id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%s' ) ) . ')', array_merge( array( $table, $type_id, $event_id ), $ids ) );
+		}
+
+		foreach ( $queries as $sql ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Prepared above.
+			if ( null === $sql || false === $this->wpdb->query( $sql ) ) {
+				throw new RuntimeException( 'The ticket types of the seats could not be stored.' );
+			}
+		}
 	}
 
 	/**

@@ -13,6 +13,7 @@ use DateTimeImmutable;
 use RuntimeException;
 use SkautDance\Events\Admin\Event_Hall_Actions;
 use SkautDance\Events\Admin\Events_Screen;
+use SkautDance\Events\Admin\Ticket_Types_Section;
 use SkautDance\Events\Application\Concurrent_Modification;
 use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
@@ -26,6 +27,7 @@ use SkautDance\Events\Domain\Hall\Hall_Template_Id;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Tests\Unit\Event\Event_Test;
@@ -365,7 +367,9 @@ final class Event_Hall_Test extends WP_UnitTestCase {
 		);
 		$_SERVER['REQUEST_URI'] = '/wp-admin/admin.php?page=' . Events_Screen::SLUG;
 		ob_start();
-		( new Events_Screen( $this->events, $this->halls, $this->templates ) )->render();
+		global $wpdb;
+
+		( new Events_Screen( $this->events, $this->halls, $this->templates, new Ticket_Types_Section( new Wpdb_Ticket_Type_Repository( $wpdb, new Savepoint_Transaction() ), $this->halls ) ) )->render();
 		$_GET = array();
 
 		return (string) ob_get_clean();

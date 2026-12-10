@@ -23,6 +23,7 @@ final class Event_Seat {
 	 * @param int|null    $seat_number  The seat number at the table, for table seats.
 	 * @param string|null $row          The row, for standalone seats that have one.
 	 * @param string      $label        The seat label.
+	 * @param int|null    $ticket_type  The assigned ticket type ID, or null when the seat is not for sale (ADR-0019).
 	 */
 	public function __construct(
 		public readonly string $key,
@@ -30,6 +31,7 @@ final class Event_Seat {
 		public readonly ?string $table_number,
 		public readonly ?int $seat_number,
 		public readonly ?string $row,
-		public readonly string $label
+		public readonly string $label,
+		public readonly ?int $ticket_type = null
 	) {}
 }

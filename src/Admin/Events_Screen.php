@@ -35,11 +35,13 @@ final class Events_Screen implements Screen {
 	 * @param Event_Repository         $events    The events of the current site.
 	 * @param Event_Hall_Repository    $halls     The event halls.
 	 * @param Hall_Template_Repository $templates The hall templates to choose from.
+	 * @param Ticket_Types_Section     $tickets   The ticket types and seat assignment sections.
 	 */
 	public function __construct(
 		private readonly Event_Repository $events,
 		private readonly Event_Hall_Repository $halls,
-		private readonly Hall_Template_Repository $templates
+		private readonly Hall_Template_Repository $templates,
+		private readonly Ticket_Types_Section $tickets
 	) {}
 
 	/**
@@ -201,6 +203,7 @@ final class Events_Screen implements Screen {
 		if ( null !== $event ) {
 			$this->render_status( $event, $id );
 			$this->render_hall( $event, $id );
+			$this->tickets->render( $event, $id, $this->query( 'ticket_type' ) );
 		}
 	}
 
@@ -451,6 +454,10 @@ final class Events_Screen implements Screen {
 				'deleted' => __( 'Event deleted.', 'skaut-dance-events' ),
 				'hall_assigned' => __( 'The hall was copied into the event.', 'skaut-dance-events' ),
 				'hall_removed'  => __( 'The hall was removed from the event.', 'skaut-dance-events' ),
+				'ticket_created' => __( 'Ticket type added.', 'skaut-dance-events' ),
+				'ticket_updated' => __( 'Ticket type saved.', 'skaut-dance-events' ),
+				'ticket_deleted' => __( 'Ticket type deleted.', 'skaut-dance-events' ),
+				'seats_assigned' => __( 'Seat assignment saved.', 'skaut-dance-events' ),
 				default   => '',
 			};
 
@@ -474,6 +481,10 @@ final class Events_Screen implements Screen {
 			'ends_at'     => __( 'Ends', 'skaut-dance-events' ),
 			'sales_start' => __( 'Sales start', 'skaut-dance-events' ),
 			'sales_end'   => __( 'Sales end', 'skaut-dance-events' ),
+			'description' => __( 'Description', 'skaut-dance-events' ),
+			'price'       => __( 'Price', 'skaut-dance-events' ),
+			'table_price' => __( 'Whole table price', 'skaut-dance-events' ),
+			'capacity'    => __( 'Capacity', 'skaut-dance-events' ),
 			default       => '',
 		};
 
@@ -491,6 +502,16 @@ final class Events_Screen implements Screen {
 			'not_found'    => __( 'The event does not exist.', 'skaut-dance-events' ),
 			'hall_locked'  => __( 'The hall cannot change once sales have opened.', 'skaut-dance-events' ),
 			'template_not_found' => __( 'Choose an existing hall template.', 'skaut-dance-events' ),
+			/* translators: %s: field label */
+			'invalid_amount' => sprintf( __( '%s must be an amount in CZK, e.g. 350 or 349.50.', 'skaut-dance-events' ), $field ),
+			/* translators: %s: field label */
+			'invalid_number' => sprintf( __( '%s must be a whole number.', 'skaut-dance-events' ), $field ),
+			/* translators: %s: field label */
+			'not_allowed'    => sprintf( __( '%s is only allowed for the other kind of ticket.', 'skaut-dance-events' ), $field ),
+			'unknown_object' => __( 'The hall of the event has changed. Review the seat assignment and try again.', 'skaut-dance-events' ),
+			'invalid_type'   => __( 'Only seated ticket types of this event can be assigned to seats.', 'skaut-dance-events' ),
+			'ticket_locked'  => __( 'Once sales have opened, the seat assignment, the kind of a ticket type, its deletion and a lower capacity are locked.', 'skaut-dance-events' ),
+			'ticket_not_found' => __( 'The ticket type, the event or its hall does not exist.', 'skaut-dance-events' ),
 			default        => __( 'The request could not be processed.', 'skaut-dance-events' ),
 		};
 	}
