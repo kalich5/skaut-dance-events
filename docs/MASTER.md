@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 09 — Ticket Types And Pricing**
-Status: IN PROGRESS (approved)
-File: `docs/phases/09-ticket-types-and-pricing.md`
+**Phase 10 — Public Hall Map**
+Status: READY (needs detailing and approval)
+File: `docs/phases/10-public-hall-map.md`
 
 ## Supported Platform and Compatibility
 
