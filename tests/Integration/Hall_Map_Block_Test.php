@@ -150,7 +150,7 @@ final class Hall_Map_Block_Test extends WP_UnitTestCase {
 
 		$output = $this->render( $this->event->value() );
 
-		$this->assertMatchesRegularExpression( '/class="[^"]*\bwp-block-skaut-dance-events-hall-map\b[^"]*\bsde-hall-map\b/', $output );
+		$this->assertMatchesRegularExpression( '/class="(?=[^"]*\bwp-block-skaut-dance-events-hall-map\b)(?=[^"]*\bsde-hall-map\b)/', $output );
 		$this->assertStringContainsString( 'Tickets are on sale.', $output );
 		$this->assertStringContainsString( '<svg class="sde-hall-map__svg"', $output );
 		$this->assertMatchesRegularExpression( '/sde-hall-map__seat--available" data-state="available" data-seat="t1:1"/', $output );

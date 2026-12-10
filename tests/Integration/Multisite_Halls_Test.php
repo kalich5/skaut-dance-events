@@ -169,9 +169,9 @@ final class Multisite_Halls_Test extends Database_Test_Case {
 		$service->change_status( $id, 1, Event_Status::Preparing );
 		$service->change_status( $id, 2, Event_Status::Sales_Open );
 		$block = '<!-- wp:skaut-dance-events/hall-map {"event":' . $id->value() . '} /-->';
-		$this->assertStringContainsString( 'Other site ball', do_blocks( $block ) );
+		$this->assertStringContainsString( 'Tickets are on sale.', do_blocks( $block ) );
 		restore_current_blog();
 
-		$this->assertStringNotContainsString( 'Other site ball', do_blocks( $block ) );
+		$this->assertStringContainsString( 'This event is not available.', do_blocks( $block ) );
 	}
 }
