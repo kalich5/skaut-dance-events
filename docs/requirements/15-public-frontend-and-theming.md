@@ -25,9 +25,9 @@ Neither is a dependency; nothing may be specific to them.
    prefixed class names (`sde-…`, BEM-style), no `!important`, no global
    element selectors, no CSS frameworks. Loaded only on pages that use the
    plugin output.
-3. **Embedding.** Dynamic (server-rendered) blocks are the primary way to place
-   public parts on a page; every block has an equivalent shortcode for classic
-   editors and page builders. Works in classic and block themes.
+3. **Embedding.** Dynamic (server-rendered) blocks are the only way to place
+   public parts on a page; the plugin registers no shortcodes (product owner,
+   2026-12-10). Works in classic and block themes.
 4. **Customisable presentation.**
    - Seat and status colours (free, selected, reserved, sold, unavailable) are
      CSS custom properties; states never rely on colour alone (requirement 13).
@@ -52,4 +52,4 @@ A plugin settings screen for colours or a visual style editor; bundled themes.
 ## Acceptance
 Visual check of the public parts on both reference themes and a default block
 theme (Twenty Twenty-Five) without custom CSS; automated tests for template
-override lookup, shortcode/block parity and escaping.
+override lookup, block rendering and escaping.

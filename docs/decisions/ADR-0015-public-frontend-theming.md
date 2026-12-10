@@ -16,7 +16,8 @@ as `--wp--preset--*` CSS custom properties.
   fonts are inherited. No theme-specific code.
 - Plugin CSS is structural and low-specificity (`:where()`, `sde-` prefixed
   classes, no `!important`), enqueued only where plugin output is rendered.
-- Public parts are dynamic server-rendered blocks with shortcode equivalents.
+- Public parts are dynamic server-rendered blocks only; no shortcodes
+  (amended 2026-12-10, product owner).
 - Templates are overridable from the (child) theme under
   `skaut-dance-events/`; markup-level filters supplement them.
 - Seat/state colours are custom properties; states also differ by shape, icon
@@ -27,8 +28,9 @@ as `--wp--preset--*` CSS custom properties.
 ## Alternatives
 Own fixed design (consistent but foreign on most sites); a colour settings
 screen (more UI, duplicates the theme); per-theme compatibility CSS for DSW and
-the ball site (brittle, not generic); shortcodes only (worse editor
-experience in block themes); client-only rendering (worse accessibility, SEO
+the ball site (brittle, not generic); shortcodes only or as equivalents of the
+blocks (worse editor experience, a second API to keep in sync; rejected by the
+product owner); client-only rendering (worse accessibility, SEO
 and server authority).
 
 ## Consequences
