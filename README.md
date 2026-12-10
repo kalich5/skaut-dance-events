@@ -25,3 +25,5 @@ release package must include).
   `<your theme>/skaut-dance-events/<name>.php`; the variables are listed in
   each template. Colours follow the theme (`--sde-*` custom properties on
   `.sde-hall-map`). ADR-0015, ADR-0020.
+- **REST API** for custom frontends: the hall and live availability of a
+  public event, read-only, see `docs/API.md` (ADR-0021).

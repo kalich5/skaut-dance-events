@@ -13,6 +13,7 @@ use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
+use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -40,6 +41,7 @@ final class Plugin {
 	 * @param Admin_Hooks            $admin          Registers the admin menu, settings and notices.
 	 * @param Hall_Layout_Controller $rest   Registers the REST routes.
 	 * @param Hall_Map_Block         $frontend Registers the public blocks.
+	 * @param Public_Hall_Controller $public_rest Registers the public REST routes.
 	 */
 	public function __construct(
 		private readonly string $file,
@@ -51,7 +53,8 @@ final class Plugin {
 		private readonly Role_Installer $role_installer,
 		private readonly Admin_Hooks $admin,
 		private readonly Hall_Layout_Controller $rest,
-		private readonly Hall_Map_Block $frontend
+		private readonly Hall_Map_Block $frontend,
+		private readonly Public_Hall_Controller $public_rest
 	) {}
 
 	/**
@@ -70,6 +73,7 @@ final class Plugin {
 		$this->admin->register( $this->hooks );
 		$this->rest->register( $this->hooks );
 		$this->frontend->register( $this->hooks );
+		$this->public_rest->register( $this->hooks );
 	}
 
 	/**

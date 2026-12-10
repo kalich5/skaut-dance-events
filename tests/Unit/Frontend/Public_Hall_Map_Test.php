@@ -23,6 +23,7 @@ use SkautDance\Events\Domain\Event\Event_Status;
 use SkautDance\Events\Domain\Hall\Hall_Layout;
 use SkautDance\Events\Domain\Ticket\Ticket_Kind;
 use SkautDance\Events\Domain\Ticket\Ticket_Visibility;
+use SkautDance\Events\Infrastructure\Rest\Hall_Map_Json;
 use SkautDance\Events\Tests\Unit\Event\Event_Test;
 use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
 use SkautDance\Events\Tests\Unit\Event\In_Memory_Event_Repository;
@@ -38,6 +39,7 @@ use SkautDance\Events\Tests\Unit\Ticket\Ticket_Type_Test;
  * @covers \SkautDance\Events\Application\Frontend\Public_Hall_Map
  * @covers \SkautDance\Events\Application\Frontend\Hall_Map
  * @covers \SkautDance\Events\Application\Frontend\Sales_State
+ * @covers \SkautDance\Events\Infrastructure\Rest\Hall_Map_Json
  */
 final class Public_Hall_Map_Test extends TestCase {
 
@@ -178,6 +180,76 @@ final class Public_Hall_Map_Test extends TestCase {
 		$this->assertNotNull( $paused );
 		$this->assertFalse( $paused->seats['t1:1']['available'] );
 		$this->assertSame( 0, $paused->available[ $standing->value() ] );
+	}
+
+	/**
+	 * Tests the public JSON: minor units, ISO times in UTC, only public types, no notes, all seats listed.
+	 */
+	public function test_json(): void {
+		$event    = $this->event_service->create( Event_Test::data( array( 'notes' => 'Internal note' ) ) );
+		$template = $this->template_service->create( 'Sokolovna', '', 2000, 1500 );
+		$this->template_service->replace_layout( $template, 1, Hall_Layout::from_array( Hall_Layout_Test::document() ) );
+		$this->hall_service->assign( $event, 1, $template );
+		$standard = $this->type_service->create( $event, Ticket_Type_Test::data( array( 'table_price' => Ticket_Type_Test::czk( 2500 ) ) ) );
+		$hidden   = $this->type_service->create( $event, Ticket_Type_Test::data( array( 'visibility' => Ticket_Visibility::Hidden ) ) );
+		$this->type_service->assign(
+			$event,
+			2,
+			array(
+				't1' => $standard->value(),
+				's1' => $hidden->value(),
+			)
+		);
+		$this->status( $event, Event_Status::Preparing );
+		$this->status( $event, Event_Status::Sales_Open );
+
+		$map = $this->maps->for_event( $event->value() );
+		$this->assertNotNull( $map );
+		$hall = Hall_Map_Json::hall( $map );
+		$this->assertSame( array( 'id', 'name', 'venue', 'starts_at', 'ends_at', 'sales_start', 'sales_end', 'sales' ), array_keys( $hall['event'] ), 'Notes are never exposed.' );
+		$this->assertSame( array( 'event', 'hall', 'ticket_types', 'seats' ), array_keys( $hall ) );
+		$this->assertSame( '2027-03-01T19:00:00Z', $hall['event']['starts_at'] );
+		$this->assertNull( $hall['event']['sales_start'] );
+		$this->assertSame( 'open', $hall['event']['sales'] );
+		$this->assertSame(
+			array(
+				array(
+					'id'          => $standard->value(),
+					'name'        => 'Standard',
+					'description' => '',
+					'kind'        => 'seated',
+					'price'       => array(
+						'amount'   => 35000,
+						'currency' => 'CZK',
+					),
+					'table_price' => array(
+						'amount'   => 250000,
+						'currency' => 'CZK',
+					),
+					'capacity'    => null,
+				),
+			),
+			$hall['ticket_types'],
+			'The hidden type is left out.'
+		);
+		$seats = array_column( $hall['seats'], 'ticket_type', 'key' );
+		$this->assertCount( 14, $seats, 'All seats, for sale or not.' );
+		$this->assertSame( $standard->value(), $seats['t1:1'] );
+		$this->assertNull( $seats['s1'], 'A seat of a hidden type has no public type.' );
+		$this->assertNull( $seats['t2:1'] );
+
+		$availability = Hall_Map_Json::availability( $map );
+		$this->assertSame( 'available', ( (array) $availability['seats'] )['t1:1'] );
+		$this->assertArrayNotHasKey( 's1', (array) $availability['seats'] );
+		$this->assertSame(
+			array(
+				array(
+					'id'        => $standard->value(),
+					'available' => 8,
+				),
+			),
+			$availability['ticket_types']
+		);
 	}
 
 	/**

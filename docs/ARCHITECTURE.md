@@ -185,3 +185,13 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   renders `templates/*.php`, overridable from the theme.
 - `Infrastructure\WordPress\Money_Formatter` formats money for people (admin
   and public).
+
+## REST API (ADR-0021)
+
+- `Infrastructure\Rest\Rest_Api` holds the namespace `skaut-dance-events/v1`,
+  the positive-ID route segment and the shared `WP_Error` builders.
+- `Hall_Layout_Controller` (admin, `sd_manage_halls`) and
+  `Public_Hall_Controller` (public reads) register on `rest_api_init`.
+- The public routes read `Application\Frontend\Public_Hall_Map`, the same
+  read model as the block; `Hall_Map_Json` shapes the responses
+  (`docs/API.md`).

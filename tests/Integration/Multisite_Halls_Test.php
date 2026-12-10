@@ -23,11 +23,13 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
+use SkautDance\Events\Infrastructure\Rest\Rest_Api;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Lifecycle\Site_Tables;
 use SkautDance\Events\Tests\Unit\Event\Event_Test;
 use SkautDance\Events\Tests\Unit\Hall\Hall_Layout_Test;
 use SkautDance\Events\Tests\Unit\Ticket\Ticket_Type_Test;
+use WP_REST_Request;
 
 /**
  * Tests that hall templates stay on their site (ADR-0001).
@@ -39,6 +41,7 @@ use SkautDance\Events\Tests\Unit\Ticket\Ticket_Type_Test;
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository
  * @covers \SkautDance\Events\Frontend\Hall_Map_Block
+ * @covers \SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller
  */
 final class Multisite_Halls_Test extends Database_Test_Case {
 
@@ -173,5 +176,26 @@ final class Multisite_Halls_Test extends Database_Test_Case {
 		restore_current_blog();
 
 		$this->assertStringContainsString( 'This event is not available.', do_blocks( $block ) );
+	}
+
+	/**
+	 * Tests that the public REST routes answer 404 for an event of another site.
+	 */
+	public function test_public_rest_is_isolated_per_site(): void {
+		global $wpdb;
+
+		$site_id = $this->migrated_site();
+
+		switch_to_blog( $site_id );
+		$service = new Event_Service( new Wpdb_Event_Repository( $wpdb ), new WordPress_Clock() );
+		$id      = $service->create( Event_Test::data() );
+		$service->change_status( $id, 1, Event_Status::Preparing );
+		$service->change_status( $id, 2, Event_Status::Sales_Open );
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- A fresh server runs rest_api_init again.
+		$path                      = sprintf( '/%s/events/%d/availability', Rest_Api::NAMESPACE, $id->value() );
+		$this->assertSame( 200, rest_do_request( new WP_REST_Request( 'GET', $path ) )->get_status() );
+		restore_current_blog();
+
+		$this->assertSame( 404, rest_do_request( new WP_REST_Request( 'GET', $path ) )->get_status() );
 	}
 }

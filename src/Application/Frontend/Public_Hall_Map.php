@@ -61,7 +61,9 @@ final class Public_Hall_Map {
 		$hall  = $this->halls->find( $event->id );
 		$seats = array();
 
-		foreach ( null === $hall ? array() : $this->halls->seats( $event->id ) as $seat ) {
+		$all = null === $hall ? array() : $this->halls->seats( $event->id );
+
+		foreach ( $all as $seat ) {
 			$type = $types[ (int) $seat->ticket_type ] ?? null;
 
 			if ( null !== $type ) {
@@ -83,7 +85,7 @@ final class Public_Hall_Map {
 			};
 		}
 
-		return new Hall_Map( $event, $hall?->layout, Sales_State::of( $event, $now ), $seats, array_values( $types ), $available );
+		return new Hall_Map( $event, $hall?->layout, Sales_State::of( $event, $now ), $seats, array_values( $types ), $available, $all );
 	}
 
 	/**

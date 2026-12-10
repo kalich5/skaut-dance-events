@@ -31,6 +31,7 @@ use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
+use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -79,8 +80,10 @@ final class Plugin_Test extends TestCase {
 		$editor       = new Hall_Editor_Assets( self::FILE );
 		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions, $event_hall, $ticket_types, $editor );
 		$rest         = new Hall_Layout_Controller( $hall_service );
-		$frontend     = new Hall_Map_Block( self::FILE, new Public_Hall_Map( $events, $event_halls, $tickets, $clock ), $events );
-		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend );
+		$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock );
+		$frontend     = new Hall_Map_Block( self::FILE, $public_map, $events );
+		$public_rest  = new Public_Hall_Controller( $public_map );
+		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $public_rest );
 
 		$plugin->register();
 
@@ -176,6 +179,7 @@ final class Plugin_Test extends TestCase {
 
 		$this->assertSame( array( $editor, 'enqueue' ), $hooks->actions['admin_enqueue_scripts'][0]['callback'] );
 		$this->assertSame( array( $rest, 'register_routes' ), $hooks->actions['rest_api_init'][0]['callback'] );
+		$this->assertSame( array( $public_rest, 'register_routes' ), $hooks->actions['rest_api_init'][1]['callback'] );
 		$this->assertSame( array( $frontend, 'editor_data' ), $hooks->actions['enqueue_block_editor_assets'][0]['callback'] );
 
 		$this->assertSame( array( $event_hall, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Event_Hall_Actions::ASSIGN ][0]['callback'] );

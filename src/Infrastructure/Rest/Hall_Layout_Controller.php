@@ -27,9 +27,9 @@ use WP_REST_Server;
  */
 final class Hall_Layout_Controller {
 
-	public const NAMESPACE = 'skaut-dance-events/v1';
+	public const NAMESPACE = Rest_Api::NAMESPACE;
 
-	public const ROUTE = '/hall-templates/(?P<id>[1-9][0-9]{0,18})/layout';
+	public const ROUTE = '/hall-templates/' . Rest_Api::ID . '/layout';
 
 	/**
 	 * The largest accepted request body.
@@ -110,7 +110,7 @@ final class Hall_Layout_Controller {
 		$body = (string) $request->get_body();
 
 		if ( strlen( $body ) > self::MAX_BODY_BYTES ) {
-			return new WP_Error( 'sde_too_large', __( 'The layout is too large.', 'skaut-dance-events' ), array( 'status' => 413 ) );
+			return Rest_Api::too_large( __( 'The layout is too large.', 'skaut-dance-events' ) );
 		}
 
 		try {
@@ -129,17 +129,16 @@ final class Hall_Layout_Controller {
 			$this->service->replace_layout( $id, $data['version'], Hall_Layout::from_array( $data['layout'] ) );
 			$template = $this->service->get( $id );
 		} catch ( Invalid_Hall_Layout $exception ) {
-			return new WP_Error(
+			return Rest_Api::invalid(
 				'sde_invalid_layout',
 				__( 'The layout is not valid.', 'skaut-dance-events' ),
 				array(
-					'status' => 422,
-					'error'  => $exception->error_code,
-					'path'   => $exception->path,
+					'error' => $exception->error_code,
+					'path'  => $exception->path,
 				)
 			);
 		} catch ( Concurrent_Modification ) {
-			return new WP_Error( 'sde_conflict', __( 'Someone else changed this hall in the meantime.', 'skaut-dance-events' ), array( 'status' => 409 ) );
+			return Rest_Api::conflict( __( 'Someone else changed this hall in the meantime.', 'skaut-dance-events' ) );
 		} catch ( Not_Found ) {
 			return $this->not_found();
 		}
@@ -159,22 +158,20 @@ final class Hall_Layout_Controller {
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
 	 */
 	private function id( WP_REST_Request $request ): Hall_Template_Id {
-		$id = $request->get_url_params()['id'] ?? '';
-
-		return new Hall_Template_Id( is_string( $id ) || is_int( $id ) ? (int) $id : 0 );
+		return new Hall_Template_Id( Rest_Api::id( $request ) );
 	}
 
 	/**
 	 * The 404 error.
 	 */
 	private function not_found(): WP_Error {
-		return new WP_Error( 'sde_not_found', __( 'The hall does not exist.', 'skaut-dance-events' ), array( 'status' => 404 ) );
+		return Rest_Api::not_found( __( 'The hall does not exist.', 'skaut-dance-events' ) );
 	}
 
 	/**
 	 * The 400 error.
 	 */
 	private function bad_request(): WP_Error {
-		return new WP_Error( 'sde_bad_request', __( 'The request must be JSON with a layout and a version.', 'skaut-dance-events' ), array( 'status' => 400 ) );
+		return Rest_Api::bad_request( __( 'The request must be JSON with a layout and a version.', 'skaut-dance-events' ) );
 	}
 }

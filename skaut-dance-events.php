@@ -41,6 +41,7 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
+use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Hooks;
 use SkautDance\Events\Lifecycle\Activator;
@@ -70,6 +71,7 @@ require_once __DIR__ . '/autoload.php';
 	$hall_service = new Hall_Template_Service( $halls, $clock );
 	$event_halls  = new Wpdb_Event_Hall_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
 	$tickets      = new Wpdb_Ticket_Type_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
+	$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock );
 
 	( new Plugin(
 		__FILE__,
@@ -90,6 +92,7 @@ require_once __DIR__ . '/autoload.php';
 			new Hall_Editor_Assets( __FILE__ )
 		),
 		new Hall_Layout_Controller( $hall_service ),
-		new Hall_Map_Block( __FILE__, new Public_Hall_Map( $events, $event_halls, $tickets, $clock ), $events )
+		new Hall_Map_Block( __FILE__, $public_map, $events ),
+		new Public_Hall_Controller( $public_map )
 	) )->register();
 } )();
