@@ -180,8 +180,9 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$this->assertTrue( $table->items[0]->whole_table );
 		$this->assertSame( 250000, $this->service->quote( $table )['total']?->minor_amount(), 'The whole-table price.' );
 
-		$this->expect_throw( Seat_Taken::class, fn() => $this->service->add_table( $b, 't2' ), 't2:1 is held by a.' );
-		$this->assertSame( 8, $this->service->get( $b )->ticket_count(), 'Nothing of t2 was held.' );
+		$c = $this->new_token();
+		$this->expect_throw( Seat_Taken::class, fn() => $this->service->add_table( $c, 't2' ), 't2:1 is held by a.' );
+		$this->assertSame( 0, $this->service->get( $c )->ticket_count(), 'Nothing of t2 was held.' );
 		$this->assertCount( 9, $this->reservations->held_seats( $this->event, $this->clock->now() ) );
 
 		$map = $this->maps->for_event( $this->event->value() );
