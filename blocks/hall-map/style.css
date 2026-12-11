@@ -10,6 +10,7 @@
 	--sde-muted: color-mix(in srgb, var(--sde-text) 12%, var(--sde-surface));
 	--sde-line: var(--sde-text);
 	--sde-seat-available: var(--sde-accent);
+	--sde-seat-reserved: var(--sde-muted);
 	--sde-seat-unavailable: var(--sde-surface);
 	--sde-gap: var(--wp--preset--spacing--30, 1rem);
 
@@ -85,6 +86,10 @@
 	fill: var(--sde-seat-available);
 }
 
+:where(.sde-hall-map__seat--reserved circle) {
+	fill: var(--sde-seat-reserved);
+}
+
 :where(.sde-hall-map__seat--unavailable circle) {
 	fill: var(--sde-seat-unavailable);
 	stroke-dasharray: 4 3;
@@ -115,12 +120,16 @@
 	background: var(--sde-seat-available);
 }
 
+:where(.sde-hall-map__swatch--reserved) {
+	background: var(--sde-seat-reserved);
+}
+
 :where(.sde-hall-map__swatch--unavailable) {
 	border-style: dashed;
 	background: var(--sde-seat-unavailable);
 }
 
-:where(.sde-hall-map__swatch--unavailable)::after {
+:where(.sde-hall-map__swatch--reserved, .sde-hall-map__swatch--unavailable)::after {
 	content: "×";
 	font-size: 0.75em;
 }

@@ -58,7 +58,7 @@ final class Event_Repository_Test extends WP_UnitTestCase {
 		$columns = $wpdb->get_col( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $wpdb->prefix . 'sd_events' ) );
 
 		$this->assertSame(
-			array( 'id', 'name', 'venue', 'notes', 'starts_at', 'ends_at', 'sales_start', 'sales_end', 'auto_cancel_unpaid', 'status', 'version', 'created_at', 'updated_at' ),
+			array( 'id', 'name', 'venue', 'notes', 'starts_at', 'ends_at', 'sales_start', 'sales_end', 'auto_cancel_unpaid', 'status', 'version', 'created_at', 'updated_at', 'max_tickets' ),
 			$columns
 		);
 	}

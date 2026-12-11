@@ -38,7 +38,7 @@ final class Event_Actions {
 	/**
 	 * The form fields kept after a validation error.
 	 */
-	public const FIELDS = array( 'name', 'venue', 'notes', 'starts_at', 'ends_at', 'sales_start', 'sales_end', 'auto_cancel_unpaid' );
+	public const FIELDS = array( 'name', 'venue', 'notes', 'starts_at', 'ends_at', 'sales_start', 'sales_end', 'auto_cancel_unpaid', 'max_tickets' );
 
 	private const TIME_FORMAT = 'Y-m-d\TH:i';
 
@@ -227,8 +227,20 @@ final class Event_Actions {
 			$this->required_time( $input, 'ends_at' ),
 			$this->optional_time( $input, 'sales_start' ),
 			$this->optional_time( $input, 'sales_end' ),
-			'1' === $this->string( $input, 'auto_cancel_unpaid' )
+			'1' === $this->string( $input, 'auto_cancel_unpaid' ),
+			$this->max_tickets( $this->string( $input, 'max_tickets' ) )
 		);
+	}
+
+	/**
+	 * The ticket limit; anything but a whole number fails the range check.
+	 *
+	 * @param string $value The input.
+	 */
+	private function max_tickets( string $value ): int {
+		$value = trim( $value );
+
+		return 1 === preg_match( '/^[0-9]{1,4}$/', $value ) ? (int) $value : 0;
 	}
 
 	/**

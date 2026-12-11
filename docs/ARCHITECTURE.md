@@ -195,3 +195,14 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 - The public routes read `Application\Frontend\Public_Hall_Map`, the same
   read model as the block; `Hall_Map_Json` shapes the responses
   (`docs/API.md`).
+
+## Reservations (ADR-0022)
+
+- `Domain\Reservation`: `Reservation`, `Reservation_Item`, `Reservation_Token`
+  (random token, SHA-256 hash), `Invalid_Reservation`.
+- `Application\Reservation\Reservation_Service` checks every request against
+  `Public_Hall_Map` and delegates atomic writes to `Reservation_Repository`
+  (`Wpdb_Reservation_Repository`: holds keyed by event and seat, limits checked
+  under row locks). `Seat_Holds` is the read side the public map uses.
+- `Infrastructure\Rest\Reservation_Controller` (token header) with
+  `Rate_Limiter`; `Infrastructure\WordPress\Reservation_Cleanup` (WP-Cron).

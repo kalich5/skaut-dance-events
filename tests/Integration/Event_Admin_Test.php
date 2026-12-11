@@ -84,6 +84,7 @@ final class Event_Admin_Test extends WP_UnitTestCase {
 		$this->assertSame( ( new DateTimeImmutable( '2027-03-01 18:00:00 UTC' ) )->getTimestamp(), $event->data->starts_at->getTimestamp() );
 		$this->assertNull( $event->data->sales_start );
 		$this->assertTrue( $event->data->auto_cancel_unpaid );
+		$this->assertSame( 12, $event->data->max_tickets );
 	}
 
 	/**
@@ -269,6 +270,7 @@ final class Event_Admin_Test extends WP_UnitTestCase {
 			'sales_start'        => '',
 			'sales_end'          => '',
 			'auto_cancel_unpaid' => '1',
+			'max_tickets'        => '12',
 		);
 	}
 

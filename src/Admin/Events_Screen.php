@@ -189,6 +189,13 @@ final class Events_Screen implements Screen {
 			esc_html__( 'Cancel unpaid orders automatically after the payment deadline and grace period', 'skaut-dance-events' )
 		);
 		printf(
+			'<tr><th scope="row"><label for="max_tickets">%1$s</label></th><td><input type="number" class="small-text" id="max_tickets" name="max_tickets" value="%2$s" min="1" max="%3$d" step="1" required aria-required="true" aria-describedby="max_tickets-description"><p class="description" id="max_tickets-description">%4$s</p></td></tr>',
+			esc_html__( 'Maximum tickets per reservation', 'skaut-dance-events' ),
+			esc_attr( $values['max_tickets'] ),
+			absint( Event_Data::MAX_TICKETS_LIMIT ),
+			esc_html__( 'How many seats or tickets one buyer can hold at once.', 'skaut-dance-events' )
+		);
+		printf(
 			'<tr><th scope="row"><label for="notes">%1$s</label></th><td><textarea id="notes" name="notes" rows="5" class="large-text" maxlength="%2$d">%3$s</textarea></td></tr>',
 			esc_html__( 'Internal notes', 'skaut-dance-events' ),
 			absint( Event_Data::NOTES_MAX_LENGTH ),
@@ -485,6 +492,7 @@ final class Events_Screen implements Screen {
 			'price'       => __( 'Price', 'skaut-dance-events' ),
 			'table_price' => __( 'Whole table price', 'skaut-dance-events' ),
 			'capacity'    => __( 'Capacity', 'skaut-dance-events' ),
+			'max_tickets' => __( 'Maximum tickets per reservation', 'skaut-dance-events' ),
 			default       => '',
 		};
 
@@ -498,6 +506,8 @@ final class Events_Screen implements Screen {
 			/* translators: %s: field label */
 			'before_start' => sprintf( __( '%s must be after the start.', 'skaut-dance-events' ), $field ),
 			'conflict'     => __( 'Someone else changed this event in the meantime. Review the current values and try again.', 'skaut-dance-events' ),
+			/* translators: 1: field label, 2: the highest allowed number */
+			'out_of_range' => sprintf( __( '%1$s must be a whole number from 1 to %2$d.', 'skaut-dance-events' ), $field, Event_Data::MAX_TICKETS_LIMIT ),
 			'forbidden'    => __( 'This change is not allowed in the current status of the event.', 'skaut-dance-events' ),
 			'not_found'    => __( 'The event does not exist.', 'skaut-dance-events' ),
 			'hall_locked'  => __( 'The hall cannot change once sales have opened.', 'skaut-dance-events' ),
@@ -539,7 +549,13 @@ final class Events_Screen implements Screen {
 		}
 
 		if ( null === $event ) {
-			return array_merge( array_fill_keys( Event_Actions::FIELDS, '' ), array( 'auto_cancel_unpaid' => '1' ) );
+			return array_merge(
+				array_fill_keys( Event_Actions::FIELDS, '' ),
+				array(
+					'auto_cancel_unpaid' => '1',
+					'max_tickets'        => (string) Event_Data::MAX_TICKETS_DEFAULT,
+				)
+			);
 		}
 
 		$data = $event->data;
@@ -553,6 +569,7 @@ final class Events_Screen implements Screen {
 			'sales_start'        => null === $data->sales_start ? '' : $this->input_time( $data->sales_start ),
 			'sales_end'          => null === $data->sales_end ? '' : $this->input_time( $data->sales_end ),
 			'auto_cancel_unpaid' => $data->auto_cancel_unpaid ? '1' : '',
+			'max_tickets'        => (string) $data->max_tickets,
 		);
 	}
 

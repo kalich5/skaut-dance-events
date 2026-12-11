@@ -12,6 +12,7 @@ namespace SkautDance\Events\Lifecycle;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Database\Table_Names;
+use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 
 /**
  * Removes the plugin's roles and options, and its tables only on an explicit per-site setting (ADR-0011, ADR-0013).
@@ -63,6 +64,7 @@ final class Uninstaller {
 	 * Uninstalls the plugin from the current site.
 	 */
 	private function uninstall_site(): void {
+		Reservation_Cleanup::unschedule();
 		delete_option( Migrator::LOCK_OPTION );
 		delete_option( Migrator::ERROR_OPTION );
 		$this->role_installer->uninstall();

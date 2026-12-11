@@ -13,6 +13,9 @@ of a multisite network.
 | `sde_bad_request` | 400 | The body is not the expected JSON. |
 | `sde_conflict` | 409 | The record changed since it was read (`version`). |
 | `sde_too_large` | 413 | The body is over the limit. |
+| `sde_seat_taken` | 409 | Another reservation holds the seat. |
+| `sde_invalid_reservation` | 422 | The rule in `data.error`: `not_on_sale`, `not_a_table`, `quantity`, `limit_exceeded`, `capacity`. |
+| `sde_rate_limited` | 429 | Too many attempts; see `Retry-After`. |
 | `sde_invalid_*` | 422 | Valid JSON with invalid values; details in `data`. |
 
 ## Public
@@ -61,13 +64,59 @@ otherwise both routes answer `sde_not_found`.
 ```json
 {
   "sales": "open",
-  "seats": { "t1:1": "available", "t1:2": "unavailable" },
+  "seats": { "t1:1": "available", "t1:2": "reserved", "t1:3": "unavailable" },
   "ticket_types": [ { "id": 3, "available": 8 } ]
 }
 ```
 
-- `seats`: only seats with a public type, `available` or `unavailable`.
+- `seats`: only seats with a public type: `available`, `reserved` (held by a
+  reservation) or `unavailable`.
 - `ticket_types[].available`: seats, or standing tickets, that can be bought.
+
+## Reservations
+
+Public; the token is the permission (ADR-0022). A reservation holds its items
+for 15 minutes from creation; it is not extended. All responses
+`Cache-Control: no-store`.
+
+### `POST /events/{id}/reservations`
+
+`201` `{ "token": "<64 hex>", "reservation": {…} }`. The token is shown only
+here; send it back as the header `X-SDE-Reservation`. Rate limited to 10 per
+10 minutes per IP address.
+
+### `GET /reservations/current`, `DELETE /reservations/current`
+
+The reservation, or `{ "released": true }`. Missing, unknown and expired
+tokens: `404`.
+
+### `POST /reservations/current/items`
+
+Exactly one of `{ "seat": "t1:3" }`, `{ "table": "t1" }` (every seat of the
+table, or nothing), `{ "ticket_type": 5, "quantity": 2 }` (standing).
+
+### `DELETE /reservations/current/items/{item}`
+
+Releases one item.
+
+### The reservation
+
+```json
+{
+  "event": 12,
+  "expires_at": "2026-12-11T10:15:00Z",
+  "ticket_count": 9,
+  "items": [
+    { "id": 7, "kind": "table", "ticket_type": 3, "object_id": "t1",
+      "seats": ["t1:1", "t1:2"], "quantity": 8,
+      "price": { "amount": 250000, "currency": "CZK" } }
+  ],
+  "total": { "amount": 250000, "currency": "CZK" }
+}
+```
+
+`kind` is `seat`, `table` or `standing`. Prices are a quote for display;
+checkout prices again.
 
 ## Admin
 

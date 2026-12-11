@@ -28,7 +28,7 @@ final class Hall_Map_Block {
 	public const VIEW_HANDLE = 'skaut-dance-events-hall-map-view';
 
 	/**
-	 * Filters the seat state labels: `array{available: string, unavailable: string}`.
+	 * Filters the seat state labels: `array{available: string, reserved: string, unavailable: string}`.
 	 */
 	public const LABELS_FILTER = 'skaut_dance_events_hall_map_labels';
 
@@ -125,11 +125,12 @@ final class Hall_Map_Block {
 	/**
 	 * The seat state labels after the filter; a non-string from the filter keeps the default.
 	 *
-	 * @return array{available: string, unavailable: string}
+	 * @return array{available: string, reserved: string, unavailable: string}
 	 */
 	private static function labels(): array {
 		$labels   = array(
 			'available'   => __( 'Available', 'skaut-dance-events' ),
+			'reserved'    => __( 'Reserved', 'skaut-dance-events' ),
 			'unavailable' => __( 'Not available', 'skaut-dance-events' ),
 		);
 		$filtered = apply_filters( 'skaut_dance_events_hall_map_labels', $labels );

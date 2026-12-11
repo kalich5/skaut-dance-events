@@ -14,6 +14,8 @@ use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
+use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
+use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -42,6 +44,8 @@ final class Plugin {
 	 * @param Hall_Layout_Controller $rest   Registers the REST routes.
 	 * @param Hall_Map_Block         $frontend Registers the public blocks.
 	 * @param Public_Hall_Controller $public_rest Registers the public REST routes.
+	 * @param Reservation_Controller $reservations Registers the reservation REST routes.
+	 * @param Reservation_Cleanup    $cleanup     Schedules the cleanup of expired reservations.
 	 */
 	public function __construct(
 		private readonly string $file,
@@ -54,7 +58,9 @@ final class Plugin {
 		private readonly Admin_Hooks $admin,
 		private readonly Hall_Layout_Controller $rest,
 		private readonly Hall_Map_Block $frontend,
-		private readonly Public_Hall_Controller $public_rest
+		private readonly Public_Hall_Controller $public_rest,
+		private readonly Reservation_Controller $reservations,
+		private readonly Reservation_Cleanup $cleanup
 	) {}
 
 	/**
@@ -74,6 +80,8 @@ final class Plugin {
 		$this->rest->register( $this->hooks );
 		$this->frontend->register( $this->hooks );
 		$this->public_rest->register( $this->hooks );
+		$this->reservations->register( $this->hooks );
+		$this->cleanup->register( $this->hooks );
 	}
 
 	/**

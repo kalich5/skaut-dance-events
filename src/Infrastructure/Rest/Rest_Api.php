@@ -73,6 +73,15 @@ final class Rest_Api {
 	}
 
 	/**
+	 * A 429 when a client tried too often; the caller adds `Retry-After`.
+	 *
+	 * @param string $message The message.
+	 */
+	public static function too_many( string $message ): WP_Error {
+		return new WP_Error( 'sde_rate_limited', $message, array( 'status' => 429 ) );
+	}
+
+	/**
 	 * A 422 for valid JSON with invalid values.
 	 *
 	 * @param string               $code    The error code, e.g. `sde_invalid_layout`.

@@ -9,7 +9,7 @@
  * - `sales`         string  `open`, `not_started`, `paused` or `ended`.
  * - `sales_message` string  What to say about the sales.
  * - `map`           string  The SVG of the hall, already escaped; '' when the event has no hall.
- * - `labels`        array   Seat state labels: `available`, `unavailable`.
+ * - `labels`        array   Seat state labels: `available`, `reserved`, `unavailable`.
  * - `rows`          array   Ticket types: `name`, `description`, `price`, `table_price` ('' = none), `available`.
  *
  * @package skaut-dance-events
@@ -33,6 +33,7 @@ defined( 'ABSPATH' ) || exit;
 		</div>
 		<ul class="sde-hall-map__legend">
 			<li><span class="sde-hall-map__swatch sde-hall-map__swatch--available" aria-hidden="true"></span> <?php echo esc_html( $args['labels']['available'] ); ?></li>
+			<li><span class="sde-hall-map__swatch sde-hall-map__swatch--reserved" aria-hidden="true"></span> <?php echo esc_html( $args['labels']['reserved'] ); ?></li>
 			<li><span class="sde-hall-map__swatch sde-hall-map__swatch--unavailable" aria-hidden="true"></span> <?php echo esc_html( $args['labels']['unavailable'] ); ?></li>
 		</ul>
 	<?php endif; ?>

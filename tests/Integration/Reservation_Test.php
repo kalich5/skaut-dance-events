@@ -1,0 +1,401 @@
+<?php
+/**
+ * Contains the Reservation_Test class.
+ *
+ * @package skaut-dance-events
+ */
+
+declare( strict_types = 1 );
+
+namespace SkautDance\Events\Tests\Integration;
+
+use DateTimeImmutable;
+use SkautDance\Events\Application\Event\Event_Service;
+use SkautDance\Events\Application\Frontend\Public_Hall_Map;
+use SkautDance\Events\Application\Hall\Event_Hall_Service;
+use SkautDance\Events\Application\Hall\Hall_Template_Service;
+use SkautDance\Events\Application\Not_Found;
+use SkautDance\Events\Application\Reservation\Reservation_Service;
+use SkautDance\Events\Application\Reservation\Seat_Taken;
+use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
+use SkautDance\Events\Domain\Event\Event_Id;
+use SkautDance\Events\Domain\Event\Event_Status;
+use SkautDance\Events\Domain\Hall\Hall_Layout;
+use SkautDance\Events\Domain\Reservation\Invalid_Reservation;
+use SkautDance\Events\Domain\Ticket\Ticket_Kind;
+use SkautDance\Events\Domain\Ticket\Ticket_Visibility;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
+use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
+use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
+use SkautDance\Events\Infrastructure\Rest\Rest_Api;
+use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
+use SkautDance\Events\Tests\Unit\Event\Event_Test;
+use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
+use SkautDance\Events\Tests\Unit\Hall\Hall_Layout_Test;
+use SkautDance\Events\Tests\Unit\Ticket\Ticket_Type_Test;
+use Throwable;
+use WP_REST_Request;
+use WP_UnitTestCase;
+
+/**
+ * Tests reservations against the database: holds, whole tables, limits, expiry, tokens and the REST controller.
+ * Requests call the controller directly, so the savepoint transaction keeps the test isolated.
+ *
+ * @covers \SkautDance\Events\Application\Reservation\Reservation_Service
+ * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository
+ * @covers \SkautDance\Events\Infrastructure\Rest\Reservation_Controller
+ * @covers \SkautDance\Events\Infrastructure\Rest\Rate_Limiter
+ * @covers \SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup
+ * @covers \SkautDance\Events\Infrastructure\Database\Migration_0005_Reservations
+ * @covers \SkautDance\Events\Application\Frontend\Public_Hall_Map
+ */
+final class Reservation_Test extends WP_UnitTestCase {
+
+	private const CLIENT = '192.0.2.10';
+
+	/**
+	 * The clock, moved by the tests.
+	 *
+	 * @var Fixed_Clock
+	 */
+	private Fixed_Clock $clock;
+
+	/**
+	 * The events.
+	 *
+	 * @var Wpdb_Event_Repository
+	 */
+	private Wpdb_Event_Repository $events;
+
+	/**
+	 * The event use cases.
+	 *
+	 * @var Event_Service
+	 */
+	private Event_Service $event_service;
+
+	/**
+	 * The reservations.
+	 *
+	 * @var Wpdb_Reservation_Repository
+	 */
+	private Wpdb_Reservation_Repository $reservations;
+
+	/**
+	 * The public map.
+	 *
+	 * @var Public_Hall_Map
+	 */
+	private Public_Hall_Map $maps;
+
+	/**
+	 * The service under test.
+	 *
+	 * @var Reservation_Service
+	 */
+	private Reservation_Service $service;
+
+	/**
+	 * The event: tables t1 (8 seats) and t2 (5) of a public type, seat s1 of a hidden type, standing for 3; at most 10
+	 * tickets per reservation; sales open.
+	 *
+	 * @var Event_Id
+	 */
+	private Event_Id $event;
+
+	/**
+	 * The standing type ID.
+	 *
+	 * @var int
+	 */
+	private int $standing;
+
+	/**
+	 * Sets up the event and the services.
+	 */
+	public function set_up(): void {
+		global $wpdb;
+
+		parent::set_up();
+
+		$this->clock         = new Fixed_Clock( new DateTimeImmutable( '2026-12-11 10:00:00 UTC' ) );
+		$templates           = new Wpdb_Hall_Template_Repository( $wpdb );
+		$halls               = new Wpdb_Event_Hall_Repository( $wpdb, new Savepoint_Transaction() );
+		$types               = new Wpdb_Ticket_Type_Repository( $wpdb, new Savepoint_Transaction() );
+		$this->events        = new Wpdb_Event_Repository( $wpdb );
+		$this->reservations  = new Wpdb_Reservation_Repository( $wpdb, new Savepoint_Transaction() );
+		$this->event_service = new Event_Service( $this->events, $this->clock );
+		$this->event         = $this->event_service->create( Event_Test::data( array( 'max_tickets' => 10 ) ) );
+
+		$template_service = new Hall_Template_Service( $templates, $this->clock );
+		$template         = $template_service->create( 'Sokolovna', '', 2000, 1500 );
+		$template_service->replace_layout( $template, 1, Hall_Layout::from_array( Hall_Layout_Test::document() ) );
+		( new Event_Hall_Service( $this->events, $templates, $halls, $this->clock ) )->assign( $this->event, 1, $template );
+
+		$type_service   = new Ticket_Type_Service( $this->events, $types, $halls, $this->clock );
+		$public         = $type_service->create( $this->event, Ticket_Type_Test::data( array( 'table_price' => Ticket_Type_Test::czk( 2500 ) ) ) );
+		$hidden         = $type_service->create( $this->event, Ticket_Type_Test::data( array( 'visibility' => Ticket_Visibility::Hidden ) ) );
+		$this->standing = $type_service->create(
+			$this->event,
+			Ticket_Type_Test::data(
+				array(
+					'kind'     => Ticket_Kind::Standing,
+					'capacity' => 3,
+				)
+			)
+		)->value();
+		$type_service->assign(
+			$this->event,
+			2,
+			array(
+				't1' => $public->value(),
+				't2' => $public->value(),
+				's1' => $hidden->value(),
+			)
+		);
+		$this->status( Event_Status::Preparing );
+		$this->status( Event_Status::Sales_Open );
+
+		$this->maps    = new Public_Hall_Map( $this->events, $halls, $types, $this->clock, $this->reservations );
+		$this->service = new Reservation_Service( $this->maps, $this->reservations, $types, $this->clock );
+	}
+
+	/**
+	 * Tests that a held seat cannot be held again, and that a table is held entirely or not at all.
+	 */
+	public function test_seats_and_tables(): void {
+		$a = $this->new_token();
+		$b = $this->new_token();
+		$this->assertMatchesRegularExpression( '/^[0-9a-f]{64}$/', $a );
+
+		$this->assertSame( 1, $this->service->add_seat( $a, 't2:1' )->ticket_count() );
+		$this->expect_throw( Seat_Taken::class, fn() => $this->service->add_seat( $b, 't2:1' ) );
+
+		$table = $this->service->add_table( $b, 't1' );
+		$this->assertSame( array( 't1:1', 't1:2', 't1:3', 't1:4', 't1:5', 't1:6', 't1:7', 't1:8' ), $table->items[0]->seats );
+		$this->assertTrue( $table->items[0]->whole_table );
+		$this->assertSame( 250000, $this->service->quote( $table )['total']?->minor_amount(), 'The whole-table price.' );
+
+		$this->expect_throw( Seat_Taken::class, fn() => $this->service->add_table( $b, 't2' ), 't2:1 is held by a.' );
+		$this->assertSame( 8, $this->service->get( $b )->ticket_count(), 'Nothing of t2 was held.' );
+		$this->assertCount( 9, $this->reservations->held_seats( $this->event, $this->clock->now() ) );
+
+		$map = $this->maps->for_event( $this->event->value() );
+		$this->assertNotNull( $map );
+		$this->assertTrue( $map->seats['t1:1']['reserved'] );
+		$this->assertFalse( $map->seats['t2:2']['reserved'] );
+
+		$this->expect_throw( Invalid_Reservation::class, fn() => $this->service->add_table( $a, 's1' ), 'A standalone seat is not a table.' );
+		$this->expect_throw( Invalid_Reservation::class, fn() => $this->service->add_seat( $a, 's1' ), 'A seat of a hidden type.' );
+		$this->expect_throw( Invalid_Reservation::class, fn() => $this->service->add_seat( $a, 'nope' ) );
+
+		$item = $this->service->get( $a )->items[0]->id;
+		$this->expect_throw( Not_Found::class, fn() => $this->service->remove_item( $b, $item ), 'Another token cannot touch the item.' );
+		$this->assertSame( array(), $this->service->remove_item( $a, $item )->items );
+		$this->service->add_seat( $b, 't2:1' );
+
+		$this->service->release( $b );
+		$this->assertSame( array(), $this->reservations->held_seats( $this->event, $this->clock->now() ) );
+		$this->expect_throw( Not_Found::class, fn() => $this->service->get( $b ) );
+	}
+
+	/**
+	 * Tests the ticket limit of the event and the standing capacity across reservations.
+	 */
+	public function test_limits(): void {
+		$a = $this->new_token();
+		$b = $this->new_token();
+
+		$this->service->add_standing( $a, $this->standing, 2 );
+		$this->expect_throw( Invalid_Reservation::class, fn() => $this->service->add_standing( $b, $this->standing, 2 ), 'Only 1 standing ticket is left.' );
+		$this->service->add_standing( $b, $this->standing, 1 );
+		$this->assertSame( 0, $this->maps->for_event( $this->event->value() )?->available[ $this->standing ] );
+
+		$this->service->add_table( $a, 't1' );
+		$this->assertSame( 10, $this->service->get( $a )->ticket_count() );
+
+		try {
+			$this->service->add_seat( $a, 't2:1' );
+			$this->fail( 'The limit of 10 tickets was exceeded.' );
+		} catch ( Invalid_Reservation $exception ) {
+			$this->assertSame( 'limit_exceeded', $exception->error_code );
+		}
+
+		$this->expect_throw( Invalid_Reservation::class, fn() => $this->service->add_standing( $b, $this->standing, 0 ) );
+	}
+
+	/**
+	 * Tests that an expired reservation blocks nothing, before and after the cleanup.
+	 */
+	public function test_expiry(): void {
+		$a = $this->new_token();
+		$this->service->add_seat( $a, 't2:1' );
+		$this->service->add_standing( $a, $this->standing, 3 );
+
+		$this->clock->now = $this->clock->now->modify( '+15 minutes' );
+
+		$this->expect_throw( Not_Found::class, fn() => $this->service->get( $a ) );
+		$b = $this->new_token();
+		$this->service->add_seat( $b, 't2:1' );
+		$this->assertSame( 4, $this->service->add_standing( $b, $this->standing, 3 )->ticket_count(), 'Expired holds are ignored without cron.' );
+
+		$cleanup          = new Reservation_Cleanup( $this->reservations, $this->clock );
+		$this->clock->now = $this->clock->now->modify( '+15 minutes' );
+		$c                = $this->new_token();
+		$cleanup->run();
+		$this->assertSame( array(), $this->service->get( $c )->items, 'A fresh reservation survives the cleanup.' );
+		$this->assertSame( 0, $this->reservations->delete_expired( $this->clock->now() ), 'The cleanup deleted the expired ones.' );
+
+		$cleanup->schedule();
+		$this->assertNotFalse( wp_next_scheduled( Reservation_Cleanup::HOOK ) );
+		Reservation_Cleanup::unschedule();
+		$this->assertFalse( wp_next_scheduled( Reservation_Cleanup::HOOK ) );
+	}
+
+	/**
+	 * Tests that only public events with open sales take reservations.
+	 */
+	public function test_sales_must_be_open(): void {
+		$this->expect_throw( Not_Found::class, fn() => $this->service->create( 999999 ) );
+
+		$a = $this->new_token();
+		$this->status( Event_Status::Sales_Paused );
+		$this->expect_throw( Invalid_Reservation::class, fn() => $this->service->create( $this->event->value() ) );
+		$this->expect_throw( Invalid_Reservation::class, fn() => $this->service->add_seat( $a, 't2:1' ) );
+	}
+
+	/**
+	 * Tests the REST controller: status codes, the token header, no caching and the rate limit.
+	 */
+	public function test_rest(): void {
+		$_SERVER['REMOTE_ADDR'] = self::CLIENT;
+		delete_transient( 'sde_rl_' . md5( 'reservation|' . self::CLIENT ) );
+		$controller = new Reservation_Controller( $this->service, new Rate_Limiter() );
+		$create     = new WP_REST_Request( 'POST', '/' . Rest_Api::NAMESPACE . '/events/' . $this->event->value() . '/reservations' );
+		$create->set_url_params( array( 'id' => (string) $this->event->value() ) );
+
+		$created = $controller->create( $create );
+		$this->assertSame( 201, $created->get_status() );
+		$this->assertSame( 'no-store', $created->get_headers()['Cache-Control'] ?? null );
+		$data  = $created->get_data();
+		$token = is_array( $data ) && is_string( $data['token'] ?? null ) ? $data['token'] : '';
+		$this->assertSame( 0, $data['reservation']['ticket_count'] ?? null );
+
+		$this->assertSame( 404, $controller->get( $this->request( 'GET', '' ) )->get_status(), 'No token.' );
+		$this->assertSame( 404, $controller->get( $this->request( 'GET', str_repeat( 'a', 64 ) ) )->get_status(), 'Unknown token.' );
+		$this->assertSame( 200, $controller->get( $this->request( 'GET', $token ) )->get_status() );
+
+		$added = $controller->add( $this->request( 'POST', $token, array( 'seat' => 't2:1' ) ) );
+		$this->assertSame( 200, $added->get_status() );
+		$this->assertSame( 35000, $added->get_data()['total']['amount'] ?? null );
+		$this->assertSame( 'seat', $added->get_data()['items'][0]['kind'] ?? null );
+
+		$other = $this->new_token();
+		$this->assertSame( 409, $controller->add( $this->request( 'POST', $other, array( 'seat' => 't2:1' ) ) )->get_status() );
+		$invalid = $controller->add( $this->request( 'POST', $other, array( 'table' => 's1' ) ) );
+		$this->assertSame( 422, $invalid->get_status() );
+		$this->assertSame( 'not_a_table', $invalid->get_data()['data']['error'] ?? null );
+		$this->assertSame( 400, $controller->add( $this->request( 'POST', $other ) )->get_status() );
+		$this->assertSame(
+			400,
+			$controller->add(
+				$this->request(
+					'POST',
+					$other,
+					array(
+						'seat'  => 't2:2',
+						'table' => 't1',
+					)
+				)
+			)->get_status()
+		);
+
+		$remove = $this->request( 'DELETE', $token );
+		$remove->set_url_params( array( 'item' => (string) ( $added->get_data()['items'][0]['id'] ?? 0 ) ) );
+		$this->assertSame( array(), $controller->remove( $remove )->get_data()['items'] ?? null );
+		$this->assertSame( 200, $controller->release( $this->request( 'DELETE', $token ) )->get_status() );
+		$this->assertSame( 404, $controller->release( $this->request( 'DELETE', $token ) )->get_status() );
+
+		for ( $i = 1; $i < Rate_Limiter::LIMIT; $i++ ) {
+			$this->assertSame( 201, $controller->create( $create )->get_status() );
+		}
+
+		$limited = $controller->create( $create );
+		$this->assertSame( 429, $limited->get_status() );
+		$this->assertGreaterThan( 0, (int) ( $limited->get_headers()['Retry-After'] ?? 0 ) );
+	}
+
+	/**
+	 * Tests that the plugin registers the routes.
+	 */
+	public function test_routes_are_registered(): void {
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- A fresh server runs rest_api_init again.
+		$routes                    = rest_get_server()->get_routes( Rest_Api::NAMESPACE );
+
+		foreach ( array( Reservation_Controller::CREATE_ROUTE, Reservation_Controller::CURRENT_ROUTE, Reservation_Controller::ITEMS_ROUTE, Reservation_Controller::ITEM_ROUTE ) as $route ) {
+			$this->assertArrayHasKey( '/' . Rest_Api::NAMESPACE . $route, $routes );
+		}
+	}
+
+	/**
+	 * A new reservation's token.
+	 */
+	private function new_token(): string {
+		return $this->service->create( $this->event->value() )['token'];
+	}
+
+	/**
+	 * A request with the token header and parameters.
+	 *
+	 * @param string               $method The method.
+	 * @param string               $token  The token; '' for none.
+	 * @param array<string, mixed> $params The parameters.
+	 *
+	 * @return WP_REST_Request<array<string, mixed>>
+	 */
+	private function request( string $method, string $token, array $params = array() ): WP_REST_Request {
+		$request = new WP_REST_Request( $method, '/' . Rest_Api::NAMESPACE . Reservation_Controller::CURRENT_ROUTE );
+
+		if ( '' !== $token ) {
+			$request->set_header( Reservation_Controller::HEADER, $token );
+		}
+
+		foreach ( $params as $key => $value ) {
+			$request->set_param( $key, $value );
+		}
+
+		return $request;
+	}
+
+	/**
+	 * Asserts that the work throws.
+	 *
+	 * @param class-string<Throwable> $expected The exception class.
+	 * @param callable                $work     The work.
+	 * @param string                  $message  The failure message.
+	 */
+	private function expect_throw( string $expected, callable $work, string $message = '' ): void {
+		try {
+			$work();
+		} catch ( Throwable $exception ) {
+			$this->assertInstanceOf( $expected, $exception, $message );
+
+			return;
+		}
+
+		$this->fail( '' === $message ? $expected . ' was not thrown.' : $message );
+	}
+
+	/**
+	 * Moves the event to a status.
+	 *
+	 * @param Event_Status $status The target status.
+	 */
+	private function status( Event_Status $status ): void {
+		$this->event_service->change_status( $this->event, (int) $this->events->find( $this->event )?->version, $status );
+	}
+}

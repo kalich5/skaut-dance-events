@@ -98,6 +98,8 @@ final class Event_Test extends TestCase {
 			'long name'              => array( array( 'name' => str_repeat( 'á', 201 ) ), 'name', 'too_long' ),
 			'long venue'             => array( array( 'venue' => str_repeat( 'x', 201 ) ), 'venue', 'too_long' ),
 			'long notes'             => array( array( 'notes' => str_repeat( 'x', 5001 ) ), 'notes', 'too_long' ),
+			'no tickets'             => array( array( 'max_tickets' => 0 ), 'max_tickets', 'out_of_range' ),
+			'too many tickets'       => array( array( 'max_tickets' => 101 ), 'max_tickets', 'out_of_range' ),
 			'end equals start'       => array( array( 'ends_at' => $start ), 'ends_at', 'before_start' ),
 			'end before start'       => array( array( 'ends_at' => $start->modify( '-1 minute' ) ), 'ends_at', 'before_start' ),
 			'sales end before start' => array(

@@ -23,7 +23,7 @@ final class Hall_Map_Svg {
 	 * The SVG markup, or '' when the event has no hall.
 	 *
 	 * @param Hall_Map              $map    The map.
-	 * @param array<string, string> $labels The state labels, keyed `available` and `unavailable`.
+	 * @param array<string, string> $labels The state labels, keyed `available`, `reserved` and `unavailable`.
 	 */
 	public static function render( Hall_Map $map, array $labels ): string {
 		if ( null === $map->layout ) {
@@ -102,7 +102,7 @@ final class Hall_Map_Svg {
 	}
 
 	/**
-	 * One seat: filled when available, dashed and crossed out otherwise; the title names the seat, type, price and state.
+	 * One seat: filled when available, crossed out otherwise (solid when reserved, dashed when not for sale); the title names the seat, type, price and state.
 	 *
 	 * @param Hall_Map              $map    The map.
 	 * @param array<string, string> $labels The state labels.
@@ -114,7 +114,12 @@ final class Hall_Map_Svg {
 	 */
 	private static function seat( Hall_Map $map, array $labels, string $key, int $x, int $y, int $radius, string $name ): string {
 		$info  = $map->seats[ $key ] ?? null;
-		$state = null !== $info && $info['available'] ? 'available' : 'unavailable';
+		$state = match ( true ) {
+			null === $info => 'unavailable',
+			$info['reserved'] => 'reserved',
+			$info['available'] => 'available',
+			default => 'unavailable',
+		};
 		$title = null === $info
 			? $name . ' – ' . $labels['unavailable']
 			: $name . ' – ' . $info['type']->data->name . ', ' . Money_Formatter::format( $info['type']->data->price ) . ' – ' . $labels[ $state ];

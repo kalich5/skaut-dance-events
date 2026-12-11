@@ -30,6 +30,7 @@ use SkautDance\Events\Tests\Unit\Event\In_Memory_Event_Repository;
 use SkautDance\Events\Tests\Unit\Hall\Hall_Layout_Test;
 use SkautDance\Events\Tests\Unit\Hall\In_Memory_Event_Hall_Repository;
 use SkautDance\Events\Tests\Unit\Hall\In_Memory_Hall_Template_Repository;
+use SkautDance\Events\Tests\Unit\Reservation\Fake_Reservation_Repository;
 use SkautDance\Events\Tests\Unit\Ticket\In_Memory_Ticket_Type_Repository;
 use SkautDance\Events\Tests\Unit\Ticket\Ticket_Type_Test;
 
@@ -88,6 +89,13 @@ final class Public_Hall_Map_Test extends TestCase {
 	private Public_Hall_Map $maps;
 
 	/**
+	 * The held seats and tickets.
+	 *
+	 * @var Fake_Reservation_Repository
+	 */
+	private Fake_Reservation_Repository $holds;
+
+	/**
 	 * Sets up the services.
 	 */
 	protected function setUp(): void {
@@ -100,7 +108,8 @@ final class Public_Hall_Map_Test extends TestCase {
 		$this->template_service = new Hall_Template_Service( $templates, $clock );
 		$this->hall_service     = new Event_Hall_Service( $this->events, $templates, $halls, $clock );
 		$this->type_service     = new Ticket_Type_Service( $this->events, $types, $halls, $clock );
-		$this->maps             = new Public_Hall_Map( $this->events, $halls, $types, $clock );
+		$this->holds            = new Fake_Reservation_Repository();
+		$this->maps             = new Public_Hall_Map( $this->events, $halls, $types, $clock, $this->holds );
 	}
 
 	/**
@@ -250,6 +259,12 @@ final class Public_Hall_Map_Test extends TestCase {
 			),
 			$availability['ticket_types']
 		);
+
+		$this->holds->seats[ $event->value() ] = array( 't1:2' );
+		$held                                  = $this->maps->for_event( $event->value() );
+		$this->assertNotNull( $held );
+		$this->assertSame( 'reserved', ( (array) Hall_Map_Json::availability( $held )['seats'] )['t1:2'], 'A held seat is reserved.' );
+		$this->assertSame( 7, $held->available[ $standard->value() ] );
 	}
 
 	/**

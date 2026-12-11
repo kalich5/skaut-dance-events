@@ -12,6 +12,7 @@ namespace SkautDance\Events\Application\Frontend;
 use SkautDance\Events\Application\Clock;
 use SkautDance\Events\Application\Event\Event_Repository;
 use SkautDance\Events\Application\Hall\Event_Hall_Repository;
+use SkautDance\Events\Application\Reservation\Seat_Holds;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Repository;
 use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Domain\Event\Event_Status;
@@ -36,12 +37,14 @@ final class Public_Hall_Map {
 	 * @param Event_Hall_Repository  $halls  The event halls and seats.
 	 * @param Ticket_Type_Repository $types  The ticket types.
 	 * @param Clock                  $clock  The clock.
+	 * @param Seat_Holds             $holds  What active reservations hold.
 	 */
 	public function __construct(
 		private readonly Event_Repository $events,
 		private readonly Event_Hall_Repository $halls,
 		private readonly Ticket_Type_Repository $types,
-		private readonly Clock $clock
+		private readonly Clock $clock,
+		private readonly Seat_Holds $holds
 	) {}
 
 	/**
@@ -61,7 +64,8 @@ final class Public_Hall_Map {
 		$hall  = $this->halls->find( $event->id );
 		$seats = array();
 
-		$all = null === $hall ? array() : $this->halls->seats( $event->id );
+		$all  = null === $hall ? array() : $this->halls->seats( $event->id );
+		$held = array_flip( $this->holds->held_seats( $event->id, $now ) );
 
 		foreach ( $all as $seat ) {
 			$type = $types[ (int) $seat->ticket_type ] ?? null;
@@ -69,19 +73,21 @@ final class Public_Hall_Map {
 			if ( null !== $type ) {
 				$seats[ $seat->key ] = array(
 					'type'      => $type,
-					'available' => $type->is_on_sale( $event, $now ),
+					'available' => $type->is_on_sale( $event, $now ) && ! isset( $held[ $seat->key ] ),
+					'reserved'  => isset( $held[ $seat->key ] ),
 				);
 			}
 		}
 
 		$available = array();
+		$standing  = $this->holds->held_standing( $event->id, $now );
 
 		foreach ( $types as $type_id => $type ) {
 			$available[ $type_id ] = match ( true ) {
 				! $type->is_on_sale( $event, $now ) => 0,
 				// Sold tickets are subtracted once orders exist (phase 15).
-				Ticket_Kind::Standing === $type->data->kind => (int) $type->data->capacity,
-				default => count( array_filter( $seats, static fn( array $seat ): bool => $seat['type'] === $type ) ),
+				Ticket_Kind::Standing === $type->data->kind => max( 0, (int) $type->data->capacity - ( $standing[ $type_id ] ?? 0 ) ),
+				default => count( array_filter( $seats, static fn( array $seat ): bool => $seat['type'] === $type && $seat['available'] ) ),
 			};
 		}
 

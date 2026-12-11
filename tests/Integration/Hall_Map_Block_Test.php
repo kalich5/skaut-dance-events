@@ -21,6 +21,7 @@ use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Tests\Unit\Event\Event_Test;
@@ -209,7 +210,7 @@ final class Hall_Map_Block_Test extends WP_UnitTestCase {
 	public function test_editor_data(): void {
 		global $wpdb;
 
-		$block = new Hall_Map_Block( SKAUT_DANCE_EVENTS_FILE, new Public_Hall_Map( $this->events, new Wpdb_Event_Hall_Repository( $wpdb, new Savepoint_Transaction() ), new Wpdb_Ticket_Type_Repository( $wpdb, new Savepoint_Transaction() ), new WordPress_Clock() ), $this->events );
+		$block = new Hall_Map_Block( SKAUT_DANCE_EVENTS_FILE, new Public_Hall_Map( $this->events, new Wpdb_Event_Hall_Repository( $wpdb, new Savepoint_Transaction() ), new Wpdb_Ticket_Type_Repository( $wpdb, new Savepoint_Transaction() ), new WordPress_Clock(), new Wpdb_Reservation_Repository( $wpdb, new Savepoint_Transaction() ) ), $this->events );
 		wp_deregister_script( Hall_Map_Block::EDITOR_HANDLE );
 		wp_register_script( Hall_Map_Block::EDITOR_HANDLE, 'https://example.org/editor.js', array(), '1', true );
 		$archived = $this->event_service->create( Event_Test::data( array( 'name' => 'Old Ball' ) ) );

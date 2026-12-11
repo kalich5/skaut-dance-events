@@ -22,6 +22,7 @@ use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
 use SkautDance\Events\Infrastructure\Rest\Rest_Api;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
@@ -42,6 +43,7 @@ use WP_REST_Request;
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository
  * @covers \SkautDance\Events\Frontend\Hall_Map_Block
  * @covers \SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller
+ * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository
  */
 final class Multisite_Halls_Test extends Database_Test_Case {
 
@@ -197,5 +199,24 @@ final class Multisite_Halls_Test extends Database_Test_Case {
 		restore_current_blog();
 
 		$this->assertSame( 404, rest_do_request( new WP_REST_Request( 'GET', $path ) )->get_status() );
+	}
+
+	/**
+	 * Tests that a reservation token of one site finds nothing on another.
+	 */
+	public function test_reservations_are_isolated_per_site(): void {
+		global $wpdb;
+
+		$site_id = $this->migrated_site();
+		$hash    = hash( 'sha256', 'token' );
+		$now     = new DateTimeImmutable();
+
+		switch_to_blog( $site_id );
+		$other = new Wpdb_Reservation_Repository( $wpdb, new Savepoint_Transaction() );
+		$other->create( new Event_Id( 1 ), $hash, $now->modify( '+15 minutes' ), $now );
+		$this->assertNotNull( $other->find( $hash, $now ) );
+		restore_current_blog();
+
+		$this->assertNull( ( new Wpdb_Reservation_Repository( $wpdb, new Savepoint_Transaction() ) )->find( $hash, $now ) );
 	}
 }

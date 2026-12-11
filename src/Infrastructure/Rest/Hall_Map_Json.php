@@ -93,7 +93,7 @@ final class Hall_Map_Json {
 		return array(
 			'sales'        => $map->sales->value,
 			// An object even when empty, so clients always get a key → state map.
-			'seats'        => (object) array_map( static fn( array $seat ): string => $seat['available'] ? 'available' : 'unavailable', $map->seats ),
+			'seats'        => (object) array_map( static fn( array $seat ): string => $seat['reserved'] ? 'reserved' : ( $seat['available'] ? 'available' : 'unavailable' ), $map->seats ),
 			'ticket_types' => $types,
 		);
 	}

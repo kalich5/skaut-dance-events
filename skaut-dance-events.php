@@ -31,6 +31,7 @@ use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
+use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
@@ -39,9 +40,13 @@ use SkautDance\Events\Infrastructure\Database\Wpdb_Transaction;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
+use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
+use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
+use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Hooks;
 use SkautDance\Events\Lifecycle\Activator;
@@ -71,7 +76,8 @@ require_once __DIR__ . '/autoload.php';
 	$hall_service = new Hall_Template_Service( $halls, $clock );
 	$event_halls  = new Wpdb_Event_Hall_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
 	$tickets      = new Wpdb_Ticket_Type_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
-	$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock );
+	$reservations = new Wpdb_Reservation_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
+	$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock, $reservations );
 
 	( new Plugin(
 		__FILE__,
@@ -93,6 +99,8 @@ require_once __DIR__ . '/autoload.php';
 		),
 		new Hall_Layout_Controller( $hall_service ),
 		new Hall_Map_Block( __FILE__, $public_map, $events ),
-		new Public_Hall_Controller( $public_map )
+		new Public_Hall_Controller( $public_map ),
+		new Reservation_Controller( new Reservation_Service( $public_map, $reservations, $tickets, $clock ), new Rate_Limiter() ),
+		new Reservation_Cleanup( $reservations, $clock )
 	) )->register();
 } )();

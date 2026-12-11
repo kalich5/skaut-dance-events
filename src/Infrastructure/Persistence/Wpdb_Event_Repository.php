@@ -197,6 +197,7 @@ final class Wpdb_Event_Repository implements Event_Repository {
 			'sales_start'        => null === $data->sales_start ? null : $this->utc( $data->sales_start ),
 			'sales_end'          => null === $data->sales_end ? null : $this->utc( $data->sales_end ),
 			'auto_cancel_unpaid' => $data->auto_cancel_unpaid ? 1 : 0,
+			'max_tickets'        => $data->max_tickets,
 			'updated_at'         => $this->utc( $event->updated_at ),
 		);
 	}
@@ -225,7 +226,8 @@ final class Wpdb_Event_Repository implements Event_Repository {
 				$this->from_utc( $this->string( $row, 'ends_at' ) ),
 				$this->optional_time( $row, 'sales_start' ),
 				$this->optional_time( $row, 'sales_end' ),
-				'1' === $this->string( $row, 'auto_cancel_unpaid' )
+				'1' === $this->string( $row, 'auto_cancel_unpaid' ),
+				(int) $this->string( $row, 'max_tickets' )
 			),
 			$status,
 			(int) $this->string( $row, 'version' ),

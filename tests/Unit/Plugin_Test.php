@@ -26,12 +26,16 @@ use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
+use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
+use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
+use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
+use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -42,6 +46,7 @@ use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
 use SkautDance\Events\Tests\Unit\Event\In_Memory_Event_Repository;
 use SkautDance\Events\Tests\Unit\Hall\In_Memory_Event_Hall_Repository;
 use SkautDance\Events\Tests\Unit\Hall\In_Memory_Hall_Template_Repository;
+use SkautDance\Events\Tests\Unit\Reservation\Fake_Reservation_Repository;
 use SkautDance\Events\Tests\Unit\Ticket\In_Memory_Ticket_Type_Repository;
 
 /**
@@ -80,10 +85,13 @@ final class Plugin_Test extends TestCase {
 		$editor       = new Hall_Editor_Assets( self::FILE );
 		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions, $event_hall, $ticket_types, $editor );
 		$rest         = new Hall_Layout_Controller( $hall_service );
-		$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock );
+		$reservations = new Fake_Reservation_Repository();
+		$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock, $reservations );
 		$frontend     = new Hall_Map_Block( self::FILE, $public_map, $events );
 		$public_rest  = new Public_Hall_Controller( $public_map );
-		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $public_rest );
+		$reserve_rest = new Reservation_Controller( new Reservation_Service( $public_map, $reservations, $tickets, $clock ), new Rate_Limiter() );
+		$cleanup      = new Reservation_Cleanup( $reservations, $clock );
+		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $public_rest, $reserve_rest, $cleanup );
 
 		$plugin->register();
 
@@ -124,6 +132,11 @@ final class Plugin_Test extends TestCase {
 				),
 				array(
 					'callback'      => array( $frontend, 'register_block' ),
+					'priority'      => 10,
+					'accepted_args' => 1,
+				),
+				array(
+					'callback'      => array( $cleanup, 'schedule' ),
 					'priority'      => 10,
 					'accepted_args' => 1,
 				),
@@ -180,6 +193,9 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $editor, 'enqueue' ), $hooks->actions['admin_enqueue_scripts'][0]['callback'] );
 		$this->assertSame( array( $rest, 'register_routes' ), $hooks->actions['rest_api_init'][0]['callback'] );
 		$this->assertSame( array( $public_rest, 'register_routes' ), $hooks->actions['rest_api_init'][1]['callback'] );
+		$this->assertSame( array( $reserve_rest, 'register_routes' ), $hooks->actions['rest_api_init'][2]['callback'] );
+		$this->assertSame( array( $cleanup, 'add_schedule' ), $hooks->actions['cron_schedules'][0]['callback'] );
+		$this->assertSame( array( $cleanup, 'run' ), $hooks->actions[ Reservation_Cleanup::HOOK ][0]['callback'] );
 		$this->assertSame( array( $frontend, 'editor_data' ), $hooks->actions['enqueue_block_editor_assets'][0]['callback'] );
 
 		$this->assertSame( array( $event_hall, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Event_Hall_Actions::ASSIGN ][0]['callback'] );
@@ -188,6 +204,6 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $ticket_types, 'handle_delete' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::DELETE ][0]['callback'] );
 		$this->assertSame( array( $ticket_types, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::ASSIGN ][0]['callback'] );
 
-		$this->assertCount( 24, $hooks->actions, 'No other hooks are registered.' );
+		$this->assertCount( 26, $hooks->actions, 'No other hooks are registered.' );
 	}
 }
