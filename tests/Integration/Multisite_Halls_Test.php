@@ -156,7 +156,7 @@ final class Multisite_Halls_Test extends Database_Test_Case {
 
 		$main = new Wpdb_Ticket_Type_Repository( $wpdb, new Savepoint_Transaction() );
 		$this->assertNotSame( 'Other site type', $main->find( $id )?->data->name, 'The ID of another site does not reach its type.' );
-		$this->assertSame( 4, (int) get_blog_option( $site_id, 'skaut_dance_events_db_version' ) );
+		$this->assertSame( Migrations::shipped()->latest_version(), (int) get_blog_option( $site_id, 'skaut_dance_events_db_version' ) );
 	}
 
 	/**
