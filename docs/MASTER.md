@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 12 — Reservation Engine**
+**Phase 13 — Cart and Selection**
 Status: READY (needs detailing and approval)
-File: `docs/phases/12-reservation-engine.md`
+File: `docs/phases/13-cart-and-selection.md`
 
 ## Supported Platform and Compatibility
 
