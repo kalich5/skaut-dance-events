@@ -166,6 +166,7 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 
 				if ( array() !== $seats ) {
 					$this->insert_holds( $reservation, (int) $this->wpdb->insert_id, $seats );
+					$this->refuse_sold( $reservation, $seats );
 				}
 			}
 		);
@@ -276,6 +277,39 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 	}
 
 	/**
+	 * The keys of sold seats.
+	 *
+	 * @param Event_Id $event_id The event.
+	 *
+	 * @return list<string>
+	 */
+	public function sold_seats( Event_Id $event_id ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+		$keys = $this->wpdb->get_col( $this->wpdb->prepare( 'SELECT seat_key FROM %i WHERE event_id = %d', $this->table( 'sold_seats' ), $event_id->value() ) );
+
+		return array_map( 'strval', $keys );
+	}
+
+	/**
+	 * Sold standing tickets of orders that are not cancelled.
+	 *
+	 * @param Event_Id $event_id The event.
+	 *
+	 * @return array<int, int> Ticket type ID => sold tickets.
+	 */
+	public function sold_standing( Event_Id $event_id ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		$rows = $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT i.ticket_type_id, COUNT(*) AS sold FROM %i i JOIN %i o ON o.id = i.order_id WHERE i.event_id = %d AND i.seat_key IS NULL AND o.status <> %s GROUP BY i.ticket_type_id', $this->table( 'order_items' ), $this->table( 'orders' ), $event_id->value(), 'cancelled' ), ARRAY_A );
+		$sold = array();
+
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$sold[ (int) $this->string( $row, 'ticket_type_id' ) ] = (int) $this->string( $row, 'sold' );
+		}
+
+		return $sold;
+	}
+
+	/**
 	 * Locks the reservation row, so changes of one reservation run one after another.
 	 *
 	 * @param Reservation       $reservation The reservation.
@@ -334,8 +368,15 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 	 */
 	private function check_limits( Reservation $reservation, int $ticket_type_id, int $quantity, int $max_tickets, ?int $capacity, DateTimeImmutable $now ): void {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		if ( null !== $capacity ) {
+			// The type row lock serialises standing reservations of one type across visitors. It comes before any
+			// plain read, so the counts below see what others committed while this request waited.
+			$this->wpdb->get_var( $this->wpdb->prepare( 'SELECT id FROM %i WHERE id = %d FOR UPDATE', $this->table( 'ticket_types' ), $ticket_type_id ) );
+		}
+
 		// The reservation row is locked by the caller, so two requests cannot both pass the limit.
 		$held = (int) $this->wpdb->get_var( $this->wpdb->prepare( 'SELECT COALESCE(SUM(quantity), 0) FROM %i WHERE reservation_id = %d', $this->table( 'reservation_items' ), $reservation->id ) );
+		// phpcs:enable
 
 		if ( $held + $quantity > $max_tickets ) {
 			throw new Invalid_Reservation( 'limit_exceeded' );
@@ -345,12 +386,28 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 			return;
 		}
 
-		// The type row lock serialises standing reservations of one type across visitors.
-		$this->wpdb->get_var( $this->wpdb->prepare( 'SELECT id FROM %i WHERE id = %d FOR UPDATE', $this->table( 'ticket_types' ), $ticket_type_id ) );
-		// phpcs:enable
+		$taken = ( $this->held_standing( $reservation->event_id, $now )[ $ticket_type_id ] ?? 0 ) + ( $this->sold_standing( $reservation->event_id )[ $ticket_type_id ] ?? 0 );
 
-		if ( ( $this->held_standing( $reservation->event_id, $now )[ $ticket_type_id ] ?? 0 ) + $quantity > $capacity ) {
+		if ( $taken + $quantity > $capacity ) {
 			throw new Invalid_Reservation( 'capacity' );
+		}
+	}
+
+	/**
+	 * Refuses seats that are sold. Holds and sales have separate keys, so after holding, a locking read sees sales
+	 * committed meanwhile or waits for a checkout in progress (ADR-0024).
+	 *
+	 * @param Reservation  $reservation The reservation.
+	 * @param list<string> $seats       The seats just held.
+	 *
+	 * @throws Seat_Taken If one of them is sold; the transaction rolls the item back.
+	 */
+	private function refuse_sold( Reservation $reservation, array $seats ): void {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Custom table; only placeholders are interpolated.
+		$sold = $this->wpdb->get_var( $this->wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE event_id = %d AND seat_key IN (' . implode( ', ', array_fill( 0, count( $seats ), '%s' ) ) . ') LOCK IN SHARE MODE', array_merge( array( $this->table( 'sold_seats' ), $reservation->event_id->value() ), $seats ) ) );
+
+		if ( 0 !== (int) $sold ) {
+			throw new Seat_Taken();
 		}
 	}
 

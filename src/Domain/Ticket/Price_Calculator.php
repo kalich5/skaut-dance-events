@@ -58,4 +58,48 @@ final class Price_Calculator {
 			'total' => $total,
 		);
 	}
+
+	/**
+	 * The price of each ticket of a line: the unit price, or a whole-table price spread over the seats so the
+	 * tickets add up to it exactly (the first tickets take the remainder, e.g. 1000 over 3 = 334, 333, 333).
+	 *
+	 * @param Priced_Line $line The line.
+	 *
+	 * @return list<Money>
+	 */
+	public static function per_ticket( Priced_Line $line ): array {
+		$count = max( 1, $line->selection->quantity );
+
+		if ( ! $line->table_price_used ) {
+			return array_fill( 0, $count, $line->unit_price );
+		}
+
+		$amount = $line->total->minor_amount();
+		$base   = intdiv( $amount, $count );
+		$extra  = $amount - $base * $count;
+		$prices = array();
+
+		for ( $i = 0; $i < $count; $i++ ) {
+			$prices[] = new Money( $base + ( $i < $extra ? 1 : 0 ), $line->total->currency() );
+		}
+
+		return $prices;
+	}
+
+	/**
+	 * The sum of priced lines.
+	 *
+	 * @param non-empty-list<Priced_Line> $lines The lines.
+	 *
+	 * @throws Domain_Exception If the currencies differ or the amount overflows.
+	 */
+	public static function total( array $lines ): Money {
+		$total = Money::zero( $lines[0]->total->currency() );
+
+		foreach ( $lines as $line ) {
+			$total = $total->add( $line->total );
+		}
+
+		return $total;
+	}
 }

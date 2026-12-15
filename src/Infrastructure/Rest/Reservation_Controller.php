@@ -11,9 +11,13 @@ namespace SkautDance\Events\Infrastructure\Rest;
 
 use DateTimeZone;
 use SkautDance\Events\Application\Not_Found;
+use SkautDance\Events\Application\Order\Checkout_Service;
+use SkautDance\Events\Application\Order\Placed_Order;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Reservation\Seat_Taken;
 use SkautDance\Events\Domain\Money\Money;
+use SkautDance\Events\Domain\Order\Customer;
+use SkautDance\Events\Domain\Order\Invalid_Order;
 use SkautDance\Events\Domain\Reservation\Invalid_Reservation;
 use SkautDance\Events\Domain\Reservation\Reservation;
 use SkautDance\Events\Hooks;
@@ -23,7 +27,7 @@ use WP_REST_Response;
 use WP_REST_Server;
 
 /**
- * Public reservation routes (ADR-0022). The visitor proves ownership with the token in the `X-SDE-Reservation`
+ * Public reservation and checkout routes (ADR-0022, ADR-0024). The visitor proves ownership with the token in the `X-SDE-Reservation`
  * header; there is no cookie, so there is nothing to forge across sites. Unknown, expired and foreign tokens get the
  * same 404.
  */
@@ -39,13 +43,16 @@ final class Reservation_Controller {
 
 	public const ITEM_ROUTE = '/reservations/current/items/(?P<item>[1-9][0-9]{0,18})';
 
+	public const CHECKOUT_ROUTE = '/reservations/current/checkout';
+
 	/**
 	 * Constructs the controller.
 	 *
-	 * @param Reservation_Service $service The reservation use cases.
-	 * @param Rate_Limiter        $limiter The limit on creating reservations.
+	 * @param Reservation_Service $service  The reservation use cases.
+	 * @param Checkout_Service    $checkout The checkout.
+	 * @param Rate_Limiter        $limiter  The limit on creating reservations and orders.
 	 */
-	public function __construct( private readonly Reservation_Service $service, private readonly Rate_Limiter $limiter ) {}
+	public function __construct( private readonly Reservation_Service $service, private readonly Checkout_Service $checkout, private readonly Rate_Limiter $limiter ) {}
 
 	/**
 	 * Hooks the route registration.
@@ -97,6 +104,61 @@ final class Reservation_Controller {
 			)
 		);
 		register_rest_route( Rest_Api::NAMESPACE, self::ITEM_ROUTE, $this->route( WP_REST_Server::DELETABLE, 'remove' ) );
+		register_rest_route(
+			Rest_Api::NAMESPACE,
+			self::CHECKOUT_ROUTE,
+			$this->route(
+				WP_REST_Server::CREATABLE,
+				'checkout',
+				array(
+					'customer'  => array(
+						'type'     => 'object',
+						'required' => true,
+					),
+					'attendees' => array( 'type' => 'object' ),
+					'consent'   => array( 'type' => 'boolean' ),
+				)
+			)
+		);
+	}
+
+	/**
+	 * Creates the order of the current reservation; rate limited like reservations.
+	 *
+	 * @param WP_REST_Request<array<string, mixed>> $request The request.
+	 */
+	public function checkout( WP_REST_Request $request ): WP_REST_Response {
+		$wait = $this->limiter->hit( 'checkout', $this->client() );
+
+		if ( $wait > 0 ) {
+			$response = $this->respond( Rest_Api::too_many( __( 'Too many orders. Try again later.', 'skaut-dance-events' ) ) );
+			$response->header( 'Retry-After', (string) $wait );
+
+			return $response;
+		}
+
+		$customer  = $request->get_param( 'customer' );
+		$attendees = $request->get_param( 'attendees' );
+		$field     = static fn( string $key ): string => is_array( $customer ) && is_string( $customer[ $key ] ?? null ) ? trim( sanitize_text_field( $customer[ $key ] ) ) : '';
+		$names     = array();
+
+		foreach ( is_array( $attendees ) ? $attendees : array() as $key => $name ) {
+			if ( is_string( $name ) ) {
+				$names[ (string) $key ] = sanitize_text_field( $name );
+			}
+		}
+
+		return $this->respond(
+			fn(): array => self::order(
+				$this->checkout->checkout(
+					$this->token( $request ),
+					new Customer( $field( 'first_name' ), $field( 'last_name' ), $field( 'email' ), $field( 'phone' ) ),
+					$names,
+					true === $request->get_param( 'consent' )
+				)
+			),
+			201
+		);
 	}
 
 	/**
@@ -224,6 +286,15 @@ final class Reservation_Controller {
 				$result = Rest_Api::not_found( $not_found ?? __( 'The reservation does not exist or has expired.', 'skaut-dance-events' ) );
 			} catch ( Seat_Taken ) {
 				$result = new WP_Error( 'sde_seat_taken', __( 'Someone else is holding this seat.', 'skaut-dance-events' ), array( 'status' => 409 ) );
+			} catch ( Invalid_Order $exception ) {
+				$result = Rest_Api::invalid(
+					'sde_invalid_order',
+					__( 'Please check the form.', 'skaut-dance-events' ),
+					array(
+						'field' => $exception->field,
+						'error' => $exception->error_code,
+					)
+				);
 			} catch ( Invalid_Reservation $exception ) {
 				$result = Rest_Api::invalid( 'sde_invalid_reservation', __( 'This cannot be reserved.', 'skaut-dance-events' ), array( 'error' => $exception->error_code ) );
 			}
@@ -286,6 +357,22 @@ final class Reservation_Controller {
 			'ticket_count' => $reservation->ticket_count(),
 			'items'        => $items,
 			'total'        => null === $quote['total'] ? null : self::money( $quote['total'] ),
+		);
+	}
+
+	/**
+	 * The public shape of a new order (`docs/API.md`).
+	 *
+	 * @param Placed_Order $order The order.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function order( Placed_Order $order ): array {
+		return array(
+			'variable_symbol' => (string) $order->variable_symbol,
+			'status'          => $order->status->value,
+			'total'           => self::money( $order->total ),
+			'due_at'          => $order->due_at->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d\TH:i:s\Z' ),
 		);
 	}
 

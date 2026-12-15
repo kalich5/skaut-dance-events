@@ -35,6 +35,20 @@ final class Fake_Reservation_Repository implements Reservation_Repository {
 	public array $standing = array();
 
 	/**
+	 * Sold seat keys per event ID.
+	 *
+	 * @var array<int, list<string>>
+	 */
+	public array $sold = array();
+
+	/**
+	 * Sold standing tickets per event ID and type ID.
+	 *
+	 * @var array<int, array<int, int>>
+	 */
+	public array $sold_standing = array();
+
+	/**
 	 * The held seats set by the test.
 	 *
 	 * @param Event_Id          $event_id The event.
@@ -56,6 +70,28 @@ final class Fake_Reservation_Repository implements Reservation_Repository {
 	 */
 	public function held_standing( Event_Id $event_id, DateTimeImmutable $now ): array {
 		return $this->standing[ $event_id->value() ] ?? array();
+	}
+
+	/**
+	 * The sold seats set by the test.
+	 *
+	 * @param Event_Id $event_id The event.
+	 *
+	 * @return list<string>
+	 */
+	public function sold_seats( Event_Id $event_id ): array {
+		return $this->sold[ $event_id->value() ] ?? array();
+	}
+
+	/**
+	 * The sold standing tickets set by the test.
+	 *
+	 * @param Event_Id $event_id The event.
+	 *
+	 * @return array<int, int>
+	 */
+	public function sold_standing( Event_Id $event_id ): array {
+		return $this->sold_standing[ $event_id->value() ] ?? array();
 	}
 
 	/**

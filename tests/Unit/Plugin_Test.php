@@ -9,6 +9,8 @@ declare( strict_types = 1 );
 
 namespace SkautDance\Events\Tests\Unit;
 
+use DateTimeImmutable;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Admin\Event_Actions;
@@ -26,8 +28,15 @@ use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
+use SkautDance\Events\Application\Order\Checkout_Service;
+use SkautDance\Events\Application\Order\Order_Repository;
+use SkautDance\Events\Application\Order\Order_Ticket;
+use SkautDance\Events\Application\Order\Placed_Order;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
+use SkautDance\Events\Domain\Money\Money;
+use SkautDance\Events\Domain\Order\Customer;
+use SkautDance\Events\Domain\Reservation\Reservation;
 use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
@@ -89,7 +98,25 @@ final class Plugin_Test extends TestCase {
 		$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock, $reservations );
 		$frontend     = new Hall_Map_Block( self::FILE, $public_map, $events );
 		$public_rest  = new Public_Hall_Controller( $public_map );
-		$reserve_rest = new Reservation_Controller( new Reservation_Service( $public_map, $reservations, $tickets, $clock ), new Rate_Limiter() );
+		$reserve      = new Reservation_Service( $public_map, $reservations, $tickets, $clock );
+		$orders       = new class() implements Order_Repository {
+			/**
+			 * Not used by the registration.
+			 *
+			 * @param Reservation        $reservation The reservation.
+			 * @param Customer           $customer    The buyer.
+			 * @param list<Order_Ticket> $tickets     The tickets.
+			 * @param Money              $total       The total.
+			 * @param DateTimeImmutable  $due_at      The deadline.
+			 * @param DateTimeImmutable  $now         The time.
+			 *
+			 * @throws LogicException Always.
+			 */
+			public function place( Reservation $reservation, Customer $customer, array $tickets, Money $total, DateTimeImmutable $due_at, DateTimeImmutable $now ): Placed_Order {
+				throw new LogicException( 'Not used.' );
+			}
+		};
+		$reserve_rest = new Reservation_Controller( $reserve, new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock ), new Rate_Limiter() );
 		$cleanup      = new Reservation_Cleanup( $reservations, $clock );
 		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $public_rest, $reserve_rest, $cleanup );
 

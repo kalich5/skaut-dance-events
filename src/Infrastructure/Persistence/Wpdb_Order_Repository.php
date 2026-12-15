@@ -1,0 +1,282 @@
+<?php
+/**
+ * Contains the Wpdb_Order_Repository class.
+ *
+ * @package skaut-dance-events
+ */
+
+declare( strict_types = 1 );
+
+namespace SkautDance\Events\Infrastructure\Persistence;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use RuntimeException;
+use SkautDance\Events\Application\Not_Found;
+use SkautDance\Events\Application\Order\Order_Repository;
+use SkautDance\Events\Application\Order\Order_Ticket;
+use SkautDance\Events\Application\Order\Placed_Order;
+use SkautDance\Events\Application\Reservation\Seat_Taken;
+use SkautDance\Events\Domain\Money\Money;
+use SkautDance\Events\Domain\Order\Customer;
+use SkautDance\Events\Domain\Order\Order_Status;
+use SkautDance\Events\Domain\Payment\Variable_Symbol;
+use SkautDance\Events\Domain\Reservation\Reservation;
+use SkautDance\Events\Infrastructure\Database\Table_Names;
+use SkautDance\Events\Infrastructure\Database\Transaction;
+use wpdb;
+
+/**
+ * Orders in `sd_orders`, `sd_order_items`, `sd_sold_seats` and `sd_variable_symbols` of the current site
+ * (ADR-0024). Checkout is one transaction of plain statements: a nested transaction would commit the outer one.
+ */
+final class Wpdb_Order_Repository implements Order_Repository {
+
+	private const FORMAT = 'Y-m-d H:i:s';
+
+	/**
+	 * Constructs the repository.
+	 *
+	 * @param wpdb        $wpdb        The database.
+	 * @param Transaction $transaction The transaction runner.
+	 */
+	public function __construct( private readonly wpdb $wpdb, private readonly Transaction $transaction ) {}
+
+	/**
+	 * Turns a reservation into a Pending Payment order in one transaction.
+	 *
+	 * @param Reservation        $reservation The reservation, still active.
+	 * @param Customer           $customer    The buyer.
+	 * @param list<Order_Ticket> $tickets     The tickets, priced by the server.
+	 * @param Money              $total       Their sum.
+	 * @param DateTimeImmutable  $due_at      The payment deadline.
+	 * @param DateTimeImmutable  $now         The current time; also the consent time.
+	 *
+	 * The helpers throw Not_Found when the reservation has expired, Seat_Taken when a seat was lost and
+	 * RuntimeException when a statement fails; the transaction rolls everything back.
+	 *
+	 * @throws RuntimeException If the transaction ended without an order.
+	 */
+	public function place( Reservation $reservation, Customer $customer, array $tickets, Money $total, DateTimeImmutable $due_at, DateTimeImmutable $now ): Placed_Order {
+		$placed = null;
+
+		$this->transaction->run(
+			function () use ( $reservation, $customer, $tickets, $total, $due_at, $now, &$placed ): void {
+				$seats = array_values( array_filter( array_map( static fn( Order_Ticket $ticket ): ?string => $ticket->seat_key, $tickets ) ) );
+
+				$this->lock( $reservation, $seats, $now );
+
+				$symbol = $this->next_symbol( (int) $now->setTimezone( wp_timezone() )->format( 'Y' ) );
+				$id     = $this->insert_order( $reservation, $customer, $symbol, $total, $due_at, $now );
+
+				foreach ( $tickets as $ticket ) {
+					$this->insert_item( $id, $reservation, $ticket );
+				}
+
+				// Sold before the holds go, so a reservation that holds a seat right after sees the sale.
+				$this->sell( $reservation, $id, $seats );
+				$this->delete_reservation( $reservation );
+
+				$placed = new Placed_Order( $id, $symbol, Order_Status::Pending_Payment, $total, $due_at );
+			}
+		);
+
+		return $placed ?? throw new RuntimeException( 'The order was not placed.' );
+	}
+
+	/**
+	 * Locks the reservation and its holds and checks that it still holds every seat.
+	 *
+	 * @param Reservation       $reservation The reservation.
+	 * @param list<string>      $seats       The seats of the tickets.
+	 * @param DateTimeImmutable $now         The current time.
+	 *
+	 * @throws Not_Found  If the reservation has expired.
+	 * @throws Seat_Taken If a hold is missing.
+	 */
+	private function lock( Reservation $reservation, array $seats, DateTimeImmutable $now ): void {
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		if ( null === $this->wpdb->get_var( $this->wpdb->prepare( 'SELECT id FROM %i WHERE id = %d AND expires_at > %s FOR UPDATE', $this->table( 'reservations' ), $reservation->id, $this->utc( $now ) ) ) ) {
+			throw new Not_Found();
+		}
+
+		$held = $this->wpdb->get_col( $this->wpdb->prepare( 'SELECT seat_key FROM %i WHERE reservation_id = %d FOR UPDATE', $this->table( 'seat_holds' ), $reservation->id ) );
+		// phpcs:enable
+
+		if ( array() !== array_diff( $seats, array_map( 'strval', $held ) ) ) {
+			throw new Seat_Taken();
+		}
+	}
+
+	/**
+	 * The next variable symbol of the site and year, in one atomic statement; a rollback leaves no gap.
+	 *
+	 * @param int $year The year in the site timezone (ADR-0005).
+	 *
+	 * Variable_Symbol throws a Domain_Exception past 999 999 orders a year.
+	 *
+	 * @throws RuntimeException If the sequence cannot be advanced.
+	 */
+	private function next_symbol( int $year ): Variable_Symbol {
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+		$sql      = $this->wpdb->prepare( 'INSERT INTO %i (year, last) VALUES (%d, LAST_INSERT_ID(1)) ON DUPLICATE KEY UPDATE last = LAST_INSERT_ID(last + 1)', $this->table( 'variable_symbols' ), $year );
+		$advanced = null === $sql ? false : $this->wpdb->query( $sql );
+		$sequence = (int) $this->wpdb->get_var( 'SELECT LAST_INSERT_ID()' );
+		// phpcs:enable
+
+		if ( false === $advanced || $sequence < 1 ) {
+			throw new RuntimeException( 'The variable symbol sequence could not be advanced.' );
+		}
+
+		return Variable_Symbol::from_parts( $year, $sequence );
+	}
+
+	/**
+	 * Stores the order row.
+	 *
+	 * @param Reservation       $reservation The reservation.
+	 * @param Customer          $customer    The buyer.
+	 * @param Variable_Symbol   $symbol      The variable symbol.
+	 * @param Money             $total       The total.
+	 * @param DateTimeImmutable $due_at      The payment deadline.
+	 * @param DateTimeImmutable $now         The current time.
+	 *
+	 * @throws RuntimeException If it cannot be stored.
+	 */
+	private function insert_order( Reservation $reservation, Customer $customer, Variable_Symbol $symbol, Money $total, DateTimeImmutable $due_at, DateTimeImmutable $now ): int {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table.
+		$inserted = $this->wpdb->insert(
+			$this->table( 'orders' ),
+			array(
+				'event_id'        => $reservation->event_id->value(),
+				'variable_symbol' => (string) $symbol,
+				'status'          => Order_Status::Pending_Payment->value,
+				'first_name'      => $customer->first_name,
+				'last_name'       => $customer->last_name,
+				'email'           => $customer->email,
+				'phone'           => $customer->phone,
+				'total_amount'    => $total->minor_amount(),
+				'currency'        => $total->currency()->code(),
+				'due_at'          => $this->utc( $due_at ),
+				'consented_at'    => $this->utc( $now ),
+				'created_at'      => $this->utc( $now ),
+				'version'         => 1,
+			),
+			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%d' )
+		);
+
+		if ( 1 !== $inserted ) {
+			throw new RuntimeException( 'The order could not be stored.' );
+		}
+
+		return (int) $this->wpdb->insert_id;
+	}
+
+	/**
+	 * Stores one ticket with its price and type name (history).
+	 *
+	 * @param int          $order_id    The order.
+	 * @param Reservation  $reservation The reservation.
+	 * @param Order_Ticket $ticket      The ticket.
+	 *
+	 * @throws RuntimeException If it cannot be stored.
+	 */
+	private function insert_item( int $order_id, Reservation $reservation, Order_Ticket $ticket ): void {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table.
+		$inserted = $this->wpdb->insert(
+			$this->table( 'order_items' ),
+			array(
+				'order_id'       => $order_id,
+				'event_id'       => $reservation->event_id->value(),
+				'ticket_type_id' => $ticket->ticket_type_id,
+				'type_name'      => $ticket->type_name,
+				'seat_key'       => $ticket->seat_key,
+				'table_id'       => $ticket->table_id,
+				'whole_table'    => null === $ticket->table_id ? 0 : 1,
+				'unit_amount'    => $ticket->price->minor_amount(),
+				'currency'       => $ticket->price->currency()->code(),
+				'attendee_name'  => $ticket->attendee_name,
+			),
+			array( '%d', '%d', '%d', '%s', '%s', '%s', '%d', '%d', '%s', '%s' )
+		);
+
+		if ( 1 !== $inserted ) {
+			throw new RuntimeException( 'The order item could not be stored.' );
+		}
+	}
+
+	/**
+	 * Marks the seats sold in one statement; the primary key refuses a seat sold twice.
+	 *
+	 * @param Reservation  $reservation The reservation.
+	 * @param int          $order_id    The order.
+	 * @param list<string> $seats       The seats.
+	 *
+	 * @throws RuntimeException If the statement fails.
+	 * @throws Seat_Taken       If a seat is already sold.
+	 */
+	private function sell( Reservation $reservation, int $order_id, array $seats ): void {
+		if ( array() === $seats ) {
+			return;
+		}
+
+		$values = array( $this->table( 'sold_seats' ) );
+
+		foreach ( $seats as $seat ) {
+			array_push( $values, $reservation->event_id->value(), $seat, $order_id );
+		}
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Only placeholders are interpolated; one value per placeholder.
+		$sql = $this->wpdb->prepare( 'INSERT IGNORE INTO %i (event_id, seat_key, order_id) VALUES ' . implode( ', ', array_fill( 0, count( $seats ), '(%d, %s, %d)' ) ), $values );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Prepared above.
+		$inserted = null === $sql ? false : $this->wpdb->query( $sql );
+
+		if ( false === $inserted ) {
+			throw new RuntimeException( 'The seats could not be sold.' );
+		}
+
+		if ( count( $seats ) !== $inserted ) {
+			throw new Seat_Taken();
+		}
+	}
+
+	/**
+	 * Deletes the reservation, its items and holds.
+	 *
+	 * @param Reservation $reservation The reservation.
+	 *
+	 * @throws RuntimeException If a row cannot be deleted.
+	 */
+	private function delete_reservation( Reservation $reservation ): void {
+		$tables = array(
+			'seat_holds'        => 'reservation_id',
+			'reservation_items' => 'reservation_id',
+			'reservations'      => 'id',
+		);
+
+		foreach ( $tables as $table => $column ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+			if ( false === $this->wpdb->delete( $this->table( $table ), array( $column => $reservation->id ), array( '%d' ) ) ) {
+				throw new RuntimeException( 'The reservation could not be deleted.' );
+			}
+		}
+	}
+
+	/**
+	 * A time as a UTC database string.
+	 *
+	 * @param DateTimeImmutable $time The time.
+	 */
+	private function utc( DateTimeImmutable $time ): string {
+		return $time->setTimezone( new DateTimeZone( 'UTC' ) )->format( self::FORMAT );
+	}
+
+	/**
+	 * A table name of the current site.
+	 *
+	 * @param string $name The table without prefixes.
+	 */
+	private function table( string $name ): string {
+		return ( new Table_Names( $this->wpdb->prefix ) )->get( $name );
+	}
+}

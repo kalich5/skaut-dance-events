@@ -265,6 +265,12 @@ final class Public_Hall_Map_Test extends TestCase {
 		$this->assertNotNull( $held );
 		$this->assertSame( 'reserved', ( (array) Hall_Map_Json::availability( $held )['seats'] )['t1:2'], 'A held seat is reserved.' );
 		$this->assertSame( 7, $held->available[ $standard->value() ] );
+
+		$this->holds->sold[ $event->value() ] = array( 't1:3' );
+		$sold                                 = $this->maps->for_event( $event->value() );
+		$this->assertNotNull( $sold );
+		$this->assertSame( 'unavailable', ( (array) Hall_Map_Json::availability( $sold )['seats'] )['t1:3'], 'A sold seat is unavailable.' );
+		$this->assertSame( 6, $sold->available[ $standard->value() ] );
 	}
 
 	/**

@@ -15,18 +15,22 @@ use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Not_Found;
+use SkautDance\Events\Application\Order\Checkout_Service;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Reservation\Seat_Taken;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Domain\Event\Event_Status;
 use SkautDance\Events\Domain\Hall\Hall_Layout;
+use SkautDance\Events\Domain\Order\Customer;
+use SkautDance\Events\Domain\Order\Invalid_Order;
 use SkautDance\Events\Domain\Reservation\Invalid_Reservation;
 use SkautDance\Events\Domain\Ticket\Ticket_Kind;
 use SkautDance\Events\Domain\Ticket\Ticket_Visibility;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
@@ -52,6 +56,9 @@ use WP_UnitTestCase;
  * @covers \SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup
  * @covers \SkautDance\Events\Infrastructure\Database\Migration_0005_Reservations
  * @covers \SkautDance\Events\Application\Frontend\Public_Hall_Map
+ * @covers \SkautDance\Events\Application\Order\Checkout_Service
+ * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Repository
+ * @covers \SkautDance\Events\Infrastructure\Database\Migration_0006_Orders
  */
 final class Reservation_Test extends WP_UnitTestCase {
 
@@ -98,6 +105,13 @@ final class Reservation_Test extends WP_UnitTestCase {
 	 * @var Reservation_Service
 	 */
 	private Reservation_Service $service;
+
+	/**
+	 * The checkout.
+	 *
+	 * @var Checkout_Service
+	 */
+	private Checkout_Service $checkout;
 
 	/**
 	 * The event: tables t1 (8 seats) and t2 (5) of a public type, seat s1 of a hidden type, standing for 3; at most 10
@@ -160,8 +174,9 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$this->status( Event_Status::Preparing );
 		$this->status( Event_Status::Sales_Open );
 
-		$this->maps    = new Public_Hall_Map( $this->events, $halls, $types, $this->clock, $this->reservations );
-		$this->service = new Reservation_Service( $this->maps, $this->reservations, $types, $this->clock );
+		$this->maps     = new Public_Hall_Map( $this->events, $halls, $types, $this->clock, $this->reservations );
+		$this->service  = new Reservation_Service( $this->maps, $this->reservations, $types, $this->clock );
+		$this->checkout = new Checkout_Service( $this->service, $this->maps, $types, new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction() ), $this->clock );
 	}
 
 	/**
@@ -288,7 +303,7 @@ final class Reservation_Test extends WP_UnitTestCase {
 	public function test_rest(): void {
 		$_SERVER['REMOTE_ADDR'] = self::CLIENT;
 		delete_transient( 'sde_rl_' . md5( 'reservation|' . self::CLIENT ) );
-		$controller = new Reservation_Controller( $this->service, new Rate_Limiter() );
+		$controller = new Reservation_Controller( $this->service, $this->checkout, new Rate_Limiter() );
 		$create     = new WP_REST_Request( 'POST', '/' . Rest_Api::NAMESPACE . '/events/' . $this->event->value() . '/reservations' );
 		$create->set_url_params( array( 'id' => (string) $this->event->value() ) );
 
@@ -344,13 +359,125 @@ final class Reservation_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests checkout: server prices, sold seats, standing capacity, the variable symbol and the stored data.
+	 */
+	public function test_checkout(): void {
+		global $wpdb;
+
+		$a = $this->new_token();
+		$this->service->add_table( $a, 't1' );
+		$this->service->add_standing( $a, $this->standing, 2 );
+		$standing_item = $this->service->get( $a )->items[1]->id;
+
+		$this->expect_throw( Invalid_Order::class, fn() => $this->checkout->checkout( $a, $this->customer(), array(), false ), 'Consent is required.' );
+		$this->expect_throw( Invalid_Order::class, fn() => $this->checkout->checkout( $a, $this->customer(), array( 't1:1' => str_repeat( 'x', 101 ) ), true ) );
+
+		$order = $this->checkout->checkout(
+			$a,
+			$this->customer(),
+			array(
+				't1:2'                => 'Eva Malá',
+				$standing_item . '-2' => 'Petr',
+			),
+			true
+		);
+		$this->assertSame( '2026000001', (string) $order->variable_symbol );
+		$this->assertSame( 250000 + 2 * 35000, $order->total->minor_amount(), 'Whole-table price plus two standing tickets.' );
+		$this->assertSame( '2026-12-14 10:00:00', $order->due_at->format( 'Y-m-d H:i:s' ) );
+		$this->expect_throw( Not_Found::class, fn() => $this->service->get( $a ), 'The reservation is gone.' );
+
+		$orders = $wpdb->prefix . 'sd_orders';
+		$items  = $wpdb->prefix . 'sd_order_items';
+		$row    = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $orders, $order->id ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( array( 'pending_payment', 'jana@example.org', '320000', '2026-12-11 10:00:00' ), array( $row['status'] ?? '', $row['email'] ?? '', $row['total_amount'] ?? '', $row['consented_at'] ?? '' ) );
+		$this->assertSame( '10', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE order_id = %d', $items, $order->id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( '250000', $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(unit_amount) FROM %i WHERE order_id = %d AND table_id = %s', $items, $order->id, 't1' ) ), 'The table price spread over its seats.' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( array( 'Eva Malá', 'Petr' ), $wpdb->get_col( $wpdb->prepare( 'SELECT attendee_name FROM %i WHERE order_id = %d AND attendee_name IS NOT NULL ORDER BY id', $items, $order->id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		// Sold seats and tickets stay taken without any reservation.
+		$b = $this->new_token();
+		$this->expect_throw( Seat_Taken::class, fn() => $this->service->add_seat( $b, 't1:3' ) );
+		$this->expect_throw( Seat_Taken::class, fn() => $this->service->add_table( $b, 't1' ) );
+		$this->expect_throw( Invalid_Reservation::class, fn() => $this->service->add_standing( $b, $this->standing, 2 ), 'Capacity 3, 2 sold.' );
+		$this->service->add_standing( $b, $this->standing, 1 );
+		$map = $this->maps->for_event( $this->event->value() );
+		$this->assertNotNull( $map );
+		$this->assertFalse( $map->seats['t1:3']['available'] );
+		$this->assertFalse( $map->seats['t1:3']['reserved'] );
+		$this->assertSame( 0, $map->available[ $this->standing ] );
+
+		// The next order takes the next symbol; an expired reservation cannot be bought.
+		$this->service->add_seat( $b, 't2:1' );
+		$this->assertSame( '2026000002', (string) $this->checkout->checkout( $b, $this->customer(), array(), true )->variable_symbol );
+		$c = $this->new_token();
+		$this->service->add_seat( $c, 't2:2' );
+		$this->clock->now = $this->clock->now->modify( '+15 minutes' );
+		$this->expect_throw( Not_Found::class, fn() => $this->checkout->checkout( $c, $this->customer(), array(), true ) );
+
+		// The year of the symbol is the site's: 31 December 23:30 UTC is already 2027 in Prague.
+		update_option( 'timezone_string', 'Europe/Prague' );
+		$this->clock->now = new DateTimeImmutable( '2026-12-31 23:30:00 UTC' );
+		$d                = $this->new_token();
+		$this->service->add_seat( $d, 't2:3' );
+		$this->assertSame( '2027000001', (string) $this->checkout->checkout( $d, $this->customer(), array(), true )->variable_symbol );
+	}
+
+	/**
+	 * Tests the checkout route.
+	 */
+	public function test_checkout_rest(): void {
+		$_SERVER['REMOTE_ADDR'] = self::CLIENT;
+		delete_transient( 'sde_rl_' . md5( 'checkout|' . self::CLIENT ) );
+		$controller = new Reservation_Controller( $this->service, $this->checkout, new Rate_Limiter() );
+		$token      = $this->new_token();
+		$this->service->add_seat( $token, 't2:1' );
+
+		$invalid = $controller->checkout(
+			$this->request(
+				'POST',
+				$token,
+				array(
+					'customer' => array( 'first_name' => 'Jana' ),
+					'consent'  => true,
+				)
+			)
+		);
+		$this->assertSame( 422, $invalid->get_status() );
+		$this->assertSame( array( 'last_name', 'required' ), array( $invalid->get_data()['data']['field'] ?? '', $invalid->get_data()['data']['error'] ?? '' ) );
+
+		$body    = array(
+			'customer'  => array(
+				'first_name' => 'Jana',
+				'last_name'  => 'Nováková',
+				'email'      => 'jana@example.org',
+				'phone'      => '+420 777 123 456',
+			),
+			'attendees' => array( 't2:1' => '<b>Eva</b>' ),
+			'consent'   => true,
+		);
+		$created = $controller->checkout( $this->request( 'POST', $token, $body ) );
+		$this->assertSame( 201, $created->get_status() );
+		$this->assertSame( 'no-store', $created->get_headers()['Cache-Control'] ?? null );
+		$this->assertSame( array( 'variable_symbol', 'status', 'total', 'due_at' ), array_keys( (array) $created->get_data() ) );
+		$this->assertSame( 35000, $created->get_data()['total']['amount'] ?? null );
+		$this->assertSame( 404, $controller->checkout( $this->request( 'POST', $token, $body ) )->get_status(), 'The reservation is used up.' );
+	}
+
+	/**
+	 * A valid customer.
+	 */
+	private function customer(): Customer {
+		return new Customer( 'Jana', 'Nováková', 'jana@example.org', '+420 777 123 456' );
+	}
+
+	/**
 	 * Tests that the plugin registers the routes.
 	 */
 	public function test_routes_are_registered(): void {
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- A fresh server runs rest_api_init again.
 		$routes                    = rest_get_server()->get_routes( Rest_Api::NAMESPACE );
 
-		foreach ( array( Reservation_Controller::CREATE_ROUTE, Reservation_Controller::CURRENT_ROUTE, Reservation_Controller::ITEMS_ROUTE, Reservation_Controller::ITEM_ROUTE ) as $route ) {
+		foreach ( array( Reservation_Controller::CREATE_ROUTE, Reservation_Controller::CURRENT_ROUTE, Reservation_Controller::ITEMS_ROUTE, Reservation_Controller::ITEM_ROUTE, Reservation_Controller::CHECKOUT_ROUTE ) as $route ) {
 			$this->assertArrayHasKey( '/' . Rest_Api::NAMESPACE . $route, $routes );
 		}
 	}

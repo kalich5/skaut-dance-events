@@ -13,7 +13,8 @@ use DateTimeImmutable;
 use SkautDance\Events\Domain\Event\Event_Id;
 
 /**
- * What active reservations hold of an event; read by the public map (ADR-0020, ADR-0022).
+ * What active reservations hold and orders have sold of an event; read by the public map (ADR-0020, ADR-0022,
+ * ADR-0024).
  */
 interface Seat_Holds {
 
@@ -36,4 +37,22 @@ interface Seat_Holds {
 	 * @return array<int, int> Ticket type ID => held tickets.
 	 */
 	public function held_standing( Event_Id $event_id, DateTimeImmutable $now ): array;
+
+	/**
+	 * The keys of sold seats.
+	 *
+	 * @param Event_Id $event_id The event.
+	 *
+	 * @return list<string>
+	 */
+	public function sold_seats( Event_Id $event_id ): array;
+
+	/**
+	 * Sold standing tickets of orders that are not cancelled.
+	 *
+	 * @param Event_Id $event_id The event.
+	 *
+	 * @return array<int, int> Ticket type ID => sold tickets.
+	 */
+	public function sold_standing( Event_Id $event_id ): array;
 }

@@ -55,6 +55,7 @@ final class Migrations {
 				new Migration_0003_Event_Halls(),
 				new Migration_0004_Ticket_Types(),
 				new Migration_0005_Reservations(),
+				new Migration_0006_Orders(),
 			)
 		);
 	}

@@ -19,6 +19,7 @@ use SkautDance\Events\Domain\Money\Money;
 use SkautDance\Events\Domain\Shared\Domain_Exception;
 use SkautDance\Events\Domain\Ticket\Invalid_Ticket_Type;
 use SkautDance\Events\Domain\Ticket\Price_Calculator;
+use SkautDance\Events\Domain\Ticket\Priced_Line;
 use SkautDance\Events\Domain\Ticket\Ticket_Kind;
 use SkautDance\Events\Domain\Ticket\Ticket_Selection;
 use SkautDance\Events\Domain\Ticket\Ticket_Type;
@@ -233,6 +234,12 @@ final class Ticket_Type_Test extends TestCase {
 		$quote = Price_Calculator::quote( array( new Ticket_Selection( $standard, 8, true ), new Ticket_Selection( $standing, 3, false ), new Ticket_Selection( $plain, 1, false ) ) );
 		$this->assertCount( 3, $quote['lines'] );
 		$this->assertSame( 250000 + 59850 + 35000, $quote['total']->minor_amount() );
+
+		// 2500 over 8 seats: 312.50 each, exact; 1000.00 + 0.01 over 3 seats spreads the remainder.
+		$this->assertSame( array_fill( 0, 8, 31250 ), array_map( static fn( Money $m ): int => $m->minor_amount(), Price_Calculator::per_ticket( $table ) ) );
+		$odd = Price_Calculator::per_ticket( new Priced_Line( new Ticket_Selection( $standard, 3, true ), self::czk( 350 ), new Money( 100001, Currency::czk() ), true ) );
+		$this->assertSame( array( 33334, 33334, 33333 ), array_map( static fn( Money $m ): int => $m->minor_amount(), $odd ) );
+		$this->assertSame( array( 35000, 35000 ), array_map( static fn( Money $m ): int => $m->minor_amount(), Price_Calculator::per_ticket( Price_Calculator::line( new Ticket_Selection( $standard, 2, false ) ) ) ) );
 	}
 
 	/**
