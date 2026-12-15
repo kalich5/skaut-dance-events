@@ -32,6 +32,7 @@ use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Order\Checkout_Service;
+use SkautDance\Events\Application\Order\Order_Service;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Frontend\Hall_Map_Block;
@@ -48,6 +49,7 @@ use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
 use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
+use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Hooks;
@@ -81,7 +83,8 @@ require_once __DIR__ . '/autoload.php';
 	$reservations = new Wpdb_Reservation_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
 	$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock, $reservations );
 	$reserve      = new Reservation_Service( $public_map, $reservations, $tickets, $clock );
-	$checkout     = new Checkout_Service( $reserve, $public_map, $tickets, new Wpdb_Order_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) ), $clock );
+	$orders       = new Wpdb_Order_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
+	$checkout     = new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock );
 
 	( new Plugin(
 		__FILE__,
@@ -105,6 +108,7 @@ require_once __DIR__ . '/autoload.php';
 		new Hall_Map_Block( __FILE__, $public_map, $events ),
 		new Public_Hall_Controller( $public_map ),
 		new Reservation_Controller( $reserve, $checkout, new Rate_Limiter() ),
-		new Reservation_Cleanup( $reservations, $clock )
+		new Reservation_Cleanup( $reservations, $clock ),
+		new Order_Expiry( new Order_Service( $orders, $clock ) )
 	) )->register();
 } )();

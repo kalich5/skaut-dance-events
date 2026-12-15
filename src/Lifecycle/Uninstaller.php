@@ -12,6 +12,7 @@ namespace SkautDance\Events\Lifecycle;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Database\Table_Names;
+use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 
 /**
@@ -65,6 +66,7 @@ final class Uninstaller {
 	 */
 	private function uninstall_site(): void {
 		Reservation_Cleanup::unschedule();
+		Order_Expiry::unschedule();
 		delete_option( Migrator::LOCK_OPTION );
 		delete_option( Migrator::ERROR_OPTION );
 		$this->role_installer->uninstall();

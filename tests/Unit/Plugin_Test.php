@@ -9,8 +9,6 @@ declare( strict_types = 1 );
 
 namespace SkautDance\Events\Tests\Unit;
 
-use DateTimeImmutable;
-use LogicException;
 use PHPUnit\Framework\TestCase;
 use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Admin\Event_Actions;
@@ -29,14 +27,9 @@ use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Order\Checkout_Service;
-use SkautDance\Events\Application\Order\Order_Repository;
-use SkautDance\Events\Application\Order\Order_Ticket;
-use SkautDance\Events\Application\Order\Placed_Order;
+use SkautDance\Events\Application\Order\Order_Service;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
-use SkautDance\Events\Domain\Money\Money;
-use SkautDance\Events\Domain\Order\Customer;
-use SkautDance\Events\Domain\Reservation\Reservation;
 use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
@@ -44,6 +37,7 @@ use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
 use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
+use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
@@ -55,6 +49,7 @@ use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
 use SkautDance\Events\Tests\Unit\Event\In_Memory_Event_Repository;
 use SkautDance\Events\Tests\Unit\Hall\In_Memory_Event_Hall_Repository;
 use SkautDance\Events\Tests\Unit\Hall\In_Memory_Hall_Template_Repository;
+use SkautDance\Events\Tests\Unit\Order\In_Memory_Order_Repository;
 use SkautDance\Events\Tests\Unit\Reservation\Fake_Reservation_Repository;
 use SkautDance\Events\Tests\Unit\Ticket\In_Memory_Ticket_Type_Repository;
 
@@ -99,26 +94,11 @@ final class Plugin_Test extends TestCase {
 		$frontend     = new Hall_Map_Block( self::FILE, $public_map, $events );
 		$public_rest  = new Public_Hall_Controller( $public_map );
 		$reserve      = new Reservation_Service( $public_map, $reservations, $tickets, $clock );
-		$orders       = new class() implements Order_Repository {
-			/**
-			 * Not used by the registration.
-			 *
-			 * @param Reservation        $reservation The reservation.
-			 * @param Customer           $customer    The buyer.
-			 * @param list<Order_Ticket> $tickets     The tickets.
-			 * @param Money              $total       The total.
-			 * @param DateTimeImmutable  $due_at      The deadline.
-			 * @param DateTimeImmutable  $now         The time.
-			 *
-			 * @throws LogicException Always.
-			 */
-			public function place( Reservation $reservation, Customer $customer, array $tickets, Money $total, DateTimeImmutable $due_at, DateTimeImmutable $now ): Placed_Order {
-				throw new LogicException( 'Not used.' );
-			}
-		};
+		$orders       = new In_Memory_Order_Repository();
 		$reserve_rest = new Reservation_Controller( $reserve, new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock ), new Rate_Limiter() );
 		$cleanup      = new Reservation_Cleanup( $reservations, $clock );
-		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $public_rest, $reserve_rest, $cleanup );
+		$expiry       = new Order_Expiry( new Order_Service( $orders, $clock ) );
+		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $public_rest, $reserve_rest, $cleanup, $expiry );
 
 		$plugin->register();
 
@@ -164,6 +144,11 @@ final class Plugin_Test extends TestCase {
 				),
 				array(
 					'callback'      => array( $cleanup, 'schedule' ),
+					'priority'      => 10,
+					'accepted_args' => 1,
+				),
+				array(
+					'callback'      => array( $expiry, 'schedule' ),
 					'priority'      => 10,
 					'accepted_args' => 1,
 				),
@@ -223,6 +208,7 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $reserve_rest, 'register_routes' ), $hooks->actions['rest_api_init'][2]['callback'] );
 		$this->assertSame( array( $cleanup, 'add_schedule' ), $hooks->actions['cron_schedules'][0]['callback'] );
 		$this->assertSame( array( $cleanup, 'run' ), $hooks->actions[ Reservation_Cleanup::HOOK ][0]['callback'] );
+		$this->assertSame( array( $expiry, 'run' ), $hooks->actions[ Order_Expiry::HOOK ][0]['callback'] );
 		$this->assertSame( array( $frontend, 'editor_data' ), $hooks->actions['enqueue_block_editor_assets'][0]['callback'] );
 
 		$this->assertSame( array( $event_hall, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Event_Hall_Actions::ASSIGN ][0]['callback'] );
@@ -231,6 +217,6 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $ticket_types, 'handle_delete' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::DELETE ][0]['callback'] );
 		$this->assertSame( array( $ticket_types, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::ASSIGN ][0]['callback'] );
 
-		$this->assertCount( 26, $hooks->actions, 'No other hooks are registered.' );
+		$this->assertCount( 27, $hooks->actions, 'No other hooks are registered.' );
 	}
 }

@@ -56,6 +56,7 @@ final class Migrations {
 				new Migration_0004_Ticket_Types(),
 				new Migration_0005_Reservations(),
 				new Migration_0006_Orders(),
+				new Migration_0007_Order_History(),
 			)
 		);
 	}

@@ -12,7 +12,10 @@ namespace SkautDance\Events\Infrastructure\Persistence;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
+use SkautDance\Events\Application\Concurrent_Modification;
 use SkautDance\Events\Application\Not_Found;
+use SkautDance\Events\Application\Order\Order;
+use SkautDance\Events\Application\Order\Order_Change;
 use SkautDance\Events\Application\Order\Order_Repository;
 use SkautDance\Events\Application\Order\Order_Ticket;
 use SkautDance\Events\Application\Order\Placed_Order;
@@ -28,7 +31,7 @@ use wpdb;
 
 /**
  * Orders in `sd_orders`, `sd_order_items`, `sd_sold_seats` and `sd_variable_symbols` of the current site
- * (ADR-0024). Checkout is one transaction of plain statements: a nested transaction would commit the outer one.
+ * (ADR-0024), and their history in `sd_order_history` (ADR-0025). Checkout is one transaction of plain statements: a nested transaction would commit the outer one.
  */
 final class Wpdb_Order_Repository implements Order_Repository {
 
@@ -69,6 +72,8 @@ final class Wpdb_Order_Repository implements Order_Repository {
 				$symbol = $this->next_symbol( (int) $now->setTimezone( wp_timezone() )->format( 'Y' ) );
 				$id     = $this->insert_order( $reservation, $customer, $symbol, $total, $due_at, $now );
 
+				$this->insert_history( $id, null, new Order_Change( Order_Status::Pending_Payment, $due_at, null, Order_Change::CHECKOUT ), $now );
+
 				foreach ( $tickets as $ticket ) {
 					$this->insert_item( $id, $reservation, $ticket );
 				}
@@ -82,6 +87,130 @@ final class Wpdb_Order_Repository implements Order_Repository {
 		);
 
 		return $placed ?? throw new RuntimeException( 'The order was not placed.' );
+	}
+
+	/**
+	 * An order of the current site.
+	 *
+	 * @param int $id The order id.
+	 */
+	public function find( int $id ): ?Order {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+		$row = $this->wpdb->get_row( $this->wpdb->prepare( 'SELECT id, event_id, status, due_at, version FROM %i WHERE id = %d', $this->table( 'orders' ), $id ), ARRAY_A );
+
+		return is_array( $row ) ? self::order( $row ) : null;
+	}
+
+	/**
+	 * Saves a status change with its history row in one transaction; a cancelled order releases its seats.
+	 *
+	 * @param Order             $order  The order as loaded.
+	 * @param Order_Change      $change The change.
+	 * @param DateTimeImmutable $now    The current time.
+	 *
+	 * The helpers throw Concurrent_Modification when the version is stale and RuntimeException when a
+	 * statement fails; the transaction rolls everything back.
+	 */
+	public function change( Order $order, Order_Change $change, DateTimeImmutable $now ): void {
+		$this->transaction->run(
+			function () use ( $order, $change, $now ): void {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+				$updated = $this->wpdb->query( $this->wpdb->prepare( 'UPDATE %i SET status = %s, due_at = %s, version = version + 1 WHERE id = %d AND version = %d', $this->table( 'orders' ), $change->target->value, $this->utc( $change->due_at ), $order->id, $order->version ) ?? '' );
+
+				if ( 1 !== $updated ) {
+					throw new Concurrent_Modification( 'The order was changed in the meantime.' );
+				}
+
+				$this->insert_history( $order->id, $order->status, $change, $now );
+
+				if ( Order_Status::Cancelled === $change->target ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+					if ( false === $this->wpdb->delete( $this->table( 'sold_seats' ), array( 'order_id' => $order->id ), array( '%d' ) ) ) {
+						throw new RuntimeException( 'The seats could not be released.' );
+					}
+				}
+			}
+		);
+	}
+
+	/**
+	 * Unpaid orders the expiry job must move, oldest deadline first.
+	 *
+	 * @param DateTimeImmutable $now          The current time.
+	 * @param DateTimeImmutable $grace_cutoff Overdue orders due at or before this are past the grace period.
+	 * @param int               $limit        The batch size.
+	 *
+	 * @return list<Order>
+	 */
+	public function expiring( DateTimeImmutable $now, DateTimeImmutable $grace_cutoff, int $limit ): array {
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		$rows = $this->wpdb->get_results(
+			$this->wpdb->prepare(
+				'SELECT o.id, o.event_id, o.status, o.due_at, o.version FROM %i o JOIN %i e ON e.id = o.event_id
+				WHERE ( o.status = %s AND o.due_at <= %s ) OR ( o.status = %s AND o.due_at <= %s AND e.auto_cancel_unpaid = 1 )
+				ORDER BY o.due_at, o.id LIMIT %d',
+				$this->table( 'orders' ),
+				$this->table( 'events' ),
+				Order_Status::Pending_Payment->value,
+				$this->utc( $now ),
+				Order_Status::Overdue->value,
+				$this->utc( $grace_cutoff ),
+				$limit
+			),
+			ARRAY_A
+		);
+		// phpcs:enable
+
+		return array_map( self::order( ... ), is_array( $rows ) ? $rows : array() );
+	}
+
+	/**
+	 * Stores one row of the order history.
+	 *
+	 * @param int               $order_id The order.
+	 * @param ?Order_Status     $from     The previous status; null for a new order.
+	 * @param Order_Change      $change   The change.
+	 * @param DateTimeImmutable $now  The current time.
+	 *
+	 * @throws RuntimeException If it cannot be stored.
+	 */
+	private function insert_history( int $order_id, ?Order_Status $from, Order_Change $change, DateTimeImmutable $now ): void {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table.
+		$inserted = $this->wpdb->insert(
+			$this->table( 'order_history' ),
+			array(
+				'order_id'    => $order_id,
+				'from_status' => $from?->value,
+				'to_status'   => $change->target->value,
+				'actor'       => $change->actor,
+				'reason'      => $change->reason,
+				'note'        => $change->note,
+				'created_at'  => $this->utc( $now ),
+			),
+			array( '%d', '%s', '%s', '%d', '%s', '%s', '%s' )
+		);
+
+		if ( 1 !== $inserted ) {
+			throw new RuntimeException( 'The order history could not be stored.' );
+		}
+	}
+
+	/**
+	 * An order from a database row.
+	 *
+	 * @param array<mixed> $row The row.
+	 *
+	 * @throws RuntimeException If the row is corrupt.
+	 */
+	private static function order( array $row ): Order {
+		$status = Order_Status::tryFrom( is_string( $row['status'] ?? null ) ? $row['status'] : '' );
+		$due_at = DateTimeImmutable::createFromFormat( self::FORMAT, is_string( $row['due_at'] ?? null ) ? $row['due_at'] : '', new DateTimeZone( 'UTC' ) );
+
+		if ( null === $status || false === $due_at ) {
+			throw new RuntimeException( 'Corrupt order row.' );
+		}
+
+		return new Order( (int) $row['id'], (int) $row['event_id'], $status, $due_at, (int) $row['version'] );
 	}
 
 	/**

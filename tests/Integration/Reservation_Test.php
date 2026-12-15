@@ -10,12 +10,14 @@ declare( strict_types = 1 );
 namespace SkautDance\Events\Tests\Integration;
 
 use DateTimeImmutable;
+use SkautDance\Events\Application\Concurrent_Modification;
 use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Not_Found;
 use SkautDance\Events\Application\Order\Checkout_Service;
+use SkautDance\Events\Application\Order\Order_Service;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Reservation\Seat_Taken;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
@@ -59,6 +61,8 @@ use WP_UnitTestCase;
  * @covers \SkautDance\Events\Application\Order\Checkout_Service
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Repository
  * @covers \SkautDance\Events\Infrastructure\Database\Migration_0006_Orders
+ * @covers \SkautDance\Events\Infrastructure\Database\Migration_0007_Order_History
+ * @covers \SkautDance\Events\Application\Order\Order_Service
  */
 final class Reservation_Test extends WP_UnitTestCase {
 
@@ -420,6 +424,53 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$d                = $this->new_token();
 		$this->service->add_seat( $d, 't2:3' );
 		$this->assertSame( '2027000001', (string) $this->checkout->checkout( $d, $this->customer(), array(), true )->variable_symbol );
+	}
+
+	/**
+	 * Tests the order lifecycle: history, overdue, extension, cancellation after the grace period releasing
+	 * the seat, the event setting that keeps unpaid orders, stale versions and paid orders.
+	 */
+	public function test_order_lifecycle(): void {
+		global $wpdb;
+
+		$orders  = new Order_Service( new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction() ), $this->clock );
+		$history = $wpdb->prefix . 'sd_order_history';
+		$ids     = array();
+
+		foreach ( array( 't2:1', 't2:2', 't2:3' ) as $seat ) {
+			$token = $this->new_token();
+			$this->service->add_seat( $token, $seat );
+			$ids[] = $this->checkout->checkout( $token, $this->customer(), array(), true )->id;
+		}
+
+		$this->assertSame( array( null, 'pending_payment', 'checkout' ), array_values( (array) $wpdb->get_row( $wpdb->prepare( 'SELECT from_status, to_status, reason FROM %i WHERE order_id = %d', $history, $ids[0] ), ARRAY_A ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		// Due 2026-12-14 10:00 UTC: all three become overdue.
+		$this->clock->now = new DateTimeImmutable( '2026-12-14 09:59:59 UTC' );
+		$this->assertSame( 0, $orders->expire() );
+		$this->clock->now = new DateTimeImmutable( '2026-12-14 10:00:00 UTC' );
+		$this->assertSame( 3, $orders->expire() );
+
+		$orders->extend( $ids[1], 2, 1, new DateTimeImmutable( '2026-12-20 10:00:00 UTC' ) );
+		$this->expect_throw( Concurrent_Modification::class, fn() => $orders->cancel( $ids[1], 2, 1 ), 'Stale version.' );
+		$wpdb->update( $wpdb->prefix . 'sd_events', array( 'auto_cancel_unpaid' => 0 ), array( 'id' => $this->event->value() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->clock->now = new DateTimeImmutable( '2026-12-15 10:00:00 UTC' );
+		$this->assertSame( 0, $orders->expire(), 'The event keeps unpaid orders.' );
+		$wpdb->update( $wpdb->prefix . 'sd_events', array( 'auto_cancel_unpaid' => 1 ), array( 'id' => $this->event->value() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$orders->mark_paid( $ids[2], 2, 1, 'Cash' );
+		$this->assertSame( 1, $orders->expire(), 'Only the overdue order past the grace period.' );
+
+		$this->assertSame( array( 'cancelled', 'pending_payment', 'paid' ), array_map( fn( int $id ): string => (string) $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM %i WHERE id = %d', $wpdb->prefix . 'sd_orders', $id ) ), $ids ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( array( 'checkout', 'deadline_passed', 'grace_expired' ), $wpdb->get_col( $wpdb->prepare( 'SELECT reason FROM %i WHERE order_id = %d AND actor IS NULL ORDER BY id', $history, $ids[0] ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( array( '1', 'deadline_extended' ), array_values( (array) $wpdb->get_row( $wpdb->prepare( 'SELECT actor, reason FROM %i WHERE order_id = %d ORDER BY id DESC LIMIT 1', $history, $ids[1] ), ARRAY_A ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		// The cancelled order's seat is free again; the others stay sold.
+		$token = $this->new_token();
+		$this->service->add_seat( $token, 't2:1' );
+		$this->expect_throw( Seat_Taken::class, fn() => $this->service->add_seat( $token, 't2:2' ) );
+
+		$orders->cancel( $ids[2], 3, 1, 'Refunded' );
+		$this->service->add_seat( $token, 't2:3' );
 	}
 
 	/**
