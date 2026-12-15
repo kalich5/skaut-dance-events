@@ -226,3 +226,10 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   reservation limits.
 - The checkout route lives in `Reservation_Controller`; the form in the hall
   map block (`cart.ts`).
+
+## Order lifecycle (ADR-0025)
+
+- `Application\Order\Order_Service`: admin transitions and `expire()`;
+  `Order_Repository::change` stores a status change, its history row and
+  releases seats of a cancelled order in one transaction with a version check.
+- `Infrastructure\WordPress\Order_Expiry`: the five-minute WP-Cron job.

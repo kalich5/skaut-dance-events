@@ -23,7 +23,8 @@ unrelated refactoring.
 - The event setting `auto_cancel_unpaid` (column, admin checkbox and form since
   phase 05) is now honoured by the automatic cancellation.
 - Every transition is recorded in an order history table.
-- Admin transitions are a service with capability checks and tests only; admin
+- Admin transitions are a service with tests only; the capability check
+  (`Manage_Orders`) stays in the admin layer like for other services. Admin
   screens come in phase 21 and payments in phase 20.
 - Phase 16 (variable symbols) was done in phase 14 and is merged into phase 17.
 - Recorded as ADR-0025.
@@ -45,7 +46,7 @@ unrelated refactoring.
   in one transaction; cancelling deletes the order's `sd_sold_seats` rows so
   seats and standing capacity come back (standing is already counted only for
   orders not cancelled).
-- `Order_Service` (all checks server-side, `Capability::Manage_Orders`):
+- `Order_Service`:
   - `cancel(order, version, note)` — Pending/Overdue/Paid → Cancelled;
   - `extend(order, version, new_due_at)` — Pending/Overdue → Pending Payment with
     a new `due_at` in the future (deadline extension; history `deadline_extended`);

@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 15 — Order Engine**
+**Phase 17 — Payment and QR**
 Status: READY (needs detailing and approval)
-File: `docs/phases/15-order-engine.md`
+File: `docs/phases/17-payment-and-qr.md`
 
 ## Supported Platform and Compatibility
 

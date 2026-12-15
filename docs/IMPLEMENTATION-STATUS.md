@@ -17,9 +17,9 @@
 | 12 | DONE | unit + integration (single site, multisite) in CI | Reservation engine: 15-minute holds of seats, whole tables and standing tickets (`sd_reservations`, `sd_reservation_items`, `sd_seat_holds`, migration 5), per-event ticket limit, token header REST, rate limit, cron cleanup (ADR-0022) |
 | 13 | DONE | unit + integration (single site, multisite) + JS in CI | Public selection in the hall map block: seat and whole-table buttons, standing quantities, cart with server-quoted prices and countdown, token in localStorage, availability polling (ADR-0023) |
 | 14 | DONE | unit + integration (single site, multisite) + JS in CI | Guest checkout in the hall map block: orders, tickets with server prices, sold seats, variable symbol per site and year (moved from phase 16), consent time, `POST /reservations/current/checkout` (migration 6, ADR-0024) |
-| 15 | READY | — | Needs detailing and approval |
-| 16 | BLOCKED | — | — |
-| 17 | BLOCKED | — | — |
+| 15 | DONE | unit + integration (single site, multisite) in CI | Order lifecycle: history table (migration 7), `Order_Service` (cancel, mark paid, extend deadline), expiry job every 5 minutes honouring the event's auto-cancel setting, seats released on cancellation (ADR-0025) |
+| 16 | DONE | — | Merged: variable symbols were implemented in phase 14 (ADR-0024); the product owner merged the rest into phase 17 |
+| 17 | READY | — | Needs detailing and approval |
 | 18 | BLOCKED | — | — |
 | 19 | BLOCKED | — | — |
 | 20 | BLOCKED | — | — |
