@@ -29,6 +29,18 @@ final class WordPress_Hooks implements Hooks {
 	}
 
 	/**
+	 * Adds a callback to a filter.
+	 *
+	 * @param string   $hook          The filter name.
+	 * @param callable $callback      The callback.
+	 * @param int      $priority      The priority.
+	 * @param int      $accepted_args The number of arguments the callback accepts.
+	 */
+	public function add_filter( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): void {
+		add_filter( $hook, $callback, $priority, $accepted_args );
+	}
+
+	/**
 	 * Registers the plugin activation callback.
 	 *
 	 * @param string   $file     The main plugin file.

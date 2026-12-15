@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 02 — Database Foundation**
-Status: READY (phase file to be completed and approved)
-File: `docs/phases/02-database-foundation.md`
+**Phase 15 — Order Engine**
+Status: READY (needs detailing and approval)
+File: `docs/phases/15-order-engine.md`
 
 ## Supported Platform and Compatibility
 

@@ -1,8 +1,9 @@
 # Architecture
 
 ## Entry point
-`skaut-dance-events.php` registers a small PSR-4 autoloader (the plugin has no
-runtime Composer dependencies), builds the object graph and calls
+`skaut-dance-events.php` loads `autoload.php`, a small PSR-4 autoloader (the
+plugin has no runtime Composer dependencies; `uninstall.php` uses it too),
+builds the object graph and calls
 `Plugin::register()`. `Plugin` only wires callbacks to WordPress hooks; it holds
 no business logic.
 
@@ -18,9 +19,9 @@ Root namespace `SkautDance\Events\` → `src/`. File names follow PSR-4
 | Namespace | Responsibility | May depend on |
 |---|---|---|
 | `Domain` | Entities, value objects, domain rules (money, states, symbols). | nothing |
-| `Application` | Use cases, transactions, repository and service interfaces. | `Domain` |
+| `Application` | Use cases, transactions, repository and service interfaces, capabilities and roles. | `Domain` |
 | `Infrastructure` | Persistence (`$wpdb`, `{$wpdb->prefix}sd_*` tables), WordPress integration, email, QR, CSV. | `Application`, `Domain` |
-| `Admin` | Admin screens. | `Application`, `Domain` |
+| `Admin` | Admin screens, menu, notices. | `Application`, `Domain`; option names from `Infrastructure`/`Lifecycle` |
 | `Rest` | REST controllers and permission callbacks. | `Application`, `Domain` |
 | `Public` | Public pages, hall map, checkout UI. | `Application`, `Domain` |
 | `Lifecycle` | Activation, deactivation, site provisioning (ADR-0008). | `Application`, `Infrastructure` |
@@ -31,5 +32,197 @@ are used only outside `Domain` and `Application`.
 ## Multisite
 Every site has its own tables and data (ADR-0001). `Lifecycle\Activator`
 provisions the current site, every site on network activation, and each new site
-on `wp_initialize_site` when the plugin is network-active (ADR-0008). The
-provisioner is a no-op until phase 02 adds the schema.
+on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
+`Lifecycle\Schema_Site_Provisioner`, which runs the `Migrator`.
+
+## Database (ADR-0002, ADR-0011)
+- **Tables** are named only through `Infrastructure\Database\Table_Names`:
+  `{$wpdb->prefix}sd_<name>`, short names `[a-z0-9_]+`. Never `wp_`.
+- **Migrations** implement `Infrastructure\Database\Migration` (`version()`,
+  `tables()`, `up()`), are listed in order in `Migrations::shipped()` and follow
+  the conventions in the interface docblock (`CREATE TABLE IF NOT EXISTS`,
+  InnoDB, `get_charset_collate()`, explicit keys and indexes). A phase that needs
+  a table appends a migration; shipped migrations are never edited.
+- **`Migrator`** brings the current site to the newest version. It stores the
+  version (`skaut_dance_events_db_version`) after each migration, so a failure
+  is resumable; it records failures in `skaut_dance_events_db_error` and the
+  server log; a per-site lock (`skaut_dance_events_db_lock`, atomic
+  `INSERT IGNORE`, 5-minute expiry) prevents parallel runs.
+- **When it runs**: on activation (every site on network activation), for a new
+  network site (`wp_initialize_site`), and lazily on `plugins_loaded` when the
+  stored version is behind (one autoloaded option read per request).
+- **Data removal**: deleting a network site drops its plugin tables via
+  `wpmu_drop_tables`. Uninstall removes the lock/error options on every site and
+  drops tables and the version only where the site option
+  `skaut_dance_events_delete_data_on_uninstall` is true (default false; admin
+  toggle in phase 04). Tables to drop come from `Migration::tables()`.
+
+## Domain and application (ADR-0003, ADR-0012)
+- **`Domain`** holds value objects and rules: `Money\Money` and
+  `Money\Currency` (integer minor units, CZK only), `Payment\Variable_Symbol`,
+  `Order\Order_Status` (transitions of requirement 06), `Shared\Entity_Id`
+  (one subclass per entity, added with the entity) and `Shared\Domain_Exception`
+  (base of all rule violations). It uses no WordPress functions and no globals;
+  unit tests load it without WordPress.
+- **`Application`** holds use cases and the interfaces they need, e.g. `Clock`
+  (site timezone; `Infrastructure\WordPress\WordPress_Clock` in production).
+  Domain code receives times as arguments.
+- **Repositories**: interfaces in `Application`, implementations in
+  `Infrastructure\Persistence` built on `Table_Names` and prepared SQL. They act
+  on the current site only (ADR-0001).
+- **Use cases** validate input and load prices, availability and states from
+  repositories; client-supplied business values are never trusted (ADR-0003).
+- **Money in the database**: `BIGINT UNSIGNED` minor units + `CHAR(3)` currency
+  code.
+- Entities (Event, Hall, Order, …) are added by the phases that first use them,
+  together with their tables (ADR-0011).
+
+## Admin, roles and capabilities (ADR-0013)
+- **Capabilities** are `Application\Capability` (`sd_*`); the role matrix is
+  `Application\Roles` (requirement 12). Code checks capabilities, never roles.
+- **Roles** are stored per site. `Lifecycle\Role_Installer` installs them during
+  site provisioning (activation, new site) and lazily on `plugins_loaded` when
+  `skaut_dance_events_roles_version` is behind `Roles::VERSION` — bump it with
+  every matrix change. Uninstall removes the roles and all `sd_*` capabilities.
+- **Screens** implement `Admin\Screen`; `Admin\Menu` adds the ones the current
+  user may open under one "Dance Events" menu, whose top-level entry is the
+  first accessible screen. Each screen checks its capability again in
+  `render()` and escapes all output. New screens are passed to `Menu` in the
+  plugin file.
+- **Settings** use the Settings API (nonce, `options.php`) with
+  `option_page_capability_*` set to `sd_manage_settings`.
+
+## Persistence and events (ADR-0014)
+- **Repositories** (`Infrastructure\Persistence\Wpdb_*`) take `$wpdb` and name
+  tables through `Table_Names` on every call, so they follow `switch_to_blog()`.
+  Table names go through the `%i` placeholder; every value is prepared.
+- **Times** are `DATETIME` in UTC; conversion to the site timezone happens only
+  in the admin (input `datetime-local`, display `wp_date`).
+- **Optimistic locking**: rows that admins edit carry `version`; updates use
+  `WHERE id = … AND version = …` and raise `Application\Concurrent_Modification`
+  when no row matched. Missing records raise `Application\Not_Found`.
+- **Admin forms** post to `admin-post.php` (`admin_post_*`), check the
+  capability and a nonce bound to the action and record ID, then redirect
+  (POST/redirect/GET) with a message or error code in the URL. Rejected input
+  is kept for five minutes in a per-user transient to refill the form.
+- **Events**: `Domain\Event` (`Event`, `Event_Data`, `Event_Status`),
+  `Application\Event` (`Event_Repository`, `Event_Service`), table `sd_events`
+  (migration 1), admin `Admin\Events_Screen` (top-level menu entry),
+  `Admin\Event_List_Table`, `Admin\Event_Actions`.
+
+## Hall templates (ADR-0016)
+- `Domain\Hall\Hall_Layout` validates the layout JSON document and returns its
+  canonical form; `Table_Seats` places table seats automatically and counts
+  sellable seats. `Hall_Template` holds name, description, layout and version.
+- `Application\Hall\Hall_Template_Service`: create, update (name, description,
+  canvas size), `replace_layout` (phase 07 editor), duplicate, delete, import,
+  export. Table `sd_hall_templates` (migration 2) stores the layout as
+  `LONGTEXT` plus `seat_count` for listings; loaded layouts are validated again.
+- Admin: `Admin\Halls_Screen` (`sd_manage_halls`, submenu after Events),
+  `Admin\Hall_Template_List_Table`, `Admin\Hall_Template_Actions` (save,
+  duplicate, delete, import upload, export download with `nosniff`) and
+  `Admin\Hall_Layout_Preview`, a static SVG with `role="img"`, title and
+  description, every value escaped.
+
+## Hall editor (ADR-0017)
+- REST: `Infrastructure\Rest\Hall_Layout_Controller` registers
+  `skaut-dance-events/v1/hall-templates/{id}/layout` (GET, PUT) on
+  `rest_api_init`; permission `sd_manage_halls`; `PUT` goes through
+  `Hall_Template_Service::replace_layout` with the loaded version.
+- Admin: `Admin\Hall_Editor_Assets` enqueues `build/hall-editor.js` and `.css`
+  on the Edit Hall screen only. `Halls_Screen` wraps the static preview in
+  `#sde-hall-editor` with `data-template`, `data-version` and `data-layout`.
+- JS (`assets/src/hall-editor/`, TypeScript): `layout.ts` (types, limits,
+  client validation, seat placement mirroring `Table_Seats`), `operations.ts`
+  (pure edits), `history.ts` (undo/redo), `api.ts` (`apiFetch`), `keyboard.ts`,
+  `Canvas.tsx` (SVG, drag, rotate, resize, pan), `Properties.tsx`,
+  `Editor.tsx`, `index.tsx` (mount). Toolchain: `package.json` scripts
+  `build`, `start`, `lint:js`, `format`, `typecheck`, `test:js`.
+
+## Event halls (ADR-0018)
+- `Domain\Hall\Event_Hall` is the snapshot of a template for one event;
+  `seats()` expands sellable seats (`Event_Seat`, keys `t1:3` / `s1`) with
+  `Table_Seats`. `Event_Status::allows_hall_change()` (Draft, Preparing) guards
+  every change; otherwise `Event_Hall_Locked`.
+- `Application\Hall\Event_Hall_Service`: `assign` (also loads again) and
+  `remove`, with the loaded event version.
+- Migration 3: `sd_event_halls` (layout copy, source template, counts) and
+  `sd_event_seats` (one row per sellable seat). `Wpdb_Event_Hall_Repository`
+  replaces both and bumps the event version in one transaction
+  (`Infrastructure\Database\Transaction` / `Wpdb_Transaction`).
+- Admin: the event edit screen has a "Hall" section (summary, preview, assign /
+  load again / remove forms handled by `Admin\Event_Hall_Actions`); the event
+  list has a hall column.
+
+## Ticket types (ADR-0019)
+- `Domain\Ticket\Ticket_Type` (+ `Ticket_Type_Data`, `Ticket_Kind`,
+  `Ticket_Visibility`) belongs to one event; seated types are assigned to
+  tables and standalone seats, standing types have a capacity.
+  `with_data()` / `assert_deletable()` enforce what is locked after sales
+  open (`Ticket_Type_Locked`); `is_on_sale()` combines the event and type
+  windows.
+- `Domain\Ticket\Price_Calculator` prices `Ticket_Selection`s (seats, whole
+  tables, standing quantities) from stored types only; `Money::from_decimal()`
+  parses admin input exactly.
+- `Application\Ticket\Ticket_Type_Service`: create, update, delete and
+  `assign` (object ID → type) with versions.
+- Migration 4: `sd_ticket_types` and `sd_event_seats.ticket_type_id`.
+  `Wpdb_Ticket_Type_Repository` guards updates and deletions by type version
+  and event status; `Wpdb_Event_Hall_Repository::assign_types()` writes the
+  assignment with the event version claim and keeps it on hall reload.
+- Admin: the event edit screen renders `Admin\Ticket_Types_Section` (types
+  list, add/edit form, seat assignment form) handled by
+  `Admin\Ticket_Type_Actions`.
+
+## Public hall map (ADR-0020)
+- `Application\Frontend\Public_Hall_Map` → `Hall_Map` (event, layout,
+  `Sales_State`, seat key → public type + availability, public types,
+  available counts). Returns null for non-public events; nothing else leaves.
+- `Frontend\Hall_Map_Block` registers the dynamic block from
+  `blocks/hall-map/block.json` (no shortcode, ADR-0015), the built scripts
+  `build/hall-map-editor.js` and `build/hall-map-view.js`, and the editor's
+  event list. `Frontend\Hall_Map_Svg` draws the hall; `Frontend\Templates`
+  renders `templates/*.php`, overridable from the theme.
+- `Infrastructure\WordPress\Money_Formatter` formats money for people (admin
+  and public).
+
+## REST API (ADR-0021)
+
+- `Infrastructure\Rest\Rest_Api` holds the namespace `skaut-dance-events/v1`,
+  the positive-ID route segment and the shared `WP_Error` builders.
+- `Hall_Layout_Controller` (admin, `sd_manage_halls`) and
+  `Public_Hall_Controller` (public reads) register on `rest_api_init`.
+- The public routes read `Application\Frontend\Public_Hall_Map`, the same
+  read model as the block; `Hall_Map_Json` shapes the responses
+  (`docs/API.md`).
+
+## Reservations (ADR-0022)
+
+- `Domain\Reservation`: `Reservation`, `Reservation_Item`, `Reservation_Token`
+  (random token, SHA-256 hash), `Invalid_Reservation`.
+- `Application\Reservation\Reservation_Service` checks every request against
+  `Public_Hall_Map` and delegates atomic writes to `Reservation_Repository`
+  (`Wpdb_Reservation_Repository`: holds keyed by event and seat, limits checked
+  under row locks). `Seat_Holds` is the read side the public map uses.
+- `Infrastructure\Rest\Reservation_Controller` (token header) with
+  `Rate_Limiter`; `Infrastructure\WordPress\Reservation_Cleanup` (WP-Cron).
+
+## Public selection (ADR-0023)
+
+- `Hall_Map_Svg` turns seats and whole tables into buttons while sales are
+  open; `templates/hall-map.php` adds the cart panel.
+- `assets/src/hall-map/reservation.ts` (REST calls, stored token, formatting;
+  unit tested) and `cart.ts` (DOM) run in the block's view script next to the
+  pan and zoom of `view.ts`.
+
+## Checkout and orders (ADR-0024)
+
+- `Domain\Order\Customer` (validation), `Price_Calculator::per_ticket`.
+- `Application\Order\Checkout_Service` checks the reservation and sales,
+  prices every ticket and calls `Order_Repository::place`
+  (`Wpdb_Order_Repository`: one transaction with the variable symbol
+  sequence, order, tickets, sold seats and deleting the reservation).
+- `Seat_Holds` also reports sold seats and standing tickets to the map and to
+  reservation limits.
+- The checkout route lives in `Reservation_Controller`; the form in the hall
+  map block (`cart.ts`).

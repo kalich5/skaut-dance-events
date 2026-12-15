@@ -21,9 +21,23 @@ Suggested capabilities:
 `sd_manage_orders`, `sd_manage_payments`, `sd_manage_checkin`, `sd_view_reports`,
 `sd_export_data`, `sd_manage_settings`.
 
-Administrator has full access. Event Manager manages event/hall/ticket operations
-without unrestricted payment/settings access. Payment Manager handles payments and
+Administrator has full access. Event Manager runs events, including orders and
+payments, but not plugin settings. Payment Manager handles orders, payments and
 matching. Check-in Manager handles validation/check-in. Viewer is read-only.
+
+Capability matrix (answered G6, ADR-0013):
+
+| Capability | Administrator | Event Manager | Payment Manager | Check-in Manager | Viewer |
+|---|---|---|---|---|---|
+| `sd_manage_events` | yes | yes | — | — | — |
+| `sd_manage_halls` | yes | yes | — | — | — |
+| `sd_manage_ticket_types` | yes | yes | — | — | — |
+| `sd_manage_orders` | yes | yes | yes | — | — |
+| `sd_manage_payments` | yes | yes | yes | — | — |
+| `sd_manage_checkin` | yes | yes | — | yes | — |
+| `sd_view_reports` | yes | yes | yes | — | yes |
+| `sd_export_data` | yes | yes | yes | — | — |
+| `sd_manage_settings` | yes | — | — | — | — |
 
 GDPR:
 data minimization, authorized export, anonymization where appropriate, retention,

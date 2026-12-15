@@ -4,20 +4,20 @@
 |---|---|---|---|
 | 00 | DONE | n/a (docs only) | Audit: `docs/audit/00-repository-audit.md` |
 | 01 | DONE | unit + integration (single site, multisite) in CI | Skeleton, tooling, CI; see `docs/TESTING.md` |
-| 02 | READY | — | Phase file to be completed and approved |
-| 03 | BLOCKED | — | — |
-| 04 | BLOCKED | — | — |
-| 05 | BLOCKED | — | — |
-| 06 | BLOCKED | — | — |
-| 07 | BLOCKED | — | — |
-| 08 | BLOCKED | — | — |
-| 09 | BLOCKED | — | — |
-| 10 | BLOCKED | — | — |
-| 11 | BLOCKED | — | — |
-| 12 | BLOCKED | — | — |
-| 13 | BLOCKED | — | — |
-| 14 | BLOCKED | — | — |
-| 15 | BLOCKED | — | — |
+| 02 | DONE | unit + integration (single site, multisite) in CI | Migration framework, provisioning, uninstall policy (ADR-0011) |
+| 03 | DONE | unit + integration in CI | Money, variable symbol, order status, clock, IDs (ADR-0012) |
+| 04 | DONE | unit + integration (single site, multisite) in CI | Roles and capabilities (ADR-0013), admin menu, settings, migration notice |
+| 05 | DONE | unit + integration (single site, multisite) in CI | Events: lifecycle (ADR-0014), `sd_events` table, repository with optimistic locking, admin list/form |
+| 06 | DONE | unit + integration (single site, multisite) in CI | Hall templates: layout JSON (ADR-0016), `sd_hall_templates`, import/export, SVG preview, admin screen |
+| 07 | DONE | unit + integration (single site, multisite) + JS (Vitest) in CI | Visual hall editor (TS, @wordpress/scripts), REST layout save with version check (ADR-0017), static preview fallback |
+| 08 | DONE | unit + integration (single site, multisite) in CI | Event hall snapshot: `sd_event_halls` + `sd_event_seats` (migration 3), atomic assign/reload/remove before sales (ADR-0018), first DB transaction |
+| 09 | DONE | unit + integration (single site, multisite) in CI | Ticket types per event (`sd_ticket_types`, migration 4), seat assignment per table/standalone seat, whole-table price, server-side `Price_Calculator`, lock rules after Sales Open (ADR-0019) |
+| 10 | DONE | unit + integration (single site, multisite) + JS in CI | Public hall map: dynamic block `skaut-dance-events/hall-map` (no shortcode), public read model (Sales Open/Paused/Closed only), themable SVG with non-colour seat states, summary table, pan/zoom, theme template overrides (ADR-0020) |
+| 11 | DONE | unit + integration (single site, multisite) in CI | REST foundation `skaut-dance-events/v1`, public hall and availability reads (ADR-0021) |
+| 12 | DONE | unit + integration (single site, multisite) in CI | Reservation engine: 15-minute holds of seats, whole tables and standing tickets (`sd_reservations`, `sd_reservation_items`, `sd_seat_holds`, migration 5), per-event ticket limit, token header REST, rate limit, cron cleanup (ADR-0022) |
+| 13 | DONE | unit + integration (single site, multisite) + JS in CI | Public selection in the hall map block: seat and whole-table buttons, standing quantities, cart with server-quoted prices and countdown, token in localStorage, availability polling (ADR-0023) |
+| 14 | DONE | unit + integration (single site, multisite) + JS in CI | Guest checkout in the hall map block: orders, tickets with server prices, sold seats, variable symbol per site and year (moved from phase 16), consent time, `POST /reservations/current/checkout` (migration 6, ADR-0024) |
+| 15 | READY | — | Needs detailing and approval |
 | 16 | BLOCKED | — | — |
 | 17 | BLOCKED | — | — |
 | 18 | BLOCKED | — | — |

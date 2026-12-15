@@ -1,0 +1,67 @@
+<?php
+/**
+ * Contains the Admin_Hooks class.
+ *
+ * @package skaut-dance-events
+ */
+
+declare( strict_types = 1 );
+
+namespace SkautDance\Events\Admin;
+
+use SkautDance\Events\Hooks;
+
+/**
+ * Wires the admin menu, settings and notices to WordPress.
+ */
+final class Admin_Hooks {
+
+	/**
+	 * Constructs the wiring.
+	 *
+	 * @param Menu                   $menu     The admin menu.
+	 * @param Settings_Screen        $settings The settings screen.
+	 * @param Migration_Error_Notice $notice   The migration error notice.
+	 * @param Event_Actions          $events   The event form handlers.
+	 * @param Hall_Template_Actions  $halls    The hall template handlers.
+	 * @param Event_Hall_Actions     $event_halls The event hall handlers.
+	 * @param Ticket_Type_Actions    $tickets  The ticket type handlers.
+	 * @param Hall_Editor_Assets     $editor   The hall editor scripts.
+	 */
+	public function __construct(
+		private readonly Menu $menu,
+		private readonly Settings_Screen $settings,
+		private readonly Migration_Error_Notice $notice,
+		private readonly Event_Actions $events,
+		private readonly Hall_Template_Actions $halls,
+		private readonly Event_Hall_Actions $event_halls,
+		private readonly Ticket_Type_Actions $tickets,
+		private readonly Hall_Editor_Assets $editor
+	) {}
+
+	/**
+	 * Registers the admin hooks.
+	 *
+	 * @param Hooks $hooks The hook registrar.
+	 */
+	public function register( Hooks $hooks ): void {
+		$hooks->add_action( 'admin_menu', array( $this->menu, 'register' ) );
+		$hooks->add_action( 'admin_init', array( $this->settings, 'register_settings' ) );
+		$hooks->add_filter( 'option_page_capability_' . Settings_Screen::OPTION_GROUP, array( $this->settings, 'option_page_capability' ) );
+		$hooks->add_action( 'admin_notices', array( $this->notice, 'render' ) );
+		$hooks->add_action( 'admin_post_' . Event_Actions::SAVE, array( $this->events, 'handle_save' ) );
+		$hooks->add_action( 'admin_post_' . Event_Actions::STATUS, array( $this->events, 'handle_status' ) );
+		$hooks->add_action( 'admin_post_' . Event_Actions::DELETE, array( $this->events, 'handle_delete' ) );
+		$hooks->add_action( 'admin_post_' . Hall_Template_Actions::SAVE, array( $this->halls, 'handle_save' ) );
+		$hooks->add_action( 'admin_post_' . Hall_Template_Actions::DUPLICATE, array( $this->halls, 'handle_duplicate' ) );
+		$hooks->add_action( 'admin_post_' . Hall_Template_Actions::DELETE, array( $this->halls, 'handle_delete' ) );
+		$hooks->add_action( 'admin_post_' . Hall_Template_Actions::IMPORT, array( $this->halls, 'handle_import' ) );
+		$hooks->add_action( 'admin_post_' . Hall_Template_Actions::EXPORT, array( $this->halls, 'handle_export' ) );
+		$hooks->add_action( 'admin_post_' . Event_Hall_Actions::ASSIGN, array( $this->event_halls, 'handle_assign' ) );
+		$hooks->add_action( 'admin_post_' . Event_Hall_Actions::REMOVE, array( $this->event_halls, 'handle_remove' ) );
+		$hooks->add_action( 'admin_post_' . Ticket_Type_Actions::SAVE, array( $this->tickets, 'handle_save' ) );
+		$hooks->add_action( 'admin_post_' . Ticket_Type_Actions::DELETE, array( $this->tickets, 'handle_delete' ) );
+		$hooks->add_action( 'admin_post_' . Ticket_Type_Actions::ASSIGN, array( $this->tickets, 'handle_assign' ) );
+		$hooks->add_action( 'admin_enqueue_scripts', array( $this->editor, 'enqueue' ) );
+	}
+}

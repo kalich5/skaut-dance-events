@@ -12,3 +12,21 @@ bank-transfer payment management plugin for scout dance/ball events.
 The project is intentionally implemented phase-by-phase.
 
 Architecture: `docs/ARCHITECTURE.md`. Tests and CI: `docs/TESTING.md`.
+
+The admin hall editor and the public blocks are TypeScript built with
+`@wordpress/scripts`: `npm ci && npm run build` (output in `build/`, which a
+release package must include).
+
+## Public blocks
+- **Hall map** (`skaut-dance-events/hall-map`): choose the event in the block
+  settings; the map is public from the opening of ticket sales. While sales
+  are open visitors select seats, whole tables and standing tickets and see
+  them in a cart held for 15 minutes (ADR-0023), then order as guests and get
+  a variable symbol (ADR-0024). There are no shortcodes.
+- Templates can be overridden by copying `templates/<name>.php` to
+  `<your theme>/skaut-dance-events/<name>.php`; the variables are listed in
+  each template. Colours follow the theme (`--sde-*` custom properties on
+  `.sde-hall-map`). ADR-0015, ADR-0020.
+- **REST API** for custom frontends: the hall and live availability of a
+  public event, and 15-minute reservations of seats, tables and standing
+  tickets, see `docs/API.md` (ADR-0021, ADR-0022).

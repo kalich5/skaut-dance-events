@@ -1,0 +1,360 @@
+[
+    {
+        "table": {
+            "shape": "round",
+            "x": 100,
+            "y": 100,
+            "width": 100,
+            "height": 100,
+            "seats": 4
+        },
+        "seats": [
+            {
+                "number": 1,
+                "label": "1",
+                "enabled": true,
+                "x": 150,
+                "y": 75
+            },
+            {
+                "number": 2,
+                "label": "2",
+                "enabled": true,
+                "x": 225,
+                "y": 150
+            },
+            {
+                "number": 3,
+                "label": "3",
+                "enabled": true,
+                "x": 150,
+                "y": 225
+            },
+            {
+                "number": 4,
+                "label": "4",
+                "enabled": true,
+                "x": 75,
+                "y": 150
+            }
+        ]
+    },
+    {
+        "table": {
+            "shape": "round",
+            "x": 37,
+            "y": 51,
+            "width": 150,
+            "height": 150,
+            "seats": 8,
+            "seat_labels": {
+                "1": "A"
+            },
+            "disabled_seats": [
+                3
+            ]
+        },
+        "seats": [
+            {
+                "number": 1,
+                "label": "A",
+                "enabled": true,
+                "x": 112,
+                "y": 26
+            },
+            {
+                "number": 2,
+                "label": "2",
+                "enabled": true,
+                "x": 183,
+                "y": 55
+            },
+            {
+                "number": 3,
+                "label": "3",
+                "enabled": false,
+                "x": 212,
+                "y": 126
+            },
+            {
+                "number": 4,
+                "label": "4",
+                "enabled": true,
+                "x": 183,
+                "y": 197
+            },
+            {
+                "number": 5,
+                "label": "5",
+                "enabled": true,
+                "x": 112,
+                "y": 226
+            },
+            {
+                "number": 6,
+                "label": "6",
+                "enabled": true,
+                "x": 41,
+                "y": 197
+            },
+            {
+                "number": 7,
+                "label": "7",
+                "enabled": true,
+                "x": 12,
+                "y": 126
+            },
+            {
+                "number": 8,
+                "label": "8",
+                "enabled": true,
+                "x": 41,
+                "y": 55
+            }
+        ]
+    },
+    {
+        "table": {
+            "shape": "round",
+            "x": 0,
+            "y": 0,
+            "width": 120,
+            "height": 80,
+            "seats": 7
+        },
+        "seats": [
+            {
+                "number": 1,
+                "label": "1",
+                "enabled": true,
+                "x": 60,
+                "y": -25
+            },
+            {
+                "number": 2,
+                "label": "2",
+                "enabled": true,
+                "x": 111,
+                "y": -1
+            },
+            {
+                "number": 3,
+                "label": "3",
+                "enabled": true,
+                "x": 123,
+                "y": 54
+            },
+            {
+                "number": 4,
+                "label": "4",
+                "enabled": true,
+                "x": 88,
+                "y": 99
+            },
+            {
+                "number": 5,
+                "label": "5",
+                "enabled": true,
+                "x": 32,
+                "y": 99
+            },
+            {
+                "number": 6,
+                "label": "6",
+                "enabled": true,
+                "x": -3,
+                "y": 54
+            },
+            {
+                "number": 7,
+                "label": "7",
+                "enabled": true,
+                "x": 9,
+                "y": -1
+            }
+        ]
+    },
+    {
+        "table": {
+            "shape": "rect",
+            "x": 100,
+            "y": 100,
+            "width": 100,
+            "height": 50,
+            "seats": 6
+        },
+        "seats": [
+            {
+                "number": 1,
+                "label": "1",
+                "enabled": true,
+                "x": 125,
+                "y": 75
+            },
+            {
+                "number": 2,
+                "label": "2",
+                "enabled": true,
+                "x": 175,
+                "y": 75
+            },
+            {
+                "number": 3,
+                "label": "3",
+                "enabled": true,
+                "x": 225,
+                "y": 125
+            },
+            {
+                "number": 4,
+                "label": "4",
+                "enabled": true,
+                "x": 175,
+                "y": 175
+            },
+            {
+                "number": 5,
+                "label": "5",
+                "enabled": true,
+                "x": 125,
+                "y": 175
+            },
+            {
+                "number": 6,
+                "label": "6",
+                "enabled": true,
+                "x": 75,
+                "y": 125
+            }
+        ]
+    },
+    {
+        "table": {
+            "shape": "rect",
+            "x": 13,
+            "y": 7,
+            "width": 230,
+            "height": 90,
+            "seats": 11,
+            "seat_labels": {
+                "11": "Host"
+            },
+            "disabled_seats": [
+                1,
+                2
+            ]
+        },
+        "seats": [
+            {
+                "number": 1,
+                "label": "1",
+                "enabled": false,
+                "x": 42,
+                "y": -18
+            },
+            {
+                "number": 2,
+                "label": "2",
+                "enabled": false,
+                "x": 100,
+                "y": -18
+            },
+            {
+                "number": 3,
+                "label": "3",
+                "enabled": true,
+                "x": 158,
+                "y": -18
+            },
+            {
+                "number": 4,
+                "label": "4",
+                "enabled": true,
+                "x": 217,
+                "y": -18
+            },
+            {
+                "number": 5,
+                "label": "5",
+                "enabled": true,
+                "x": 268,
+                "y": 39
+            },
+            {
+                "number": 6,
+                "label": "6",
+                "enabled": true,
+                "x": 243,
+                "y": 122
+            },
+            {
+                "number": 7,
+                "label": "7",
+                "enabled": true,
+                "x": 185,
+                "y": 122
+            },
+            {
+                "number": 8,
+                "label": "8",
+                "enabled": true,
+                "x": 127,
+                "y": 122
+            },
+            {
+                "number": 9,
+                "label": "9",
+                "enabled": true,
+                "x": 68,
+                "y": 122
+            },
+            {
+                "number": 10,
+                "label": "10",
+                "enabled": true,
+                "x": -12,
+                "y": 94
+            },
+            {
+                "number": 11,
+                "label": "Host",
+                "enabled": true,
+                "x": -12,
+                "y": 36
+            }
+        ]
+    },
+    {
+        "table": {
+            "shape": "rect",
+            "x": 500,
+            "y": 300,
+            "width": 75,
+            "height": 75,
+            "seats": 3
+        },
+        "seats": [
+            {
+                "number": 1,
+                "label": "1",
+                "enabled": true,
+                "x": 550,
+                "y": 275
+            },
+            {
+                "number": 2,
+                "label": "2",
+                "enabled": true,
+                "x": 575,
+                "y": 400
+            },
+            {
+                "number": 3,
+                "label": "3",
+                "enabled": true,
+                "x": 475,
+                "y": 350
+            }
+        ]
+    }
+]

@@ -10,6 +10,7 @@ A phase is done only when every CI job is green.
 |---|---|---|---|
 | `unit` | `phpunit-unit.xml.dist` | PHP 8.3, 8.4, 8.5 | Composer only — no WordPress, no database |
 | `integration` | `phpunit.xml.dist` | PHP 8.3 + WP 7.0, PHP 8.4/8.5 + latest WP, PHP 8.3 + WP 7.0 multisite | WordPress test suite (`bin/install-wp-tests.sh`) and MySQL |
+| `js` | `package.json` (`npm run lint:js`, `typecheck`, `test:js`, `build`) | Node from `.nvmrc` | `npm ci` — ESLint, TypeScript, Vitest, webpack build |
 
 PHPUnit 9.6 with `yoast/phpunit-polyfills`. `forceCoversAnnotation` is on, so
 every test class needs `@covers` (or `@coversNothing`).
@@ -21,6 +22,12 @@ and WordPress Plugin Check on the package built by `git archive` (files marked
 
 `bin/install-wp-tests.sh` is the standard WP-CLI script taken from the reference
 repository, without the download of a third-party `db.php` drop-in.
+
+## Transactions in tests
+The WordPress test suite wraps every test in a transaction, and START TRANSACTION
+would commit it. Integration tests therefore give repositories a
+`Tests\Integration\Savepoint_Transaction`; `Wpdb_Transaction` is tested on its
+own with a temporary table (ADR-0018).
 
 ## Multisite tests
 One integration job runs with `WP_MULTISITE=1` and `--fail-on-skipped`, so
@@ -37,9 +44,13 @@ multisite tests cannot silently skip there. Tests that need a network call
   `SkautDance\Events\Tests\Integration`, extends `WP_UnitTestCase`. WordPress
   rolls back the database and restores hooks after each test. Inject test
   doubles (e.g. `Recording_Site_Provisioner`) instead of relying on globals.
-- Concurrency and migration tests cannot rely on `WP_UnitTestCase`
-  transactions and temporary tables (audit risk R2); they get a dedicated
-  harness in phases 02/12.
+- Migration tests extend `Database_Test_Case` with fixture migrations from
+  `tests/Integration/Fixtures`. The WordPress test suite turns `CREATE TABLE`
+  into temporary tables, which keeps the per-test rollback; existence is checked
+  by querying the table (temporary tables are not in `SHOW TABLES`). Real DDL
+  side effects (implicit commits) are therefore not covered (audit risk R2).
+- Concurrency tests cannot rely on `WP_UnitTestCase` transactions; they get a
+  dedicated harness in phase 12.
 
 ## Optional local static analysis
 Not required (ADR-0010). With Composer and PHP 8.3 (extensions `openssl`,

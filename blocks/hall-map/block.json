@@ -1,0 +1,24 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "skaut-dance-events/hall-map",
+	"title": "Hall map",
+	"category": "widgets",
+	"icon": "layout",
+	"description": "Shows the hall of an event with ticket types, prices and available seats.",
+	"keywords": [ "seats", "tickets", "event" ],
+	"textdomain": "skaut-dance-events",
+	"attributes": {
+		"event": {
+			"type": "integer",
+			"default": 0
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ]
+	},
+	"editorScript": "skaut-dance-events-hall-map-editor",
+	"viewScript": "skaut-dance-events-hall-map-view",
+	"style": "file:./style.css"
+}
