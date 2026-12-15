@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 13 — Cart and Selection**
+**Phase 14 — Checkout**
 Status: READY (needs detailing and approval)
-File: `docs/phases/13-cart-and-selection.md`
+File: `docs/phases/14-checkout.md`
 
 ## Supported Platform and Compatibility
 

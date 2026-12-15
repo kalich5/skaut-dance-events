@@ -15,8 +15,8 @@
 | 10 | DONE | unit + integration (single site, multisite) + JS in CI | Public hall map: dynamic block `skaut-dance-events/hall-map` (no shortcode), public read model (Sales Open/Paused/Closed only), themable SVG with non-colour seat states, summary table, pan/zoom, theme template overrides (ADR-0020) |
 | 11 | DONE | unit + integration (single site, multisite) in CI | REST foundation `skaut-dance-events/v1`, public hall and availability reads (ADR-0021) |
 | 12 | DONE | unit + integration (single site, multisite) in CI | Reservation engine: 15-minute holds of seats, whole tables and standing tickets (`sd_reservations`, `sd_reservation_items`, `sd_seat_holds`, migration 5), per-event ticket limit, token header REST, rate limit, cron cleanup (ADR-0022) |
-| 13 | READY | — | Needs detailing and approval |
-| 14 | BLOCKED | — | — |
+| 13 | DONE | unit + integration (single site, multisite) + JS in CI | Public selection in the hall map block: seat and whole-table buttons, standing quantities, cart with server-quoted prices and countdown, token in localStorage, availability polling (ADR-0023) |
+| 14 | READY | — | Needs detailing and approval |
 | 15 | BLOCKED | — | — |
 | 16 | BLOCKED | — | — |
 | 17 | BLOCKED | — | — |
