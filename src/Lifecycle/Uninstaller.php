@@ -14,6 +14,7 @@ use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Database\Table_Names;
 use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
+use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 
 /**
  * Removes the plugin's roles and options, and its tables only on an explicit per-site setting (ADR-0011, ADR-0013).
@@ -87,5 +88,7 @@ final class Uninstaller {
 
 		delete_option( Migrator::VERSION_OPTION );
 		delete_option( self::DELETE_DATA_OPTION );
+		delete_option( WordPress_Payee_Settings::ACCOUNT_OPTION );
+		delete_option( WordPress_Payee_Settings::HOLDER_OPTION );
 	}
 }

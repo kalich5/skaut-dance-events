@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	HEADER,
 	attendeeSlots,
+	svgImage,
 	call,
 	failure,
 	formatPrice,
@@ -164,6 +165,14 @@ describe( 'attendeeSlots', () => {
 			} ).map( ( slot ) => slot.key )
 		).toEqual( [ 't1:1', 't1:2', '2-1', '2-2' ] );
 		expect( attendeeSlots( null ) ).toEqual( [] );
+	} );
+} );
+
+describe( 'svgImage', () => {
+	it( 'turns server SVG into an image URL', () => {
+		expect( svgImage( '<svg a="1"/>' ) ).toBe(
+			'data:image/svg+xml;charset=utf-8,%3Csvg%20a%3D%221%22%2F%3E'
+		);
 	} );
 } );
 

@@ -299,3 +299,23 @@
 	padding: var(--sde-gap);
 	border: 2px solid var(--sde-line);
 }
+
+:where(.sde-hall-map__payment) {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 0.25rem 1rem;
+	margin: var(--sde-gap) 0;
+}
+
+:where(.sde-hall-map__payment dd) {
+	margin: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+:where(.sde-hall-map__qr) {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	background: #fff;
+}

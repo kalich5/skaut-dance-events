@@ -18,6 +18,7 @@ use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Not_Found;
 use SkautDance\Events\Application\Order\Checkout_Service;
 use SkautDance\Events\Application\Order\Order_Service;
+use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Reservation\Seat_Taken;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
@@ -39,6 +40,7 @@ use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
 use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rest_Api;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
+use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 use SkautDance\Events\Tests\Unit\Event\Event_Test;
 use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
 use SkautDance\Events\Tests\Unit\Hall\Hall_Layout_Test;
@@ -180,7 +182,7 @@ final class Reservation_Test extends WP_UnitTestCase {
 
 		$this->maps     = new Public_Hall_Map( $this->events, $halls, $types, $this->clock, $this->reservations );
 		$this->service  = new Reservation_Service( $this->maps, $this->reservations, $types, $this->clock );
-		$this->checkout = new Checkout_Service( $this->service, $this->maps, $types, new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction() ), $this->clock );
+		$this->checkout = new Checkout_Service( $this->service, $this->maps, $types, new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction() ), $this->clock, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ) );
 	}
 
 	/**
@@ -509,9 +511,19 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$created = $controller->checkout( $this->request( 'POST', $token, $body ) );
 		$this->assertSame( 201, $created->get_status() );
 		$this->assertSame( 'no-store', $created->get_headers()['Cache-Control'] ?? null );
-		$this->assertSame( array( 'variable_symbol', 'status', 'total', 'due_at' ), array_keys( (array) $created->get_data() ) );
+		$this->assertSame( array( 'variable_symbol', 'status', 'total', 'due_at', 'payment' ), array_keys( (array) $created->get_data() ) );
 		$this->assertSame( 35000, $created->get_data()['total']['amount'] ?? null );
+		$this->assertNull( $created->get_data()['payment'], 'No account configured.' );
 		$this->assertSame( 404, $controller->checkout( $this->request( 'POST', $token, $body ) )->get_status(), 'The reservation is used up.' );
+
+		// With an account the buyer gets the payment details and the QR Platba code.
+		update_option( WordPress_Payee_Settings::ACCOUNT_OPTION, '19-2000145399/0800' );
+		$token = $this->new_token();
+		$this->service->add_seat( $token, 't2:2' );
+		$payment = $controller->checkout( $this->request( 'POST', $token, $body ) )->get_data()['payment'] ?? array();
+		$this->assertSame( array( '19-2000145399/0800', 'CZ6508000000192000145399' ), array( $payment['account'] ?? '', $payment['iban'] ?? '' ) );
+		$this->assertStringStartsWith( '<svg', $payment['qr_svg'] ?? '' );
+		$this->assertStringNotContainsString( '<script', $payment['qr_svg'] ?? '' );
 	}
 
 	/**

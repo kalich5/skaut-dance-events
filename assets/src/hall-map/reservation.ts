@@ -47,6 +47,15 @@ export interface Order {
 	status: string;
 	total: Price;
 	due_at: string;
+	payment: Payment | null;
+}
+
+export interface Payment {
+	account: string;
+	iban: string;
+	holder: string;
+	message: string;
+	qr_svg: string;
 }
 
 export interface Slot {
@@ -268,4 +277,13 @@ export function attendeeSlots( reservation: Reservation | null ): Slot[] {
 					index,
 				} ) )
 	);
+}
+
+/**
+ * A QR SVG from the server as an image URL; an `<img>` never runs anything inside the SVG.
+ *
+ * @param svg The SVG markup.
+ */
+export function svgImage( svg: string ): string {
+	return `data:image/svg+xml;charset=utf-8,${ encodeURIComponent( svg ) }`;
 }

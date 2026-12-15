@@ -13,6 +13,7 @@ use SkautDance\Events\Application\Clock;
 use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Frontend\Sales_State;
 use SkautDance\Events\Application\Not_Found;
+use SkautDance\Events\Application\Payment\Payment_Provider;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Repository;
 use SkautDance\Events\Domain\Order\Customer;
@@ -40,13 +41,15 @@ final class Checkout_Service {
 	 * @param Ticket_Type_Repository $types        The ticket types.
 	 * @param Order_Repository       $orders       The orders.
 	 * @param Clock                  $clock        The clock.
+	 * @param Payment_Provider       $payments     How orders are paid.
 	 */
 	public function __construct(
 		private readonly Reservation_Service $reservations,
 		private readonly Public_Hall_Map $maps,
 		private readonly Ticket_Type_Repository $types,
 		private readonly Order_Repository $orders,
-		private readonly Clock $clock
+		private readonly Clock $clock,
+		private readonly Payment_Provider $payments
 	) {}
 
 	/**
@@ -99,7 +102,9 @@ final class Checkout_Service {
 			$tickets = array_merge( $tickets, self::tickets( $item, $type->data->name, $line, $attendees ) );
 		}
 
-		return $this->orders->place( $reservation, $customer, $tickets, Price_Calculator::total( $lines ), $now->modify( self::DUE ), $now );
+		$order = $this->orders->place( $reservation, $customer, $tickets, Price_Calculator::total( $lines ), $now->modify( self::DUE ), $now );
+
+		return new Placed_Order( $order->id, $order->variable_symbol, $order->status, $order->total, $order->due_at, $this->payments->instructions( $order, $map->event->data->name ) );
 	}
 
 	/**

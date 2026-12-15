@@ -12,6 +12,7 @@ import {
 	readStored,
 	remaining,
 	storageKey,
+	svgImage,
 	url,
 	type Failure,
 	type Item,
@@ -453,6 +454,55 @@ export function setupCart( root: HTMLElement ): void {
 				formatPrice( order.total, locale ?? 'cs' ),
 				new Date( order.due_at ).toLocaleString( locale )
 			);
+			if ( order.payment ) {
+				const details = document.createElement( 'dl' );
+				const rows: Array< [ string, string ] > = [
+					[
+						__( 'Account', 'skaut-dance-events' ),
+						order.payment.account,
+					],
+					[ __( 'IBAN', 'skaut-dance-events' ), order.payment.iban ],
+					[
+						__( 'Account holder', 'skaut-dance-events' ),
+						order.payment.holder,
+					],
+					[
+						__( 'Amount', 'skaut-dance-events' ),
+						formatPrice( order.total, locale ?? 'cs' ),
+					],
+					[
+						__( 'Variable symbol', 'skaut-dance-events' ),
+						order.variable_symbol,
+					],
+					[
+						__( 'Message', 'skaut-dance-events' ),
+						order.payment.message,
+					],
+				];
+				const qr = document.createElement( 'img' );
+
+				details.className = 'sde-hall-map__payment';
+				rows.filter( ( [ , value ] ) => '' !== value ).forEach(
+					( [ name, value ] ) => {
+						const term = document.createElement( 'dt' );
+						const description = document.createElement( 'dd' );
+
+						term.textContent = name;
+						description.textContent = value;
+						details.append( term, description );
+					}
+				);
+				qr.className = 'sde-hall-map__qr';
+				qr.src = svgImage( order.payment.qr_svg );
+				qr.alt = __(
+					'QR Platba code with the payment details',
+					'skaut-dance-events'
+				);
+				qr.width = 200;
+				qr.height = 200;
+				confirmation.append( details, qr );
+			}
+
 			confirmation.hidden = false;
 			confirmation.focus();
 		}

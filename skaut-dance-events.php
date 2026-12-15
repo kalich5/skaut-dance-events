@@ -33,6 +33,7 @@ use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Order\Checkout_Service;
 use SkautDance\Events\Application\Order\Order_Service;
+use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Frontend\Hall_Map_Block;
@@ -53,6 +54,7 @@ use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Hooks;
+use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -84,7 +86,7 @@ require_once __DIR__ . '/autoload.php';
 	$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock, $reservations );
 	$reserve      = new Reservation_Service( $public_map, $reservations, $tickets, $clock );
 	$orders       = new Wpdb_Order_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
-	$checkout     = new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock );
+	$checkout     = new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ) );
 
 	( new Plugin(
 		__FILE__,
