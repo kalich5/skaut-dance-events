@@ -21,7 +21,7 @@ use SkautDance\Events\Domain\Order\Invalid_Order;
 use SkautDance\Events\Domain\Reservation\Invalid_Reservation;
 use SkautDance\Events\Domain\Reservation\Reservation;
 use SkautDance\Events\Hooks;
-use SkautDance\Events\Infrastructure\WordPress\Qr_Svg;
+use SkautDance\Events\Infrastructure\WordPress\Qr_Code;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -379,7 +379,7 @@ final class Reservation_Controller {
 				'iban'    => $order->payment->iban,
 				'holder'  => $order->payment->holder,
 				'message' => $order->payment->message,
-				'qr_svg'  => Qr_Svg::render( $order->payment->spd ),
+				'qr_svg'  => Qr_Code::svg( $order->payment->spd ),
 			),
 		);
 	}

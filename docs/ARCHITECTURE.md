@@ -240,5 +240,5 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   (QR Platba string).
 - `Application\Payment\Payment_Provider` with `Bank_Transfer_Provider`,
   reading `Payee_Settings` (`WordPress_Payee_Settings`: site options).
-- `Infrastructure\WordPress\Qr_Svg` renders the QR with the bundled,
+- `Infrastructure\WordPress\Qr_Code` renders the QR (SVG, and PNG for emails) with the bundled,
   namespace-prefixed library in `vendor-prefixed/` (`bin/prefix-vendor.php`).

@@ -13,6 +13,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
 use SkautDance\Events\Application\Concurrent_Modification;
+use SkautDance\Events\Application\Email\Email_Type;
 use SkautDance\Events\Application\Not_Found;
 use SkautDance\Events\Application\Order\Order;
 use SkautDance\Events\Application\Order\Order_Change;
@@ -40,10 +41,11 @@ final class Wpdb_Order_Repository implements Order_Repository {
 	/**
 	 * Constructs the repository.
 	 *
-	 * @param wpdb        $wpdb        The database.
-	 * @param Transaction $transaction The transaction runner.
+	 * @param wpdb              $wpdb        The database.
+	 * @param Transaction       $transaction The transaction runner.
+	 * @param ?Wpdb_Email_Queue $emails      Queues the customer emails in the same transaction (ADR-0027).
 	 */
-	public function __construct( private readonly wpdb $wpdb, private readonly Transaction $transaction ) {}
+	public function __construct( private readonly wpdb $wpdb, private readonly Transaction $transaction, private readonly ?Wpdb_Email_Queue $emails = null ) {}
 
 	/**
 	 * Turns a reservation into a Pending Payment order in one transaction.
@@ -73,6 +75,7 @@ final class Wpdb_Order_Repository implements Order_Repository {
 				$id     = $this->insert_order( $reservation, $customer, $symbol, $total, $due_at, $now );
 
 				$this->insert_history( $id, null, new Order_Change( Order_Status::Pending_Payment, $due_at, null, Order_Change::CHECKOUT ), $now );
+				$this->emails?->enqueue( $id, Email_Type::Order_Created, $now );
 
 				foreach ( $tickets as $ticket ) {
 					$this->insert_item( $id, $reservation, $ticket );
@@ -122,6 +125,12 @@ final class Wpdb_Order_Repository implements Order_Repository {
 				}
 
 				$this->insert_history( $order->id, $order->status, $change, $now );
+
+				$email = $order->status === $change->target ? null : Email_Type::for_status( $change->target );
+
+				if ( null !== $email ) {
+					$this->emails?->enqueue( $order->id, $email, $now );
+				}
 
 				if ( Order_Status::Cancelled === $change->target ) {
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.

@@ -40,6 +40,7 @@ use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Database\Wpdb_Transaction;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
@@ -50,6 +51,8 @@ use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
 use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
+use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
+use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
 use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
@@ -85,8 +88,10 @@ require_once __DIR__ . '/autoload.php';
 	$reservations = new Wpdb_Reservation_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
 	$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock, $reservations );
 	$reserve      = new Reservation_Service( $public_map, $reservations, $tickets, $clock );
-	$orders       = new Wpdb_Order_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
-	$checkout     = new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ) );
+	$emails       = new Wpdb_Email_Queue( $GLOBALS['wpdb'] );
+	$orders       = new Wpdb_Order_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ), $emails );
+	$payments     = new Bank_Transfer_Provider( new WordPress_Payee_Settings() );
+	$checkout     = new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock, $payments );
 
 	( new Plugin(
 		__FILE__,
@@ -111,6 +116,7 @@ require_once __DIR__ . '/autoload.php';
 		new Public_Hall_Controller( $public_map ),
 		new Reservation_Controller( $reserve, $checkout, new Rate_Limiter() ),
 		new Reservation_Cleanup( $reservations, $clock ),
-		new Order_Expiry( new Order_Service( $orders, $clock ) )
+		new Order_Expiry( new Order_Service( $orders, $clock ) ),
+		new Email_Sender( $emails, $payments, new Email_Templates(), $clock )
 	) )->register();
 } )();

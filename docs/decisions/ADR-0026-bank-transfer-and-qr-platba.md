@@ -38,7 +38,7 @@ phase 18). Phase 16 is merged here.
 ## Consequences
 - Updating the QR library: `composer update chillerlan/php-qrcode`, then
   `composer prefix-vendor`, and commit `vendor-prefixed/`.
-- Emails (phase 18) reuse `Payment_Instructions` and `Qr_Svg`.
+- Emails (phase 18) reuse `Payment_Instructions` and the QR renderer (`Qr_Code`).
 - Only CZK and Czech accounts are supported.
 
 ## Related Requirements

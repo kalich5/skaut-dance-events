@@ -10,6 +10,7 @@ declare( strict_types = 1 );
 namespace SkautDance\Events\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Admin\Event_Actions;
 use SkautDance\Events\Admin\Event_Hall_Actions;
@@ -34,10 +35,13 @@ use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
 use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
+use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
+use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
 use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
@@ -100,7 +104,8 @@ final class Plugin_Test extends TestCase {
 		$reserve_rest = new Reservation_Controller( $reserve, new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ) ), new Rate_Limiter() );
 		$cleanup      = new Reservation_Cleanup( $reservations, $clock );
 		$expiry       = new Order_Expiry( new Order_Service( $orders, $clock ) );
-		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $public_rest, $reserve_rest, $cleanup, $expiry );
+		$sender       = new Email_Sender( ( new ReflectionClass( Wpdb_Email_Queue::class ) )->newInstanceWithoutConstructor(), new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Email_Templates(), $clock );
+		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $public_rest, $reserve_rest, $cleanup, $expiry, $sender );
 
 		$plugin->register();
 
@@ -151,6 +156,11 @@ final class Plugin_Test extends TestCase {
 				),
 				array(
 					'callback'      => array( $expiry, 'schedule' ),
+					'priority'      => 10,
+					'accepted_args' => 1,
+				),
+				array(
+					'callback'      => array( $sender, 'schedule' ),
 					'priority'      => 10,
 					'accepted_args' => 1,
 				),
@@ -211,6 +221,8 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $cleanup, 'add_schedule' ), $hooks->actions['cron_schedules'][0]['callback'] );
 		$this->assertSame( array( $cleanup, 'run' ), $hooks->actions[ Reservation_Cleanup::HOOK ][0]['callback'] );
 		$this->assertSame( array( $expiry, 'run' ), $hooks->actions[ Order_Expiry::HOOK ][0]['callback'] );
+		$this->assertSame( array( $sender, 'run' ), $hooks->actions[ Email_Sender::HOOK ][0]['callback'] );
+		$this->assertSame( array( $sender, 'flush' ), $hooks->actions['shutdown'][0]['callback'] );
 		$this->assertSame( array( $frontend, 'editor_data' ), $hooks->actions['enqueue_block_editor_assets'][0]['callback'] );
 
 		$this->assertSame( array( $event_hall, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Event_Hall_Actions::ASSIGN ][0]['callback'] );
@@ -219,6 +231,6 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $ticket_types, 'handle_delete' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::DELETE ][0]['callback'] );
 		$this->assertSame( array( $ticket_types, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::ASSIGN ][0]['callback'] );
 
-		$this->assertCount( 27, $hooks->actions, 'No other hooks are registered.' );
+		$this->assertCount( 29, $hooks->actions, 'No other hooks are registered.' );
 	}
 }

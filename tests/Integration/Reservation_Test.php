@@ -9,8 +9,10 @@ declare( strict_types = 1 );
 
 namespace SkautDance\Events\Tests\Integration;
 
+use ArrayObject;
 use DateTimeImmutable;
 use SkautDance\Events\Application\Concurrent_Modification;
+use SkautDance\Events\Application\Email\Email_Type;
 use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
@@ -30,6 +32,7 @@ use SkautDance\Events\Domain\Order\Invalid_Order;
 use SkautDance\Events\Domain\Reservation\Invalid_Reservation;
 use SkautDance\Events\Domain\Ticket\Ticket_Kind;
 use SkautDance\Events\Domain\Ticket\Ticket_Visibility;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
@@ -39,6 +42,8 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
 use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rest_Api;
+use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
+use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 use SkautDance\Events\Tests\Unit\Event\Event_Test;
@@ -65,6 +70,10 @@ use WP_UnitTestCase;
  * @covers \SkautDance\Events\Infrastructure\Database\Migration_0006_Orders
  * @covers \SkautDance\Events\Infrastructure\Database\Migration_0007_Order_History
  * @covers \SkautDance\Events\Application\Order\Order_Service
+ * @covers \SkautDance\Events\Infrastructure\Database\Migration_0008_Emails
+ * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue
+ * @covers \SkautDance\Events\Infrastructure\WordPress\Email_Sender
+ * @covers \SkautDance\Events\Infrastructure\WordPress\Email_Templates
  */
 final class Reservation_Test extends WP_UnitTestCase {
 
@@ -118,6 +127,13 @@ final class Reservation_Test extends WP_UnitTestCase {
 	 * @var Checkout_Service
 	 */
 	private Checkout_Service $checkout;
+
+	/**
+	 * The email queue.
+	 *
+	 * @var Wpdb_Email_Queue
+	 */
+	private Wpdb_Email_Queue $emails;
 
 	/**
 	 * The event: tables t1 (8 seats) and t2 (5) of a public type, seat s1 of a hidden type, standing for 3; at most 10
@@ -182,7 +198,8 @@ final class Reservation_Test extends WP_UnitTestCase {
 
 		$this->maps     = new Public_Hall_Map( $this->events, $halls, $types, $this->clock, $this->reservations );
 		$this->service  = new Reservation_Service( $this->maps, $this->reservations, $types, $this->clock );
-		$this->checkout = new Checkout_Service( $this->service, $this->maps, $types, new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction() ), $this->clock, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ) );
+		$this->emails   = new Wpdb_Email_Queue( $wpdb );
+		$this->checkout = new Checkout_Service( $this->service, $this->maps, $types, new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction(), $this->emails ), $this->clock, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ) );
 	}
 
 	/**
@@ -473,6 +490,88 @@ final class Reservation_Test extends WP_UnitTestCase {
 
 		$orders->cancel( $ids[2], 3, 1, 'Refunded' );
 		$this->service->add_seat( $token, 't2:3' );
+	}
+
+	/**
+	 * Tests the customer emails: queued once with the order, sent with payment details, retried and given up,
+	 * status emails, reminders and a log without content or addresses.
+	 */
+	public function test_emails(): void {
+		global $wpdb;
+
+		/**
+		 * The sent emails.
+		 *
+		 * @var ArrayObject<int, array<string, mixed>> $sent
+		 */
+		$sent = new ArrayObject();
+		/**
+		 * Whether the transport fails.
+		 *
+		 * @var ArrayObject<int, bool> $fail
+		 */
+		$fail = new ArrayObject( array( false ) );
+		add_filter(
+			'pre_wp_mail',
+			static function ( $result, array $atts ) use ( $sent, $fail ) {
+				if ( $fail[0] ) {
+					return false;
+				}
+
+				$sent->append( $atts );
+
+				return true;
+			},
+			10,
+			2
+		);
+		update_option( WordPress_Payee_Settings::ACCOUNT_OPTION, '19-2000145399/0800' );
+		update_option( Email_Templates::SENDER_NAME_OPTION, 'Skaut "Ples"' );
+		update_option( Email_Templates::option( Email_Type::Paid, 'subject' ), 'Hotovo {variable_symbol}' );
+
+		$orders = new Order_Service( new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction(), $this->emails ), $this->clock );
+		$sender = new Email_Sender( $this->emails, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Email_Templates(), $this->clock );
+		$queue  = $wpdb->prefix . 'sd_email_queue';
+		$token  = $this->new_token();
+		$this->service->add_seat( $token, 't2:1' );
+		$order = $this->checkout->checkout( $token, $this->customer(), array(), true );
+
+		$this->assertTrue( $this->emails->has_queued() );
+		$this->assertSame( 1, $sender->send_due() );
+		$this->assertSame( 0, $sender->send_due(), 'Sent once.' );
+		$this->assertSame( 'jana@example.org', $sent[0]['to'] ?? null );
+		$this->assertStringContainsString( (string) $order->variable_symbol, $sent[0]['subject'] ?? '' );
+		$this->assertStringContainsString( 'CZ6508000000192000145399', $sent[0]['message'] ?? '' );
+		$this->assertStringContainsString( 'From: Skaut Ples <', implode( "\n", (array) ( $sent[0]['headers'] ?? array() ) ) );
+
+		// A failing transport retries after 5 and 30 minutes, then gives up.
+		$fail[0] = true;
+		$orders->mark_paid( $order->id, 1, 1 );
+
+		foreach ( array( '+0 minutes', '+5 minutes', '+30 minutes' ) as $step ) {
+			$this->clock->now = $this->clock->now->modify( $step );
+			$this->assertSame( 0, $sender->send_due() );
+		}
+
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT status, attempts, last_error FROM %i WHERE order_id = %d AND type = %s', $queue, $order->id, 'paid' ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( array( 'failed', '3', 'wp_mail failed' ), array_values( (array) $row ) );
+
+		// Reminders: a pending order due within a day gets one; it is skipped once the order is paid.
+		$fail[0] = false;
+		$token   = $this->new_token();
+		$this->service->add_seat( $token, 't2:2' );
+		$second = $this->checkout->checkout( $token, $this->customer(), array(), true );
+		$sender->send_due();
+		$this->clock->now = $this->clock->now->modify( '+2 days 12 hours' );
+		$sender->run();
+		$this->assertStringContainsString( (string) $second->variable_symbol, $sent[ count( $sent ) - 1 ]['message'] ?? '' );
+		$this->assertSame( 'sent', $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM %i WHERE order_id = %d AND type = %s', $queue, $second->id, 'payment_reminder' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		$orders->cancel( $second->id, 1, 1 );
+		$sender->send_due();
+		$this->assertStringContainsString( (string) $second->variable_symbol, $sent[ count( $sent ) - 1 ]['message'] ?? '' );
+		$this->assertSame( array( 'order_created', 'payment_reminder', 'cancelled' ), $wpdb->get_col( $wpdb->prepare( 'SELECT type FROM %i WHERE order_id = %d ORDER BY id', $queue, $second->id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE last_error LIKE %s', $queue, '%@%' ) ), 'No addresses in the log.' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**

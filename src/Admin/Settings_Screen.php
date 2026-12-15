@@ -109,6 +109,7 @@ final class Settings_Screen implements Screen {
 			self::PAYMENT_SECTION,
 			array( 'label_for' => WordPress_Payee_Settings::HOLDER_OPTION )
 		);
+		( new Email_Settings_Section() )->register( self::OPTION_GROUP, $this->slug() );
 		add_settings_section(
 			self::SECTION,
 			__( 'Data', 'skaut-dance-events' ),
