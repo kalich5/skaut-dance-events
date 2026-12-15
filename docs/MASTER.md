@@ -21,7 +21,7 @@ loads only the context needed for the current task.
 ## Current phase
 **Phase 19 — CSV Payment Import**
 Status: READY (needs detailing and approval)
-File: `docs/phases/19-csv-payment-import.md`
+File: `docs/phases/19-payment-import.md`
 
 ## Supported Platform and Compatibility
 
