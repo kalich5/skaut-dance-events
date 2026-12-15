@@ -233,3 +233,12 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   `Order_Repository::change` stores a status change, its history row and
   releases seats of a cancelled order in one transaction with a version check.
 - `Infrastructure\WordPress\Order_Expiry`: the five-minute WP-Cron job.
+
+## Payments (ADR-0026)
+
+- `Domain\Payment\Bank_Account` (Czech account, IBAN) and `Spd_Payment`
+  (QR Platba string).
+- `Application\Payment\Payment_Provider` with `Bank_Transfer_Provider`,
+  reading `Payee_Settings` (`WordPress_Payee_Settings`: site options).
+- `Infrastructure\WordPress\Qr_Svg` renders the QR with the bundled,
+  namespace-prefixed library in `vendor-prefixed/` (`bin/prefix-vendor.php`).

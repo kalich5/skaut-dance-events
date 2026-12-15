@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 17 — Payment and QR**
+**Phase 18 — Email System**
 Status: READY (needs detailing and approval)
-File: `docs/phases/17-payment-and-qr.md`
+File: `docs/phases/18-email-system.md`
 
 ## Supported Platform and Compatibility
 

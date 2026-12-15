@@ -139,8 +139,13 @@ standing ticket of an item. `201`:
 ```json
 { "variable_symbol": "2026000001", "status": "pending_payment",
   "total": { "amount": 320000, "currency": "CZK" },
-  "due_at": "2026-12-18T10:00:00Z" }
+  "due_at": "2026-12-18T10:00:00Z",
+  "payment": { "account": "19-2000145399/0800",
+               "iban": "CZ6508000000192000145399", "holder": "Skaut Praha",
+               "message": "Ples 2026 2026000001", "qr_svg": "<svg …>" } }
 ```
+
+`payment` is `null` when the site has no bank account (ADR-0026).
 
 Then the reservation no longer exists (`404`). A seat lost meanwhile → `409`.
 

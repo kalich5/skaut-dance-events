@@ -19,8 +19,8 @@
 | 14 | DONE | unit + integration (single site, multisite) + JS in CI | Guest checkout in the hall map block: orders, tickets with server prices, sold seats, variable symbol per site and year (moved from phase 16), consent time, `POST /reservations/current/checkout` (migration 6, ADR-0024) |
 | 15 | DONE | unit + integration (single site, multisite) in CI | Order lifecycle: history table (migration 7), `Order_Service` (cancel, mark paid, extend deadline), expiry job every 5 minutes honouring the event's auto-cancel setting, seats released on cancellation (ADR-0025) |
 | 16 | DONE | — | Merged: variable symbols were implemented in phase 14 (ADR-0024); the product owner merged the rest into phase 17 |
-| 17 | READY | — | Needs detailing and approval |
-| 18 | BLOCKED | — | — |
+| 17 | DONE | unit + integration (single site, multisite) + JS in CI | Bank transfer: site bank account in Settings (Czech number, IBAN derived), QR Platba (SPD) as locally generated SVG, `Payment_Provider` abstraction, payment details and QR in the checkout confirmation (ADR-0026) |
+| 18 | READY | — | Needs detailing and approval |
 | 19 | BLOCKED | — | — |
 | 20 | BLOCKED | — | — |
 | 21 | BLOCKED | — | — |
