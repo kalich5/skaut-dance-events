@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 18 — Email System**
+**Phase 19 — CSV Payment Import**
 Status: READY (needs detailing and approval)
-File: `docs/phases/18-email-system.md`
+File: `docs/phases/19-csv-payment-import.md`
 
 ## Supported Platform and Compatibility
 

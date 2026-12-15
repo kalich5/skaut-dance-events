@@ -242,3 +242,11 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   reading `Payee_Settings` (`WordPress_Payee_Settings`: site options).
 - `Infrastructure\WordPress\Qr_Code` renders the QR (SVG, and PNG for emails) with the bundled,
   namespace-prefixed library in `vendor-prefixed/` (`bin/prefix-vendor.php`).
+
+## Emails (ADR-0027)
+
+- `Application\Email\Email_Type`, `Queued_Email` (retry and reminder rules).
+- `Infrastructure\Persistence\Wpdb_Email_Queue`: the outbox, written by
+  `Wpdb_Order_Repository` in the order transaction.
+- `Infrastructure\WordPress\Email_Sender` (shutdown + five-minute cron) and
+  `Email_Templates`; `Admin\Email_Settings_Section` on the Settings screen.
