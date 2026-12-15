@@ -8,8 +8,8 @@ A phase is done only when every CI job is green.
 
 | Suite | Config | Runs on | Needs |
 |---|---|---|---|
-| `unit` | `phpunit-unit.xml.dist` | PHP 8.3, 8.5 | Composer only — no WordPress, no database |
-| `integration` | `phpunit.xml.dist` | PHP 8.3 + WP 7.0, PHP 8.5 + latest WP, PHP 8.3 + WP 7.0 multisite | WordPress test suite (`bin/install-wp-tests.sh`) and MySQL |
+| `unit` | `phpunit-unit.xml.dist` | PHP 8.3, 8.4, 8.5 | Composer only — no WordPress, no database |
+| `integration` | `phpunit.xml.dist` | PHP 8.3 + WP 7.0, PHP 8.4/8.5 + latest WP, PHP 8.3 + WP 7.0 multisite | WordPress test suite (`bin/install-wp-tests.sh`) and MySQL |
 | `js` | `package.json` (`npm run lint:js`, `typecheck`, `test:js`, `build`) | Node from `.nvmrc` | `npm ci` — ESLint, TypeScript, Vitest, webpack build |
 
 PHPUnit 9.6 with `yoast/phpunit-polyfills`. `forceCoversAnnotation` is on, so
@@ -69,5 +69,4 @@ Integration tests additionally need MySQL and svn:
 
 CI runs once per push to `main` or a `feature/**` branch (no separate
 pull_request run), skips docs-only changes, cancels an older run of the same
-branch and can be started by hand (`workflow_dispatch`). This keeps the
-monthly Actions minutes low.
+branch and can be started by hand (`workflow_dispatch`).
