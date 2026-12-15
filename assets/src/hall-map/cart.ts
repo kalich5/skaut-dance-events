@@ -1,0 +1,423 @@
+/**
+ * Seat selection and the cart of the public hall map (ADR-0023). The server holds the reservation and quotes the
+ * prices; this only shows them. Without the cart elements of the template the map stays read-only.
+ */
+import { __, sprintf } from '@wordpress/i18n';
+
+import {
+	call,
+	formatPrice,
+	ownSeats,
+	readStored,
+	remaining,
+	storageKey,
+	url,
+	type Failure,
+	type Item,
+	type Reservation,
+	type Result,
+} from './reservation';
+
+const POLL = 30_000;
+const STATES = [ 'available', 'selected', 'reserved', 'unavailable' ];
+
+function message( failure: Failure ): string {
+	switch ( failure ) {
+		case 'taken':
+			return __(
+				'Someone else has just taken this seat. The map is updated.',
+				'skaut-dance-events'
+			);
+		case 'expired':
+			return __(
+				'Your reservation has expired. Please select again.',
+				'skaut-dance-events'
+			);
+		case 'limit':
+			return __(
+				'You have reached the most tickets one order may have.',
+				'skaut-dance-events'
+			);
+		case 'capacity':
+			return __(
+				'Not that many tickets are left.',
+				'skaut-dance-events'
+			);
+		case 'not_on_sale':
+			return __( 'This is not on sale now.', 'skaut-dance-events' );
+		case 'rate_limited':
+			return __(
+				'Too many attempts. Please try again in a few minutes.',
+				'skaut-dance-events'
+			);
+		default:
+			return __(
+				'Something went wrong. Please try again.',
+				'skaut-dance-events'
+			);
+	}
+}
+
+function storage(): Storage | null {
+	try {
+		return window.localStorage;
+	} catch {
+		return null;
+	}
+}
+
+export function setupCart( root: HTMLElement ): void {
+	const api = root.dataset.api ?? '';
+	const event = Number( root.dataset.event );
+	const cart = root.querySelector< HTMLElement >( '.sde-hall-map__cart' );
+	const status = root.querySelector< HTMLElement >( '.sde-hall-map__status' );
+
+	if ( '' === api || ! event || ! cart || ! status ) {
+		return;
+	}
+
+	const svg = root.querySelector< SVGSVGElement >( '.sde-hall-map__svg' );
+	const list = cart.querySelector< HTMLElement >( '.sde-hall-map__items' );
+	const total = cart.querySelector< HTMLElement >( '.sde-hall-map__total' );
+	const timer = cart.querySelector< HTMLElement >( '.sde-hall-map__timer' );
+	const key = storageKey( api, event );
+	const locale = document.documentElement.lang || undefined;
+	const seats = [ ...root.querySelectorAll< SVGGElement >( '[data-seat]' ) ];
+	const initial = new Map(
+		seats.map( ( seat ) => [
+			seat.dataset.seat ?? '',
+			seat.dataset.state ?? 'unavailable',
+		] )
+	);
+	let availability: Record< string, string > = {};
+	let token = '';
+	let reservation: Reservation | null = null;
+	let busy = false;
+
+	const say = ( text: string ): void => {
+		status.textContent = text;
+	};
+
+	const label = ( item: Item ): string => {
+		const name = ( selector: string ): string =>
+			(
+				root.querySelector( selector )?.getAttribute( 'aria-label' ) ??
+				''
+			).split( ' – ' )[ 0 ] ?? '';
+
+		if ( 'standing' === item.kind ) {
+			const type =
+				root.querySelector< HTMLElement >(
+					`.sde-hall-map__add[data-type="${ item.ticket_type }"]`
+				)?.dataset.name ?? '';
+
+			return `${ item.quantity }× ${ type }`;
+		}
+
+		return 'table' === item.kind
+			? name( `[data-table="${ CSS.escape( item.object_id ?? '' ) }"]` )
+			: name( `[data-seat="${ CSS.escape( item.object_id ?? '' ) }"]` );
+	};
+
+	const render = (): void => {
+		const own = ownSeats( reservation );
+
+		seats.forEach( ( seat ) => {
+			const id = seat.dataset.seat ?? '';
+			const base =
+				availability[ id ] ?? initial.get( id ) ?? 'unavailable';
+			const state = own.has( id ) ? 'selected' : base;
+
+			STATES.forEach( ( name ) =>
+				seat.classList.toggle(
+					`sde-hall-map__seat--${ name }`,
+					name === state
+				)
+			);
+			seat.dataset.state = state;
+			seat.querySelector( '.sde-hall-map__cross' )?.setAttribute(
+				'visibility',
+				'available' === state || 'selected' === state
+					? 'hidden'
+					: 'visible'
+			);
+
+			if ( seat.hasAttribute( 'role' ) ) {
+				seat.setAttribute( 'aria-pressed', String( own.has( id ) ) );
+				seat.setAttribute(
+					'aria-disabled',
+					String( 'available' !== state && 'selected' !== state )
+				);
+			}
+		} );
+
+		const items = reservation?.items ?? [];
+
+		cart.hidden = 0 === items.length;
+		list?.replaceChildren(
+			...items.map( ( item ) => {
+				const row = document.createElement( 'li' );
+				const remove = document.createElement( 'button' );
+
+				row.className = 'sde-hall-map__item';
+				row.textContent = `${ label( item ) } – ${
+					item.price ? formatPrice( item.price, locale ?? 'cs' ) : '—'
+				} `;
+				remove.type = 'button';
+				remove.className = 'sde-hall-map__button';
+				remove.dataset.item = String( item.id );
+				remove.textContent = __( 'Remove', 'skaut-dance-events' );
+				remove.setAttribute(
+					'aria-label',
+					sprintf(
+						/* translators: %s: seat, table or tickets */
+						__( 'Remove %s', 'skaut-dance-events' ),
+						label( item )
+					)
+				);
+				row.append( remove );
+
+				return row;
+			} )
+		);
+
+		if ( total ) {
+			total.textContent = reservation?.total
+				? sprintf(
+						/* translators: %s: price */
+						__( 'Total: %s', 'skaut-dance-events' ),
+						formatPrice( reservation.total, locale ?? 'cs' )
+					)
+				: '';
+		}
+
+		tick();
+	};
+
+	const drop = (): void => {
+		token = '';
+		reservation = null;
+		storage()?.removeItem( key );
+		render();
+	};
+
+	const refresh = async (): Promise< void > => {
+		const result = await call< { seats: Record< string, string > } >(
+			fetch,
+			url( api, `/events/${ event }/availability` ),
+			'GET',
+			''
+		);
+
+		if ( result.ok ) {
+			availability = result.data.seats;
+			render();
+		}
+	};
+
+	const accept = ( result: Result< Reservation > ): void => {
+		if ( result.ok ) {
+			reservation = result.data;
+			storage()?.setItem(
+				key,
+				JSON.stringify( { token, expires: result.data.expires_at } )
+			);
+			render();
+
+			return;
+		}
+
+		if ( 'expired' === result.failure ) {
+			drop();
+		}
+
+		say( message( result.failure ) );
+	};
+
+	function tick(): void {
+		if ( ! timer || ! reservation ) {
+			return;
+		}
+
+		if ( Date.parse( reservation.expires_at ) <= Date.now() ) {
+			drop();
+			say( message( 'expired' ) );
+			void refresh();
+
+			return;
+		}
+
+		timer.textContent = sprintf(
+			/* translators: %s: minutes and seconds, e.g. 12:05 */
+			__( 'Held for you for %s', 'skaut-dance-events' ),
+			remaining( reservation.expires_at, new Date() )
+		);
+	}
+
+	// Runs one change at a time; creates the reservation on the first one.
+	const change = async (
+		method: string,
+		path: string,
+		body?: Record< string, unknown >
+	): Promise< void > => {
+		if ( busy ) {
+			return;
+		}
+
+		busy = true;
+		say( '' );
+
+		try {
+			if ( '' === token ) {
+				const created = await call< {
+					token: string;
+					reservation: Reservation;
+				} >(
+					fetch,
+					url( api, `/events/${ event }/reservations` ),
+					'POST',
+					''
+				);
+
+				if ( ! created.ok ) {
+					say( message( created.failure ) );
+
+					return;
+				}
+
+				token = created.data.token;
+				accept( { ok: true, data: created.data.reservation } );
+			}
+
+			accept(
+				await call< Reservation >(
+					fetch,
+					url( api, path ),
+					method,
+					token,
+					body
+				)
+			);
+		} finally {
+			busy = false;
+			void refresh();
+		}
+	};
+
+	const release = async (): Promise< void > => {
+		if ( '' !== token ) {
+			await call(
+				fetch,
+				url( api, '/reservations/current' ),
+				'DELETE',
+				token
+			);
+		}
+
+		drop();
+		say( __( 'Your selection was released.', 'skaut-dance-events' ) );
+		void refresh();
+	};
+
+	const activate = ( target: Element ): void => {
+		const own = ownSeats( reservation );
+		const seat = target.closest< SVGGElement >( '[data-seat][role]' );
+		const table = target.closest< SVGGElement >( '[data-table]' );
+
+		if ( seat ) {
+			const id = seat.dataset.seat ?? '';
+			const item = own.get( id );
+
+			if ( item ) {
+				void change(
+					'DELETE',
+					`/reservations/current/items/${ item.id }`
+				);
+			} else if ( 'available' === seat.dataset.state ) {
+				void change( 'POST', '/reservations/current/items', {
+					seat: id,
+				} );
+			}
+		} else if ( table ) {
+			const id = table.dataset.table ?? '';
+			const item = reservation?.items.find(
+				( entry ) => 'table' === entry.kind && entry.object_id === id
+			);
+
+			void ( item
+				? change( 'DELETE', `/reservations/current/items/${ item.id }` )
+				: change( 'POST', '/reservations/current/items', {
+						table: id,
+					} ) );
+		}
+	};
+
+	svg?.addEventListener( 'click', ( clicked ) =>
+		activate( clicked.target as Element )
+	);
+	svg?.addEventListener( 'keydown', ( pressed ) => {
+		if ( 'Enter' === pressed.key || ' ' === pressed.key ) {
+			pressed.preventDefault();
+			activate( pressed.target as Element );
+		}
+	} );
+
+	root.addEventListener( 'click', ( clicked ) => {
+		const target = clicked.target as HTMLElement;
+		const add = target.closest< HTMLElement >( '.sde-hall-map__add' );
+		const item = target.closest< HTMLElement >( '[data-item]' );
+		const action =
+			target.closest< HTMLElement >( '[data-cart]' )?.dataset.cart;
+
+		if ( add && target.closest( 'button' ) ) {
+			void change( 'POST', '/reservations/current/items', {
+				ticket_type: Number( add.dataset.type ),
+				quantity: Number(
+					add.querySelector< HTMLInputElement >( 'input' )?.value ?? 1
+				),
+			} );
+		} else if ( item ) {
+			void change(
+				'DELETE',
+				`/reservations/current/items/${ item.dataset.item ?? '' }`
+			);
+		} else if ( 'release' === action ) {
+			void release();
+		}
+	} );
+
+	window.setInterval( tick, 1000 );
+	window.setInterval( () => {
+		if ( 'visible' === document.visibilityState ) {
+			void refresh();
+		}
+	}, POLL );
+	document.addEventListener( 'visibilitychange', () => {
+		if ( 'visible' === document.visibilityState ) {
+			void refresh();
+		}
+	} );
+
+	// Restore the cart of a reload, then load the current availability: the page itself may be cached.
+	void ( async () => {
+		const stored = readStored(
+			storage()?.getItem( key ) ?? null,
+			new Date()
+		);
+
+		if ( stored ) {
+			token = stored.token;
+			accept(
+				await call< Reservation >(
+					fetch,
+					url( api, '/reservations/current' ),
+					'GET',
+					token
+				)
+			);
+			say( '' );
+		}
+
+		await refresh();
+	} )();
+}

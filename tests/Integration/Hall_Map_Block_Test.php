@@ -17,6 +17,7 @@ use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Domain\Event\Event_Status;
 use SkautDance\Events\Domain\Hall\Hall_Layout;
+use SkautDance\Events\Domain\Ticket\Ticket_Kind;
 use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
@@ -99,7 +100,25 @@ final class Hall_Map_Block_Test extends WP_UnitTestCase {
 		( new Event_Hall_Service( $this->events, $templates, $halls, $clock ) )->assign( $this->event, 1, $template );
 
 		$service = new Ticket_Type_Service( $this->events, $types, $halls, $clock );
-		$type    = $service->create( $this->event, Ticket_Type_Test::data( array( 'name' => '<script>alert(1)</script>' ) ) );
+		$type    = $service->create(
+			$this->event,
+			Ticket_Type_Test::data(
+				array(
+					'name'        => '<script>alert(1)</script>',
+					'table_price' => Ticket_Type_Test::czk( 2500 ),
+				)
+			)
+		);
+		$service->create(
+			$this->event,
+			Ticket_Type_Test::data(
+				array(
+					'name'     => 'Standing',
+					'kind'     => Ticket_Kind::Standing,
+					'capacity' => 50,
+				)
+			)
+		);
 		$service->assign( $this->event, 2, array( 't1' => $type->value() ) );
 	}
 
@@ -163,10 +182,27 @@ final class Hall_Map_Block_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( '&lt;script&gt;alert(1)', $output );
 		$this->assertStringNotContainsString( '<b>Ball</b>', $output );
 
+		// Selection while sales are open (ADR-0023).
+		$this->assertStringContainsString( 'role="group"', $output, 'Seat buttons are not hidden inside an image.' );
+		$this->assertMatchesRegularExpression( '/data-seat="t1:1" role="button" tabindex="0" aria-pressed="false" aria-disabled="false" aria-label="Table 1, seat A – &lt;script&gt;/', $output );
+		$this->assertStringNotContainsString( 'data-seat="t2:1" role=', $output, 'A seat that is not for sale is no button.' );
+		$this->assertMatchesRegularExpression( '/<g class="sde-hall-map__table-button" data-table="t1" role="button" tabindex="0" aria-label="Whole table 1, [^"]*CZK">/', $output );
+		$this->assertStringNotContainsString( 'data-table="t2"', $output, 't2 has no type with a table price.' );
+		$this->assertStringContainsString( 'data-event="' . $this->event->value() . '"', $output );
+		$this->assertStringContainsString( 'data-api="' . esc_attr( esc_url_raw( rest_url( 'skaut-dance-events/v1' ) ) ) . '"', $output );
+		$this->assertStringContainsString( '<section class="sde-hall-map__cart" hidden', $output );
+		$this->assertStringContainsString( 'role="status"', $output );
+		$this->assertMatchesRegularExpression( '/class="sde-hall-map__add" data-type="\d+" data-name="Standing"/', $output );
+		$this->assertStringContainsString( 'sde-hall-map__swatch--selected', $output );
+
 		$this->status( Event_Status::Sales_Paused );
 		$paused = $this->render( $this->event->value() );
 		$this->assertStringContainsString( 'Ticket sales are paused.', $paused );
 		$this->assertStringNotContainsString( 'data-state="available"', $paused );
+		$this->assertStringContainsString( 'role="img"', $paused );
+		foreach ( array( 'role="button"', 'sde-hall-map__cart', 'data-api=', 'sde-hall-map__add', 'swatch--selected' ) as $selection ) {
+			$this->assertStringNotContainsString( $selection, $paused, 'Read-only without open sales.' );
+		}
 	}
 
 	/**

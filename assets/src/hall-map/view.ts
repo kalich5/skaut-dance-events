@@ -1,8 +1,12 @@
 /**
- * Pan and zoom of the public hall map (ADR-0020): buttons, drag and pinch. Without this script the map
- * simply scales to its container.
+ * Pan and zoom of the public hall map (ADR-0020): buttons, drag and pinch, plus seat selection (ADR-0023).
+ * Without this script the map simply scales to its container.
  */
+import { setupCart } from './cart';
 import { STEP, isZoomed, pan, zoomAt, type View } from './zoom';
+
+// Movement in pixels before a press becomes a drag; a shorter one stays a click on a seat.
+const DRAG = 4;
 
 function readView( svg: SVGSVGElement ): View {
 	const [ x = 0, y = 0, width = 1, height = 1 ] = (
@@ -30,6 +34,8 @@ function setup( root: HTMLElement ): void {
 	const hall = readView( svg );
 	let view = hall;
 	const pointers = new Map< number, { x: number; y: number } >();
+	let start = { x: 0, y: 0 };
+	let dragged = false;
 
 	const show = ( next: View ): void => {
 		view = next;
@@ -69,10 +75,23 @@ function setup( root: HTMLElement ): void {
 		}
 	} );
 
+	// The pointer is captured only once it drags, so a plain press still clicks the seat under it.
 	viewport.addEventListener( 'pointerdown', ( event ) => {
-		pointers.set( event.pointerId, { x: event.clientX, y: event.clientY } );
-		viewport.setPointerCapture( event.pointerId );
+		start = { x: event.clientX, y: event.clientY };
+		dragged = false;
+		pointers.set( event.pointerId, start );
 	} );
+
+	viewport.addEventListener(
+		'click',
+		( event ) => {
+			if ( dragged ) {
+				event.stopPropagation();
+				dragged = false;
+			}
+		},
+		true
+	);
 
 	viewport.addEventListener( 'pointermove', ( event ) => {
 		const previous = pointers.get( event.pointerId );
@@ -82,6 +101,18 @@ function setup( root: HTMLElement ): void {
 		}
 
 		const current = { x: event.clientX, y: event.clientY };
+
+		if (
+			! dragged &&
+			Math.hypot( current.x - start.x, current.y - start.y ) > DRAG
+		) {
+			dragged = true;
+			viewport.setPointerCapture( event.pointerId );
+		}
+
+		if ( ! dragged ) {
+			return;
+		}
 		const other = [ ...pointers.entries() ].find(
 			( [ id ] ) => id !== event.pointerId
 		)?.[ 1 ];
@@ -126,4 +157,9 @@ function setup( root: HTMLElement ): void {
 	viewport.addEventListener( 'pointercancel', release );
 }
 
-document.querySelectorAll< HTMLElement >( '.sde-hall-map' ).forEach( setup );
+document
+	.querySelectorAll< HTMLElement >( '.sde-hall-map' )
+	.forEach( ( root ) => {
+		setup( root );
+		setupCart( root );
+	} );

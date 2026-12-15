@@ -112,7 +112,8 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 	}
 
 	/**
-	 * Adds an item and holds its seats, all or nothing, after checking the limits with the rows locked.
+	 * Adds an item and holds its seats, all or nothing, after checking the limits with the rows locked. A whole table
+	 * replaces the single seats of that table the reservation already holds.
 	 *
 	 * @param Reservation       $reservation    The reservation.
 	 * @param int               $ticket_type_id The ticket type.
@@ -131,6 +132,12 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 	public function add_item( Reservation $reservation, int $ticket_type_id, ?string $object_id, bool $whole_table, array $seats, int $quantity, int $max_tickets, ?int $capacity, DateTimeImmutable $now ): void {
 		$this->transaction->run(
 			function () use ( $reservation, $ticket_type_id, $object_id, $whole_table, $seats, $quantity, $max_tickets, $capacity, $now ): void {
+				$this->lock( $reservation, $now );
+
+				if ( $whole_table ) {
+					$this->release_own_seats( $reservation, $seats );
+				}
+
 				$this->check_limits( $reservation, $ticket_type_id, $quantity, $max_tickets, $capacity, $now );
 
 				if ( array() !== $seats ) {
@@ -269,6 +276,51 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 	}
 
 	/**
+	 * Locks the reservation row, so changes of one reservation run one after another.
+	 *
+	 * @param Reservation       $reservation The reservation.
+	 * @param DateTimeImmutable $now         The current time.
+	 *
+	 * @throws Not_Found If the reservation has expired.
+	 */
+	private function lock( Reservation $reservation, DateTimeImmutable $now ): void {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+		if ( null === $this->wpdb->get_var( $this->wpdb->prepare( 'SELECT id FROM %i WHERE id = %d AND expires_at > %s FOR UPDATE', $this->table( 'reservations' ), $reservation->id, $this->utc( $now ) ) ) ) {
+			throw new Not_Found();
+		}
+	}
+
+	/**
+	 * Removes the reservation's own single-seat items among the seats, inside the caller's transaction.
+	 *
+	 * @param Reservation  $reservation The reservation.
+	 * @param list<string> $seats       The seats.
+	 */
+	private function release_own_seats( Reservation $reservation, array $seats ): void {
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Custom tables; only placeholders are interpolated.
+		$items = $this->wpdb->get_col( $this->wpdb->prepare( 'SELECT DISTINCT h.item_id FROM %i h JOIN %i i ON i.id = h.item_id WHERE h.reservation_id = %d AND i.whole_table = 0 AND h.seat_key IN (' . implode( ', ', array_fill( 0, count( $seats ), '%s' ) ) . ')', array_merge( array( $this->table( 'seat_holds' ), $this->table( 'reservation_items' ), $reservation->id ), $seats ) ) );
+		// phpcs:enable
+
+		foreach ( $items as $item ) {
+			$where = array(
+				'reservation_id' => $reservation->id,
+				'item_id'        => (int) $item,
+			);
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+			$this->wpdb->delete( $this->table( 'seat_holds' ), $where, array( '%d', '%d' ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+			$this->wpdb->delete(
+				$this->table( 'reservation_items' ),
+				array(
+					'reservation_id' => $reservation->id,
+					'id'             => (int) $item,
+				),
+				array( '%d', '%d' )
+			);
+		}
+	}
+
+	/**
 	 * Checks the ticket limit and the standing capacity with the rows locked, inside the caller's transaction.
 	 *
 	 * @param Reservation       $reservation    The reservation.
@@ -278,16 +330,11 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 	 * @param int|null          $capacity       The standing capacity; null for seats.
 	 * @param DateTimeImmutable $now            The current time.
 	 *
-	 * @throws Not_Found           If the reservation has expired.
 	 * @throws Invalid_Reservation If a limit would be exceeded.
 	 */
 	private function check_limits( Reservation $reservation, int $ticket_type_id, int $quantity, int $max_tickets, ?int $capacity, DateTimeImmutable $now ): void {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
-		// The lock serialises changes of one reservation, so two requests cannot both pass the limit.
-		if ( null === $this->wpdb->get_var( $this->wpdb->prepare( 'SELECT id FROM %i WHERE id = %d AND expires_at > %s FOR UPDATE', $this->table( 'reservations' ), $reservation->id, $this->utc( $now ) ) ) ) {
-			throw new Not_Found();
-		}
-
+		// The reservation row is locked by the caller, so two requests cannot both pass the limit.
 		$held = (int) $this->wpdb->get_var( $this->wpdb->prepare( 'SELECT COALESCE(SUM(quantity), 0) FROM %i WHERE reservation_id = %d', $this->table( 'reservation_items' ), $reservation->id ) );
 
 		if ( $held + $quantity > $max_tickets ) {

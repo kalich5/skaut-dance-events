@@ -206,3 +206,11 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   under row locks). `Seat_Holds` is the read side the public map uses.
 - `Infrastructure\Rest\Reservation_Controller` (token header) with
   `Rate_Limiter`; `Infrastructure\WordPress\Reservation_Cleanup` (WP-Cron).
+
+## Public selection (ADR-0023)
+
+- `Hall_Map_Svg` turns seats and whole tables into buttons while sales are
+  open; `templates/hall-map.php` adds the cart panel.
+- `assets/src/hall-map/reservation.ts` (REST calls, stored token, formatting;
+  unit tested) and `cart.ts` (DOM) run in the block's view script next to the
+  pan and zoom of `view.ts`.

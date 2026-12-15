@@ -180,6 +180,12 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$this->assertTrue( $table->items[0]->whole_table );
 		$this->assertSame( 250000, $this->service->quote( $table )['total']?->minor_amount(), 'The whole-table price.' );
 
+		$d = $this->new_token();
+		$this->service->add_seat( $d, 't2:2' );
+		$this->expect_throw( Seat_Taken::class, fn() => $this->service->add_table( $d, 't2' ), 'Own seats do not hide a seat of another.' );
+		$this->assertSame( array( 't2:2' ), $this->service->get( $d )->items[0]->seats, 'The own seat is kept when the table fails.' );
+		$this->service->release( $d );
+
 		$c = $this->new_token();
 		$this->expect_throw( Seat_Taken::class, fn() => $this->service->add_table( $c, 't2' ), 't2:1 is held by a.' );
 		$this->assertSame( 0, $this->service->get( $c )->ticket_count(), 'Nothing of t2 was held.' );
@@ -197,8 +203,15 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$item = $this->service->get( $a )->items[0]->id;
 		$this->expect_throw( Not_Found::class, fn() => $this->service->remove_item( $b, $item ), 'Another token cannot touch the item.' );
 		$this->assertSame( array(), $this->service->remove_item( $a, $item )->items );
-		$this->service->add_seat( $b, 't2:1' );
+		$e = $this->new_token();
+		$this->service->add_seat( $e, 't2:1' );
+		$this->service->add_seat( $e, 't2:2' );
+		$table = $this->service->add_table( $e, 't2' );
+		$this->assertCount( 1, $table->items, 'The own seats became part of the whole table.' );
+		$this->assertTrue( $table->items[0]->whole_table );
+		$this->assertSame( 5, $table->ticket_count() );
 
+		$this->service->release( $e );
 		$this->service->release( $b );
 		$this->assertSame( array(), $this->reservations->held_seats( $this->event, $this->clock->now() ) );
 		$this->expect_throw( Not_Found::class, fn() => $this->service->get( $b ) );

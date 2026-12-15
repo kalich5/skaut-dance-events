@@ -16,6 +16,7 @@ use SkautDance\Events\Application\Frontend\Sales_State;
 use SkautDance\Events\Domain\Event\Event_Status;
 use SkautDance\Events\Domain\Ticket\Ticket_Kind;
 use SkautDance\Events\Hooks;
+use SkautDance\Events\Infrastructure\Rest\Rest_Api;
 use SkautDance\Events\Infrastructure\WordPress\Money_Formatter;
 
 /**
@@ -106,18 +107,27 @@ final class Hall_Map_Block {
 			);
 		}
 
-		$labels = self::labels();
+		$labels     = self::labels();
+		$selectable = Sales_State::Open === $map->sales;
+		$wrapper    = array( 'class' => 'sde-hall-map' );
+
+		if ( $selectable ) {
+			// The view script reserves through the public REST API (ADR-0022); the root differs per site.
+			$wrapper['data-event'] = (string) $map->event->id?->value();
+			$wrapper['data-api']   = esc_url_raw( rest_url( Rest_Api::NAMESPACE ) );
+		}
 
 		return Templates::render(
 			'hall-map',
 			array(
-				'wrapper'       => get_block_wrapper_attributes( array( 'class' => 'sde-hall-map' ) ),
+				'wrapper'       => get_block_wrapper_attributes( $wrapper ),
 				'event_name'    => $map->event->data->name,
 				'sales'         => $map->sales->value,
 				'sales_message' => self::sales_message( $map ),
 				'map'           => Hall_Map_Svg::render( $map, $labels ),
 				'labels'        => $labels,
 				'rows'          => self::rows( $map ),
+				'selectable'    => $selectable,
 			)
 		);
 	}
@@ -125,11 +135,12 @@ final class Hall_Map_Block {
 	/**
 	 * The seat state labels after the filter; a non-string from the filter keeps the default.
 	 *
-	 * @return array{available: string, reserved: string, unavailable: string}
+	 * @return array{available: string, selected: string, reserved: string, unavailable: string}
 	 */
 	private static function labels(): array {
 		$labels   = array(
 			'available'   => __( 'Available', 'skaut-dance-events' ),
+			'selected'    => __( 'Your selection', 'skaut-dance-events' ),
 			'reserved'    => __( 'Reserved', 'skaut-dance-events' ),
 			'unavailable' => __( 'Not available', 'skaut-dance-events' ),
 		);
@@ -166,7 +177,7 @@ final class Hall_Map_Block {
 	 *
 	 * @param Hall_Map $map The map.
 	 *
-	 * @return list<array{name: string, description: string, price: string, table_price: string, available: string}>
+	 * @return list<array{type: int, standing: bool, name: string, description: string, price: string, table_price: string, available: string}>
 	 */
 	private static function rows( Hall_Map $map ): array {
 		$rows = array();
@@ -174,6 +185,8 @@ final class Hall_Map_Block {
 		foreach ( $map->types as $type ) {
 			$count  = $map->available[ (int) $type->id?->value() ] ?? 0;
 			$rows[] = array(
+				'type'        => (int) $type->id?->value(),
+				'standing'    => Ticket_Kind::Standing === $type->data->kind,
 				'name'        => $type->data->name,
 				'description' => $type->data->description,
 				'price'       => Money_Formatter::format( $type->data->price ),

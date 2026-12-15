@@ -10,12 +10,14 @@ declare( strict_types = 1 );
 namespace SkautDance\Events\Frontend;
 
 use SkautDance\Events\Application\Frontend\Hall_Map;
+use SkautDance\Events\Application\Frontend\Sales_State;
 use SkautDance\Events\Domain\Hall\Table_Seats;
 use SkautDance\Events\Infrastructure\WordPress\Money_Formatter;
 
 /**
  * The public SVG drawing of a hall with the state of every seat. Colours come from CSS; the state is also told by
- * the outline, a cross and the seat title. All values are escaped.
+ * the outline, a cross and the seat title. While sales are open, seats of public types and whole tables with a
+ * table price are buttons for the view script (ADR-0023). All values are escaped.
  */
 final class Hall_Map_Svg {
 
@@ -33,7 +35,8 @@ final class Hall_Map_Svg {
 		$id        = wp_unique_id( 'sde-hall-map-' );
 		$available = count( array_filter( $map->seats, static fn( array $seat ): bool => $seat['available'] ) );
 		$svg       = sprintf(
-			'<svg class="sde-hall-map__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %1$d %2$d" role="img" aria-labelledby="%3$s-title %3$s-desc"><title id="%3$s-title">%4$s</title><desc id="%3$s-desc">%5$s</desc>',
+			// A group, not an image, when selectable: children of role="img" are hidden from assistive technology.
+			'<svg class="sde-hall-map__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %1$d %2$d" role="%6$s" aria-labelledby="%3$s-title %3$s-desc"><title id="%3$s-title">%4$s</title><desc id="%3$s-desc">%5$s</desc>',
 			$map->layout->width(),
 			$map->layout->height(),
 			esc_attr( $id ),
@@ -45,7 +48,8 @@ final class Hall_Map_Svg {
 					_n( '%d seat is available now. The table lists the ticket types and prices.', '%d seats are available now. The table lists the ticket types and prices.', $available, 'skaut-dance-events' ),
 					$available
 				)
-			)
+			),
+			Sales_State::Open === $map->sales ? 'group' : 'img'
 		);
 
 		foreach ( $map->layout->objects() as $object ) {
@@ -82,6 +86,8 @@ final class Hall_Map_Svg {
 		}
 
 		if ( 'table' === $type ) {
+			$inner = self::whole_table( $object, $map, $inner );
+
 			foreach ( Table_Seats::of( $object ) as $seat ) {
 				if ( $seat['enabled'] ) {
 					/* translators: 1: table number, 2: seat label */
@@ -97,6 +103,44 @@ final class Hall_Map_Svg {
 			self::int( $object, 'rotation' ),
 			$cx,
 			$cy,
+			$inner
+		);
+	}
+
+	/**
+	 * The table body as a "whole table" button while sales are open and every seat has the same type with a table price.
+	 *
+	 * @param array<string, mixed> $object The canonical table.
+	 * @param Hall_Map             $map    The map.
+	 * @param string               $inner  The table body markup.
+	 */
+	private static function whole_table( array $object, Hall_Map $map, string $inner ): string {
+		$id    = self::text( $object, 'id' );
+		$types = array();
+
+		foreach ( Table_Seats::of( $object ) as $seat ) {
+			if ( $seat['enabled'] ) {
+				$type = $map->seats[ $id . ':' . $seat['number'] ]['type'] ?? null;
+
+				if ( null === $type ) {
+					return $inner;
+				}
+
+				$types[ (int) $type->id?->value() ] = $type;
+			}
+		}
+
+		$type = 1 === count( $types ) ? reset( $types ) : null;
+
+		if ( Sales_State::Open !== $map->sales || null === $type || null === $type->data->table_price ) {
+			return $inner;
+		}
+
+		return sprintf(
+			'<g class="sde-hall-map__table-button" data-table="%1$s" role="button" tabindex="0" aria-label="%2$s">%3$s</g>',
+			esc_attr( $id ),
+			/* translators: 1: table number, 2: price */
+			esc_attr( sprintf( __( 'Whole table %1$s, %2$s', 'skaut-dance-events' ), self::text( $object, 'number' ), Money_Formatter::format( $type->data->table_price ) ) ),
 			$inner
 		);
 	}
@@ -124,23 +168,30 @@ final class Hall_Map_Svg {
 			? $name . ' – ' . $labels['unavailable']
 			: $name . ' – ' . $info['type']->data->name . ', ' . Money_Formatter::format( $info['type']->data->price ) . ' – ' . $labels[ $state ];
 		$arm   = intdiv( $radius * 3, 5 );
-		$cross = 'available' === $state ? '' : sprintf(
-			'<path class="sde-hall-map__cross" d="M%1$d %2$d L%3$d %4$d M%1$d %4$d L%3$d %2$d" stroke="#50575e" stroke-width="2"/>',
+		// The cross is always there so the view script can change the state; CSS shows it for taken seats.
+		$cross = sprintf(
+			'<path class="sde-hall-map__cross" d="M%1$d %2$d L%3$d %4$d M%1$d %4$d L%3$d %2$d" stroke="#50575e" stroke-width="2"%5$s/>',
 			$x - $arm,
 			$y - $arm,
 			$x + $arm,
-			$y + $arm
+			$y + $arm,
+			'available' === $state ? ' visibility="hidden"' : ''
 		);
+		// While sales are open, a seat of a public type is a button; its name leaves out the state, which changes.
+		$button = null !== $info && Sales_State::Open === $map->sales
+			? sprintf( ' role="button" tabindex="0" aria-pressed="false" aria-disabled="%s" aria-label="%s"', 'available' === $state ? 'false' : 'true', esc_attr( $name . ' – ' . $info['type']->data->name . ', ' . Money_Formatter::format( $info['type']->data->price ) ) )
+			: '';
 
 		return sprintf(
-			'<g class="sde-hall-map__seat sde-hall-map__seat--%1$s" data-state="%1$s" data-seat="%2$s"><circle cx="%3$d" cy="%4$d" r="%5$d" fill="#ffffff" stroke="#50575e" stroke-width="2"/>%6$s<title>%7$s</title></g>',
+			'<g class="sde-hall-map__seat sde-hall-map__seat--%1$s" data-state="%1$s" data-seat="%2$s"%8$s><circle cx="%3$d" cy="%4$d" r="%5$d" fill="#ffffff" stroke="#50575e" stroke-width="2"/>%6$s<title>%7$s</title></g>',
 			esc_attr( $state ),
 			esc_attr( $key ),
 			$x,
 			$y,
 			$radius,
 			$cross,
-			esc_html( $title )
+			esc_html( $title ),
+			$button
 		);
 	}
 
