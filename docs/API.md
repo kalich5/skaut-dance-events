@@ -15,6 +15,7 @@ of a multisite network.
 | `sde_too_large` | 413 | The body is over the limit. |
 | `sde_seat_taken` | 409 | Another reservation holds the seat. |
 | `sde_invalid_reservation` | 422 | The rule in `data.error`: `not_on_sale`, `not_a_table`, `quantity`, `limit_exceeded`, `capacity`. |
+| `sde_invalid_order` | 422 | Checkout data: `data.field` (`first_name`, `last_name`, `email`, `phone`, `consent`, `items`, `attendees.<key>`) and `data.error` (`required`, `invalid`, `too_long`). |
 | `sde_rate_limited` | 429 | Too many attempts; see `Retry-After`. |
 | `sde_invalid_*` | 422 | Valid JSON with invalid values; details in `data`. |
 
@@ -117,6 +118,31 @@ Releases one item.
 
 `kind` is `seat`, `table` or `standing`. Prices are a quote for display;
 checkout prices again.
+
+### `POST /reservations/current/checkout`
+
+Turns the reservation into an order (ADR-0024). Rate limited like
+reservations.
+
+```json
+{
+  "customer": { "first_name": "Jana", "last_name": "Nováková",
+                "email": "jana@example.org", "phone": "+420 777 123 456" },
+  "attendees": { "t1:3": "Eva Malá", "7-1": "Petr" },
+  "consent": true
+}
+```
+
+`attendees` are optional, keyed by seat, or `<item>-<n>` for the n-th
+standing ticket of an item. `201`:
+
+```json
+{ "variable_symbol": "2026000001", "status": "pending_payment",
+  "total": { "amount": 320000, "currency": "CZK" },
+  "due_at": "2026-12-18T10:00:00Z" }
+```
+
+Then the reservation no longer exists (`404`). A seat lost meanwhile → `409`.
 
 ## Admin
 

@@ -35,10 +35,25 @@ export type Failure =
 	| 'capacity'
 	| 'not_on_sale'
 	| 'rate_limited'
+	| 'invalid'
 	| 'error';
 
 export type Result< T > =
-	{ ok: true; data: T } | { ok: false; failure: Failure };
+	| { ok: true; data: T }
+	| { ok: false; failure: Failure; field?: string; error?: string };
+
+export interface Order {
+	variable_symbol: string;
+	status: string;
+	total: Price;
+	due_at: string;
+}
+
+export interface Slot {
+	key: string;
+	item: Item;
+	index: number;
+}
 
 export interface Stored {
 	token: string;
@@ -86,8 +101,13 @@ export function readStored( raw: string | null, now: Date ): Stored | null {
  *
  * @param status The HTTP status.
  * @param error  The `data.error` code of a 422 response.
+ * @param field  The `data.field` of an invalid order.
  */
-export function failure( status: number, error?: string ): Failure {
+export function failure(
+	status: number,
+	error?: string,
+	field?: string
+): Failure {
 	if ( 409 === status ) {
 		return 'taken';
 	}
@@ -101,6 +121,10 @@ export function failure( status: number, error?: string ): Failure {
 	}
 
 	if ( 422 === status ) {
+		if ( field ) {
+			return 'invalid';
+		}
+
 		if ( 'limit_exceeded' === error ) {
 			return 'limit';
 		}
@@ -151,10 +175,16 @@ export async function call< T >(
 			return { ok: true, data: data as T };
 		}
 
-		const error = ( data as { data?: { error?: string } } | null )?.data
-			?.error;
+		const details = (
+			data as { data?: { error?: string; field?: string } } | null
+		 )?.data;
 
-		return { ok: false, failure: failure( response.status, error ) };
+		return {
+			ok: false,
+			failure: failure( response.status, details?.error, details?.field ),
+			field: details?.field,
+			error: details?.error,
+		};
 	} catch {
 		return { ok: false, failure: 'error' };
 	}
@@ -221,4 +251,21 @@ export function remaining( expires: string, now: Date ): string {
 		2,
 		'0'
 	) }`;
+}
+
+/**
+ * One attendee name slot per ticket: the seat key, or `<item>-<n>` for standing tickets (as checkout expects).
+ *
+ * @param reservation The reservation, or null.
+ */
+export function attendeeSlots( reservation: Reservation | null ): Slot[] {
+	return ( reservation?.items ?? [] ).flatMap( ( item ) =>
+		item.seats.length > 0
+			? item.seats.map( ( key, index ) => ( { key, item, index } ) )
+			: Array.from( { length: item.quantity }, ( _, index ) => ( {
+					key: `${ item.id }-${ index + 1 }`,
+					item,
+					index,
+				} ) )
+	);
 }

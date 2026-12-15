@@ -128,6 +128,7 @@ final class Hall_Map_Block {
 				'labels'        => $labels,
 				'rows'          => self::rows( $map ),
 				'selectable'    => $selectable,
+				'privacy_url'   => get_privacy_policy_url(),
 			)
 		);
 	}

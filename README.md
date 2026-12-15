@@ -21,7 +21,8 @@ release package must include).
 - **Hall map** (`skaut-dance-events/hall-map`): choose the event in the block
   settings; the map is public from the opening of ticket sales. While sales
   are open visitors select seats, whole tables and standing tickets and see
-  them in a cart held for 15 minutes (ADR-0023). There are no shortcodes.
+  them in a cart held for 15 minutes (ADR-0023), then order as guests and get
+  a variable symbol (ADR-0024). There are no shortcodes.
 - Templates can be overridden by copying `templates/<name>.php` to
   `<your theme>/skaut-dance-events/<name>.php`; the variables are listed in
   each template. Colours follow the theme (`--sde-*` custom properties on

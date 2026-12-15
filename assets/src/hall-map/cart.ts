@@ -5,6 +5,7 @@
 import { __, sprintf } from '@wordpress/i18n';
 
 import {
+	attendeeSlots,
 	call,
 	formatPrice,
 	ownSeats,
@@ -14,6 +15,7 @@ import {
 	url,
 	type Failure,
 	type Item,
+	type Order,
 	type Reservation,
 	type Result,
 } from './reservation';
@@ -43,6 +45,8 @@ function message( failure: Failure ): string {
 				'Not that many tickets are left.',
 				'skaut-dance-events'
 			);
+		case 'invalid':
+			return __( 'Please check the form.', 'skaut-dance-events' );
 		case 'not_on_sale':
 			return __( 'This is not on sale now.', 'skaut-dance-events' );
 		case 'rate_limited':
@@ -56,6 +60,16 @@ function message( failure: Failure ): string {
 				'skaut-dance-events'
 			);
 	}
+}
+
+function fieldMessage( error?: string ): string {
+	if ( 'required' === error ) {
+		return __( 'This field is required.', 'skaut-dance-events' );
+	}
+
+	return 'too_long' === error
+		? __( 'This is too long.', 'skaut-dance-events' )
+		: __( 'Please check this value.', 'skaut-dance-events' );
 }
 
 function storage(): Storage | null {
@@ -80,6 +94,18 @@ export function setupCart( root: HTMLElement ): void {
 	const list = cart.querySelector< HTMLElement >( '.sde-hall-map__items' );
 	const total = cart.querySelector< HTMLElement >( '.sde-hall-map__total' );
 	const timer = cart.querySelector< HTMLElement >( '.sde-hall-map__timer' );
+	const form = cart.querySelector< HTMLFormElement >(
+		'.sde-hall-map__checkout'
+	);
+	const attendees = form?.querySelector< HTMLElement >(
+		'.sde-hall-map__attendee-list'
+	);
+	const proceed = cart.querySelector< HTMLButtonElement >(
+		'[data-cart="continue"]'
+	);
+	const confirmation = root.querySelector< HTMLElement >(
+		'.sde-hall-map__confirmation'
+	);
 	const key = storageKey( api, event );
 	const locale = document.documentElement.lang || undefined;
 	const seats = [ ...root.querySelectorAll< SVGGElement >( '[data-seat]' ) ];
@@ -119,6 +145,90 @@ export function setupCart( root: HTMLElement ): void {
 			: name( `[data-seat="${ CSS.escape( item.object_id ?? '' ) }"]` );
 	};
 
+	// One optional name field per ticket; typed names survive a rebuild.
+	const buildAttendees = (): void => {
+		if ( ! attendees ) {
+			return;
+		}
+
+		const typed = new Map(
+			[
+				...attendees.querySelectorAll< HTMLInputElement >( 'input' ),
+			].map( ( input ) => [ input.dataset.attendee ?? '', input.value ] )
+		);
+
+		attendees.replaceChildren(
+			...attendeeSlots( reservation ).map( ( slot ) => {
+				const row = document.createElement( 'p' );
+				const caption = document.createElement( 'label' );
+				const input = document.createElement( 'input' );
+				const id = `${ form?.id || 'sde' }-attendee-${ slot.key }`;
+				const seat = root
+					.querySelector(
+						`[data-seat="${ CSS.escape( slot.key ) }"]`
+					)
+					?.getAttribute( 'aria-label' )
+					?.split( ' – ' )[ 0 ];
+
+				row.className = 'sde-hall-map__field';
+				caption.htmlFor = id;
+				caption.textContent =
+					seat ??
+					`${ label( { ...slot.item, quantity: 1 } ).replace(
+						/^1× /,
+						''
+					) } ${ slot.index + 1 }`;
+				input.id = id;
+				input.type = 'text';
+				input.maxLength = 100;
+				input.autocomplete = 'off';
+				input.dataset.attendee = slot.key;
+				input.value = typed.get( slot.key ) ?? '';
+				row.append( caption, input );
+
+				return row;
+			} )
+		);
+	};
+
+	const clearErrors = (): void => {
+		form?.querySelectorAll( '.sde-hall-map__error' ).forEach( ( error ) => {
+			error.textContent = '';
+		} );
+		form?.querySelectorAll( '[aria-invalid]' ).forEach( ( input ) =>
+			input.removeAttribute( 'aria-invalid' )
+		);
+	};
+
+	const showError = ( field: string, error?: string ): void => {
+		const input = field.startsWith( 'attendees.' )
+			? form?.querySelector< HTMLInputElement >(
+					`[data-attendee="${ CSS.escape( field.slice( 10 ) ) }"]`
+				)
+			: form?.querySelector< HTMLInputElement >(
+					`[name="${ CSS.escape( field ) }"]`
+				);
+
+		if ( ! input ) {
+			say( message( 'invalid' ) );
+
+			return;
+		}
+
+		input.setAttribute( 'aria-invalid', 'true' );
+		input.focus();
+
+		const target = document.getElementById(
+			input.getAttribute( 'aria-describedby' ) ?? ''
+		);
+
+		if ( target ) {
+			target.textContent = fieldMessage( error );
+		} else {
+			say( fieldMessage( error ) );
+		}
+	};
+
 	const render = (): void => {
 		const own = ownSeats( reservation );
 
@@ -154,6 +264,16 @@ export function setupCart( root: HTMLElement ): void {
 		const items = reservation?.items ?? [];
 
 		cart.hidden = 0 === items.length;
+
+		if ( proceed ) {
+			proceed.disabled = ! form || 0 === items.length;
+		}
+
+		if ( form && 0 === items.length ) {
+			form.hidden = true;
+		} else if ( form && ! form.hidden ) {
+			buildAttendees();
+		}
 		list?.replaceChildren(
 			...items.map( ( item ) => {
 				const row = document.createElement( 'li' );
@@ -319,6 +439,85 @@ export function setupCart( root: HTMLElement ): void {
 		void refresh();
 	};
 
+	const placed = ( order: Order ): void => {
+		drop();
+
+		if ( confirmation ) {
+			confirmation.textContent = sprintf(
+				/* translators: 1: variable symbol, 2: amount, 3: date and time */
+				__(
+					'Thank you, your order is placed. Variable symbol: %1$s. Amount: %2$s. Please pay by %3$s.',
+					'skaut-dance-events'
+				),
+				order.variable_symbol,
+				formatPrice( order.total, locale ?? 'cs' ),
+				new Date( order.due_at ).toLocaleString( locale )
+			);
+			confirmation.hidden = false;
+			confirmation.focus();
+		}
+
+		void refresh();
+	};
+
+	form?.addEventListener( 'submit', ( submitted ) => {
+		submitted.preventDefault();
+
+		if ( busy || '' === token ) {
+			return;
+		}
+
+		const value = ( name: string ): string =>
+			form.querySelector< HTMLInputElement >( `[name="${ name }"]` )
+				?.value ?? '';
+		const names: Record< string, string > = {};
+
+		form.querySelectorAll< HTMLInputElement >( '[data-attendee]' ).forEach(
+			( input ) => {
+				if ( '' !== input.value.trim() ) {
+					names[ input.dataset.attendee ?? '' ] = input.value;
+				}
+			}
+		);
+		clearErrors();
+		say( '' );
+		busy = true;
+
+		void call< Order >(
+			fetch,
+			url( api, '/reservations/current/checkout' ),
+			'POST',
+			token,
+			{
+				customer: {
+					first_name: value( 'first_name' ),
+					last_name: value( 'last_name' ),
+					email: value( 'email' ),
+					phone: value( 'phone' ),
+				},
+				attendees: names,
+				consent:
+					form.querySelector< HTMLInputElement >( '[name="consent"]' )
+						?.checked ?? false,
+			}
+		).then( ( result ) => {
+			busy = false;
+
+			if ( result.ok ) {
+				placed( result.data );
+			} else if ( 'invalid' === result.failure && result.field ) {
+				showError( result.field, result.error );
+			} else {
+				if ( 'expired' === result.failure ) {
+					drop();
+				}
+
+				say( message( result.failure ) );
+				void refresh();
+			}
+		} );
+	} );
+
 	const activate = ( target: Element ): void => {
 		const own = ownSeats( reservation );
 		const seat = target.closest< SVGGElement >( '[data-seat][role]' );
@@ -383,6 +582,10 @@ export function setupCart( root: HTMLElement ): void {
 			);
 		} else if ( 'release' === action ) {
 			void release();
+		} else if ( 'continue' === action && form ) {
+			form.hidden = false;
+			buildAttendees();
+			form.querySelector< HTMLInputElement >( 'input' )?.focus();
 		}
 	} );
 

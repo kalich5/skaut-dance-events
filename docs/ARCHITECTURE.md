@@ -214,3 +214,15 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 - `assets/src/hall-map/reservation.ts` (REST calls, stored token, formatting;
   unit tested) and `cart.ts` (DOM) run in the block's view script next to the
   pan and zoom of `view.ts`.
+
+## Checkout and orders (ADR-0024)
+
+- `Domain\Order\Customer` (validation), `Price_Calculator::per_ticket`.
+- `Application\Order\Checkout_Service` checks the reservation and sales,
+  prices every ticket and calls `Order_Repository::place`
+  (`Wpdb_Order_Repository`: one transaction with the variable symbol
+  sequence, order, tickets, sold seats and deleting the reservation).
+- `Seat_Holds` also reports sold seats and standing tickets to the map and to
+  reservation limits.
+- The checkout route lives in `Reservation_Controller`; the form in the hall
+  map block (`cart.ts`).

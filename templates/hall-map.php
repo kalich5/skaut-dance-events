@@ -14,7 +14,8 @@
  *                           `table_price` ('' = none), `available`.
  * - `selectable`    bool    Whether visitors can select seats now (sales open). The view script needs the
  *                           `sde-hall-map__cart`, `__status` and `__add` elements below; without them the map
- *                           stays read-only (ADR-0023).
+ *                           stays read-only (ADR-0023). The checkout form and confirmation are optional (ADR-0024).
+ * - `privacy_url`   string  The privacy policy page; '' when the site has none.
  *
  * @package skaut-dance-events
  */
@@ -103,6 +104,42 @@ defined( 'ABSPATH' ) || exit;
 				<button type="button" class="sde-hall-map__button" data-cart="release"><?php esc_html_e( 'Release all', 'skaut-dance-events' ); ?></button>
 				<button type="button" class="sde-hall-map__button sde-hall-map__button--primary" data-cart="continue" disabled><?php esc_html_e( 'Continue', 'skaut-dance-events' ); ?></button>
 			</div>
+			<?php $skaut_dance_events_form = wp_unique_id( 'sde-checkout-' ); ?>
+			<form id="<?php echo esc_attr( $skaut_dance_events_form ); ?>" class="sde-hall-map__checkout" hidden novalidate>
+				<h3 class="sde-hall-map__checkout-title"><?php esc_html_e( 'Your details', 'skaut-dance-events' ); ?></h3>
+				<?php
+				$skaut_dance_events_fields = array(
+					'first_name' => array( __( 'First name', 'skaut-dance-events' ), 'text', 'given-name' ),
+					'last_name'  => array( __( 'Last name', 'skaut-dance-events' ), 'text', 'family-name' ),
+					'email'      => array( __( 'Email', 'skaut-dance-events' ), 'email', 'email' ),
+					'phone'      => array( __( 'Phone', 'skaut-dance-events' ), 'tel', 'tel' ),
+				);
+				foreach ( $skaut_dance_events_fields as $skaut_dance_events_name => $skaut_dance_events_field ) :
+					$skaut_dance_events_id = $skaut_dance_events_form . '-' . $skaut_dance_events_name;
+					?>
+					<p class="sde-hall-map__field">
+						<label for="<?php echo esc_attr( $skaut_dance_events_id ); ?>"><?php echo esc_html( $skaut_dance_events_field[0] ); ?></label>
+						<input id="<?php echo esc_attr( $skaut_dance_events_id ); ?>" name="<?php echo esc_attr( $skaut_dance_events_name ); ?>" type="<?php echo esc_attr( $skaut_dance_events_field[1] ); ?>" autocomplete="<?php echo esc_attr( $skaut_dance_events_field[2] ); ?>" maxlength="<?php echo esc_attr( 'email' === $skaut_dance_events_name ? '254' : '100' ); ?>" required aria-describedby="<?php echo esc_attr( $skaut_dance_events_id ); ?>-error">
+						<span class="sde-hall-map__error" id="<?php echo esc_attr( $skaut_dance_events_id ); ?>-error"></span>
+					</p>
+				<?php endforeach; ?>
+				<fieldset class="sde-hall-map__attendees">
+					<legend><?php esc_html_e( 'Names on the tickets (optional)', 'skaut-dance-events' ); ?></legend>
+					<div class="sde-hall-map__attendee-list"></div>
+				</fieldset>
+				<p class="sde-hall-map__field sde-hall-map__field--consent">
+					<input id="<?php echo esc_attr( $skaut_dance_events_form ); ?>-consent" name="consent" type="checkbox" required aria-describedby="<?php echo esc_attr( $skaut_dance_events_form ); ?>-consent-error">
+					<label for="<?php echo esc_attr( $skaut_dance_events_form ); ?>-consent">
+						<?php esc_html_e( 'I agree to the processing of my personal data for this order.', 'skaut-dance-events' ); ?>
+						<?php if ( '' !== $args['privacy_url'] ) : ?>
+							<a href="<?php echo esc_url( $args['privacy_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Privacy policy', 'skaut-dance-events' ); ?></a>
+						<?php endif; ?>
+					</label>
+					<span class="sde-hall-map__error" id="<?php echo esc_attr( $skaut_dance_events_form ); ?>-consent-error"></span>
+				</p>
+				<button type="submit" class="sde-hall-map__button sde-hall-map__button--primary"><?php esc_html_e( 'Place order', 'skaut-dance-events' ); ?></button>
+			</form>
 		</section>
+		<section class="sde-hall-map__confirmation" hidden tabindex="-1" aria-label="<?php esc_attr_e( 'Order placed', 'skaut-dance-events' ); ?>"></section>
 	<?php endif; ?>
 </div>

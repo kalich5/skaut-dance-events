@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
 	HEADER,
+	attendeeSlots,
 	call,
 	failure,
 	formatPrice,
@@ -76,6 +77,7 @@ describe( 'failure', () => {
 		expect( failure( 422, 'limit_exceeded' ) ).toBe( 'limit' );
 		expect( failure( 422, 'capacity' ) ).toBe( 'capacity' );
 		expect( failure( 422, 'not_a_table' ) ).toBe( 'not_on_sale' );
+		expect( failure( 422, 'required', 'email' ) ).toBe( 'invalid' );
 		expect( failure( 500 ) ).toBe( 'error' );
 	} );
 } );
@@ -125,7 +127,11 @@ describe( 'call', () => {
 			RequestInit,
 		];
 
-		expect( result ).toEqual( { ok: false, failure: 'capacity' } );
+		expect( result ).toEqual( {
+			ok: false,
+			failure: 'capacity',
+			error: 'capacity',
+		} );
 		expect(
 			( init[ 1 ].headers as Record< string, string > )[ HEADER ]
 		).toBeUndefined();
@@ -144,6 +150,20 @@ describe( 'call', () => {
 				''
 			)
 		).toEqual( { ok: false, failure: 'error' } );
+	} );
+} );
+
+describe( 'attendeeSlots', () => {
+	it( 'gives every seat and standing ticket a key', () => {
+		const standing = { ...reservation.items[ 1 ]!, quantity: 2 };
+
+		expect(
+			attendeeSlots( {
+				...reservation,
+				items: [ reservation.items[ 0 ]!, standing ],
+			} ).map( ( slot ) => slot.key )
+		).toEqual( [ 't1:1', 't1:2', '2-1', '2-2' ] );
+		expect( attendeeSlots( null ) ).toEqual( [] );
 	} );
 } );
 

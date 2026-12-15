@@ -3,6 +3,11 @@
 ## Objective
 Implement concurrency-safe YYYY + 6 digit variable symbols.
 
+> **Note (2026-12-15):** variable symbol generation was moved to phase 14 by
+> the product owner and is done there (ADR-0024). Before starting this phase,
+> decide with the product owner whether anything remains (e.g. an admin view
+> of the sequence) or whether the phase is merged into phase 17.
+
 ## Required Context
 Read:
 - `CLAUDE.md`

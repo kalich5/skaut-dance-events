@@ -194,13 +194,17 @@ final class Hall_Map_Block_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'role="status"', $output );
 		$this->assertMatchesRegularExpression( '/class="sde-hall-map__add" data-type="\d+" data-name="Standing"/', $output );
 		$this->assertStringContainsString( 'sde-hall-map__swatch--selected', $output );
+		$this->assertMatchesRegularExpression( '/<form id="sde-checkout-\d+" class="sde-hall-map__checkout" hidden novalidate>/', $output );
+		$this->assertMatchesRegularExpression( '/name="email" type="email" autocomplete="email"/', $output );
+		$this->assertStringContainsString( 'name="consent" type="checkbox" required', $output );
+		$this->assertStringContainsString( 'sde-hall-map__confirmation', $output );
 
 		$this->status( Event_Status::Sales_Paused );
 		$paused = $this->render( $this->event->value() );
 		$this->assertStringContainsString( 'Ticket sales are paused.', $paused );
 		$this->assertStringNotContainsString( 'data-state="available"', $paused );
 		$this->assertStringContainsString( 'role="img"', $paused );
-		foreach ( array( 'role="button"', 'sde-hall-map__cart', 'data-api=', 'sde-hall-map__add', 'swatch--selected' ) as $selection ) {
+		foreach ( array( 'role="button"', 'sde-hall-map__cart', 'data-api=', 'sde-hall-map__add', 'swatch--selected', 'sde-hall-map__checkout' ) as $selection ) {
 			$this->assertStringNotContainsString( $selection, $paused, 'Read-only without open sales.' );
 		}
 	}
