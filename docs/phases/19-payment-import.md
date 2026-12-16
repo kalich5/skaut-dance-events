@@ -44,7 +44,7 @@ unrelated refactoring.
 
 **Parsing** (Application/Domain, no WordPress):
 - `Csv_Reader`: `fgetcsv` with a detected delimiter (`;` or `,`), BOM removed,
-  UTF-8 or Windows-1250 converted to UTF-8, max 2 MB and 10 000 rows.
+  UTF-8 or Windows-1250 converted to UTF-8, max 2 MB and 5 000 rows (the preview is kept in a transient).
 - `Statement_Format`: `Fio` preset (header row `ID pohybu`, `Datum`, `Objem`,
   `Měna`, `Protiúčet`/`Kód banky`, `VS`, `Zpráva pro příjemce`, preamble lines
   skipped) and `Mapped` (saved mapping: column per field, date format).

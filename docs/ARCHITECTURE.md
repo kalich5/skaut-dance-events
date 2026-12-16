@@ -250,3 +250,10 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   `Wpdb_Order_Repository` in the order transaction.
 - `Infrastructure\WordPress\Email_Sender` (shutdown + five-minute cron) and
   `Email_Templates`; `Admin\Email_Settings_Section` on the Settings screen.
+
+## Bank statement import (ADR-0028)
+
+- `Domain\Payment\Bank_Payment` (fingerprint), `Application\Payment\Statement_Parser`,
+  `Statement_Mapping`, `Parsed_Statement`.
+- `Infrastructure\Persistence\Wpdb_Payment_Repository` (batches, payments).
+- `Admin\Payments_Screen` and `Payment_Actions` (upload → preview → confirm, mapping).

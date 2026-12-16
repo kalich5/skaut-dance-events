@@ -23,7 +23,9 @@ release package must include).
   are open visitors select seats, whole tables and standing tickets and see
   them in a cart held for 15 minutes (ADR-0023), then order as guests and get
   a variable symbol with bank details and a QR Platba code (ADR-0024, ADR-0026),
-  followed by customer emails (ADR-0027). There are no shortcodes.
+  followed by customer emails (ADR-0027).
+- Payment managers import bank statements (Fio or mapped CSV) with a preview;
+  re-imports add no duplicates (ADR-0028). There are no shortcodes.
 - Templates can be overridden by copying `templates/<name>.php` to
   `<your theme>/skaut-dance-events/<name>.php`; the variables are listed in
   each template. Colours follow the theme (`--sde-*` custom properties on

@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 19 — CSV Payment Import**
+**Phase 20 — Payment Matching**
 Status: READY (needs detailing and approval)
-File: `docs/phases/19-payment-import.md`
+File: `docs/phases/20-payment-matching.md`
 
 ## Supported Platform and Compatibility
 
