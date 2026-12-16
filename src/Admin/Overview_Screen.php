@@ -21,6 +21,7 @@ use SkautDance\Events\Domain\Event\Event_Status;
 use SkautDance\Events\Domain\Money\Currency;
 use SkautDance\Events\Domain\Money\Money;
 use SkautDance\Events\Domain\Order\Order_Status;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query;
 use SkautDance\Events\Infrastructure\WordPress\Export_Log;
 use SkautDance\Events\Infrastructure\WordPress\Money_Formatter;
@@ -35,15 +36,17 @@ final class Overview_Screen implements Screen {
 	/**
 	 * Constructs the screen.
 	 *
-	 * @param Event_Repository $events   The events.
-	 * @param Event_Overview   $overview Capacity, holds and sales state.
-	 * @param Wpdb_Order_Query $orders   The order totals.
-	 * @param Clock            $clock    The clock.
+	 * @param Event_Repository   $events   The events.
+	 * @param Event_Overview     $overview Capacity, holds and sales state.
+	 * @param Wpdb_Order_Query   $orders   The order totals.
+	 * @param Wpdb_Checkin_Store $checkins The check-in counts.
+	 * @param Clock              $clock    The clock.
 	 */
 	public function __construct(
 		private readonly Event_Repository $events,
 		private readonly Event_Overview $overview,
 		private readonly Wpdb_Order_Query $orders,
+		private readonly Wpdb_Checkin_Store $checkins,
 		private readonly Clock $clock
 	) {}
 
@@ -106,15 +109,23 @@ final class Overview_Screen implements Screen {
 	 */
 	private function selected( array $events ): ?Event {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view state.
-		$id = isset( $_GET['event'] ) && is_string( $_GET['event'] ) ? absint( $_GET['event'] ) : 0;
+		return self::pick( $events, isset( $_GET['event'] ) && is_string( $_GET['event'] ) ? absint( $_GET['event'] ) : 0, $this->clock->now() );
+	}
 
+	/**
+	 * The event with an ID, else the nearest one not yet over, else the newest.
+	 *
+	 * @param list<Event>       $events The events.
+	 * @param int               $id     The requested event, 0 for none.
+	 * @param DateTimeImmutable $now    The current time.
+	 */
+	public static function pick( array $events, int $id, DateTimeImmutable $now ): ?Event {
 		foreach ( $events as $event ) {
 			if ( $id === $event->id?->value() ) {
 				return $event;
 			}
 		}
 
-		$now      = $this->clock->now();
 		$upcoming = array_filter( $events, static fn ( Event $event ): bool => Event_Status::Archived !== $event->status && $event->data->ends_at >= $now );
 		usort( $upcoming, static fn ( Event $a, Event $b ): int => $a->data->starts_at <=> $b->data->starts_at );
 
@@ -166,6 +177,7 @@ final class Overview_Screen implements Screen {
 			__( 'Occupancy', 'skaut-dance-events' )       => 0 === $live['capacity'] ? '–' : number_format_i18n( 100 * $sold / $live['capacity'], 1 ) . ' %',
 			__( 'Revenue (paid)', 'skaut-dance-events' )  => array() === $revenue ? Money_Formatter::format( new Money( 0, Currency::czk() ) ) : implode( ', ', $revenue ),
 			__( 'Average paid order', 'skaut-dance-events' ) => array() === $average ? '–' : implode( ', ', $average ),
+			__( 'Checked in', 'skaut-dance-events' )      => vsprintf( '%s / %s', array_map( 'number_format_i18n', $this->checkins->counts( (int) $event->id?->value() ) ) ),
 			__( 'Active reservations', 'skaut-dance-events' ) => number_format_i18n( $live['held'] ),
 			__( 'Sales', 'skaut-dance-events' )           => self::sales_label( $live['sales'] ),
 		);
@@ -382,6 +394,7 @@ final class Overview_Screen implements Screen {
 			'orders'    => __( 'Orders', 'skaut-dance-events' ),
 			'tickets'   => __( 'Tickets', 'skaut-dance-events' ),
 			'customers' => __( 'Customers', 'skaut-dance-events' ),
+			'checkin'   => __( 'Check-in list', 'skaut-dance-events' ),
 			'payments'  => __( 'Payments', 'skaut-dance-events' ),
 		);
 	}

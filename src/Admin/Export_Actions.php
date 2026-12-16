@@ -18,6 +18,7 @@ use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Domain\Money\Currency;
 use SkautDance\Events\Domain\Money\Money;
 use SkautDance\Events\Infrastructure\Csv\Csv_Writer;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
 use SkautDance\Events\Infrastructure\WordPress\Export_Log;
@@ -29,7 +30,7 @@ final class Export_Actions {
 
 	public const ACTION = 'skaut_dance_events_export';
 
-	public const EVENT_TYPES = array( 'orders', 'tickets', 'customers' );
+	public const EVENT_TYPES = array( 'orders', 'tickets', 'customers', 'checkin' );
 
 	/**
 	 * Rows read per query.
@@ -42,12 +43,14 @@ final class Export_Actions {
 	 * @param Event_Repository        $events   The events.
 	 * @param Wpdb_Order_Query        $orders   The orders.
 	 * @param Wpdb_Payment_Repository $payments The payments.
+	 * @param Wpdb_Checkin_Store      $checkins The check-ins.
 	 * @param Clock                   $clock    The clock.
 	 */
 	public function __construct(
 		private readonly Event_Repository $events,
 		private readonly Wpdb_Order_Query $orders,
 		private readonly Wpdb_Payment_Repository $payments,
+		private readonly Wpdb_Checkin_Store $checkins,
 		private readonly Clock $clock
 	) {}
 
@@ -162,6 +165,7 @@ final class Export_Actions {
 			'orders'    => $this->write_orders( $csv, $job['event'] ),
 			'tickets'   => $this->write_tickets( $csv, $job['event'] ),
 			'customers' => $this->write_customers( $csv, $job['event'] ),
+			'checkin'   => $this->write_checkin( $csv, $job['event'] ),
 			default     => $this->write_payments( $csv, $job['filter'] ),
 		};
 
@@ -235,6 +239,32 @@ final class Export_Actions {
 		}
 
 		return count( $rows );
+	}
+
+	/**
+	 * Writes the door list with the check-ins.
+	 *
+	 * @param Csv_Writer $csv      The writer.
+	 * @param int        $event_id The event.
+	 */
+	private function write_checkin( Csv_Writer $csv, int $event_id ): int {
+		$csv->row( array( __( 'Attendee', 'skaut-dance-events' ), __( 'Buyer', 'skaut-dance-events' ), __( 'Variable symbol', 'skaut-dance-events' ), __( 'Ticket type', 'skaut-dance-events' ), __( 'Seat', 'skaut-dance-events' ), __( 'Table', 'skaut-dance-events' ), __( 'Order status', 'skaut-dance-events' ), __( 'Checked in', 'skaut-dance-events' ), __( 'Operator', 'skaut-dance-events' ) ) );
+		$count = 0;
+		$after = 0;
+
+		do {
+			$batch = $this->checkins->batch( $event_id, $after, self::BATCH );
+
+			foreach ( $batch as $row ) {
+				$after = (int) $row['id'];
+				++$count;
+				$csv->row( array( $row['attendee_name'], $row['first_name'] . ' ' . $row['last_name'], (string) $row['variable_symbol'], (string) $row['type_name'], $row['seat_key'], $row['table_id'], Orders_Screen::status_label( (string) $row['status'] ), self::local( $row['checked_in_at'] ), $row['operator'] ) );
+			}
+
+			$size = count( $batch );
+		} while ( self::BATCH === $size );
+
+		return $count;
 	}
 
 	/**

@@ -11,11 +11,14 @@ namespace SkautDance\Events\Tests\Integration;
 
 use ArrayObject;
 use DateTimeImmutable;
+use SkautDance\Events\Admin\Checkin_Actions;
+use SkautDance\Events\Admin\Checkin_Screen;
 use SkautDance\Events\Admin\Export_Actions;
 use SkautDance\Events\Admin\Order_Actions;
 use SkautDance\Events\Admin\Orders_Screen;
 use SkautDance\Events\Admin\Overview_Screen;
 use SkautDance\Events\Admin\Payment_Actions;
+use SkautDance\Events\Application\Checkin\Checkin_Service;
 use SkautDance\Events\Application\Concurrent_Modification;
 use SkautDance\Events\Application\Email\Email_Type;
 use SkautDance\Events\Application\Event\Event_Service;
@@ -45,6 +48,7 @@ use SkautDance\Events\Domain\Ticket\Ticket_Kind;
 use SkautDance\Events\Domain\Ticket\Ticket_Visibility;
 use SkautDance\Events\Frontend\Order_Block;
 use SkautDance\Events\Infrastructure\Csv\Csv_Writer;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
@@ -96,6 +100,9 @@ use WPDieException;
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository
  * @covers \SkautDance\Events\Admin\Payment_Actions
  * @covers \SkautDance\Events\Admin\Order_Actions
+ * @covers \SkautDance\Events\Admin\Checkin_Actions
+ * @covers \SkautDance\Events\Admin\Checkin_Screen
+ * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store
  * @covers \SkautDance\Events\Admin\Export_Actions
  * @covers \SkautDance\Events\Infrastructure\WordPress\Export_Log
  * @covers \SkautDance\Events\Admin\Overview_Screen
@@ -895,7 +902,7 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$this->assertSame( array( 17, 1 ), array( $live['capacity'], $live['held'] ), '14 seats with a type and 3 standing; one seat held.' );
 
 		( new Role_Installer() )->provision();
-		$screen = new Overview_Screen( $this->events, $overview, $query, $this->clock );
+		$screen = new Overview_Screen( $this->events, $overview, $query, new Wpdb_Checkin_Store( $wpdb ), $this->clock );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_viewer' ) ) );
 		ob_start();
 		$screen->render();
@@ -920,7 +927,7 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$order    = $this->checkout->checkout( $token, $this->customer(), array( 't2:1' => '=1+1' ), true );
 		$payments = new Wpdb_Payment_Repository( $wpdb, new Savepoint_Transaction() );
 		$payments->import( 'x.csv', 'fio', 1, ( new Statement_Parser() )->parse( "Datum;Objem;VS;ID pohybu\n11.12.2026;1;{$order->variable_symbol};a\n11.12.2026;2;999;b\n", Statement_Mapping::fio() ), $this->clock->now() );
-		$actions = new Export_Actions( $this->events, new Wpdb_Order_Query( $wpdb ), $payments, $this->clock );
+		$actions = new Export_Actions( $this->events, new Wpdb_Order_Query( $wpdb ), $payments, new Wpdb_Checkin_Store( $wpdb ), $this->clock );
 		$event   = $this->event->value();
 		$export  = function ( string $type, int $event_id, array $filter = array() ) use ( $actions ): string {
 			$job    = $actions->prepare(
@@ -970,6 +977,119 @@ final class Reservation_Test extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_viewer' ) ) );
 		$this->expectException( WPDieException::class );
 		$export( 'orders', $event );
+	}
+
+	/**
+	 * Tests the door list: search by each field, check-in of paid tickets only, duplicate, undo with log,
+	 * the counts, the export, capability and nonce.
+	 */
+	public function test_checkin(): void {
+		global $wpdb;
+
+		$orders = new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction(), $this->emails );
+		$store  = new Wpdb_Checkin_Store( $wpdb );
+		$token  = $this->new_token();
+		$this->service->add_seat( $token, 't2:1' );
+		$this->service->add_seat( $token, 't2:2' );
+		$paid  = $this->checkout->checkout( $token, $this->customer(), array( 't2:1' => 'Eva Malá' ), true );
+		$token = $this->new_token();
+		$this->service->add_seat( $token, 't2:3' );
+		$this->checkout->checkout( $token, new Customer( 'Petr', 'Dlužník', 'petr@example.org', '+420 777 000 111' ), array(), true );
+		( new Order_Service( $orders, $this->clock ) )->mark_paid( $paid->id, 1, 1 );
+		$event = $this->event->value();
+
+		$this->assertSame( array( 'Eva Malá' ), array_column( $store->search( $event, 'eva' ), 'attendee_name' ) );
+		$this->assertCount( 2, $store->search( $event, 'Jana Nov' ), 'Buyer name.' );
+		$this->assertCount( 2, $store->search( $event, (string) $paid->variable_symbol ) );
+		$this->assertCount( 1, $store->search( $event, 't2:3' ) );
+		$this->assertCount( 3, $store->search( $event, 't2' ), 'Table.' );
+		$this->assertSame( array(), $store->search( $event, '%' ) );
+
+		$eva     = (int) $store->search( $event, 'eva' )[0]['id'];
+		$petr    = (int) $store->search( $event, 'Dlužník' )[0]['id'];
+		$actions = new Checkin_Actions( new Checkin_Service( $store, $this->clock ) );
+		$run     = fn ( string $operation, int $ticket ): string => $actions->run(
+			array(
+				'operation' => $operation,
+				'ticket'    => (string) $ticket,
+				'event'     => (string) $event,
+				's'         => 'eva',
+				'_wpnonce'  => wp_create_nonce( Checkin_Actions::nonce_action( $operation, $ticket ) ),
+			)
+		);
+
+		( new Role_Installer() )->provision();
+		$operator = self::factory()->user->create(
+			array(
+				'role'         => 'sd_checkin_manager',
+				'display_name' => 'Door Keeper',
+			)
+		);
+		wp_set_current_user( $operator );
+
+		$this->assertStringContainsString( 'message=checked_in', $run( 'check_in', $eva ) );
+		$this->assertStringContainsString( 'error=duplicate', $run( 'check_in', $eva ) );
+		$this->assertStringContainsString( 'error=unpaid', $run( 'check_in', $petr ) );
+		$this->assertSame( 'Door Keeper', $store->search( $event, 'eva' )[0]['operator'] );
+		$this->assertSame(
+			array(
+				'checked_in' => 1,
+				'paid'       => 2,
+			),
+			$store->counts( $event )
+		);
+
+		$_GET = array(
+			'event' => (string) $event,
+			's'     => 'eva',
+		); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Test request.
+		ob_start();
+		( new Checkin_Screen( $this->events, $store, $this->clock ) )->render();
+		$html = (string) ob_get_clean();
+		$_GET = array();
+		$this->assertStringContainsString( 'Checked in at', $html );
+		$this->assertStringContainsString( 'Door Keeper', $html );
+		$this->assertStringContainsString( 'value="undo"', $html );
+
+		$this->assertStringContainsString( 'message=undone', $run( 'undo', $eva ) );
+		$this->assertSame( 0, $store->counts( $event )['checked_in'] );
+		$this->assertSame( array( 'check_in', 'undo' ), $wpdb->get_col( $wpdb->prepare( 'SELECT action FROM %i WHERE order_item_id = %d ORDER BY id', $wpdb->prefix . 'sd_checkin_log', $eva ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$run( 'check_in', $eva );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$export = new Export_Actions( $this->events, new Wpdb_Order_Query( $wpdb ), new Wpdb_Payment_Repository( $wpdb, new Savepoint_Transaction() ), $store, $this->clock );
+		$stream = fopen( 'php://memory', 'w+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- An in-memory stream.
+		$this->assertIsResource( $stream );
+		$export->write(
+			$export->prepare(
+				array(
+					'type'     => 'checkin',
+					'event'    => (string) $event,
+					'_wpnonce' => wp_create_nonce( Export_Actions::nonce_action( 'checkin', $event ) ),
+				)
+			),
+			$stream
+		);
+		rewind( $stream );
+		$csv = (string) stream_get_contents( $stream );
+		$this->assertStringContainsString( 'Eva Malá;Jana Nováková;', $csv );
+		$this->assertStringContainsString( ';Door Keeper', $csv );
+
+		$this->expect_throw(
+			WPDieException::class,
+			fn() => $actions->run(
+				array(
+					'operation' => 'undo',
+					'ticket'    => (string) $eva,
+					'event'     => (string) $event,
+					'_wpnonce'  => wp_create_nonce( Checkin_Actions::nonce_action( 'check_in', $eva ) ),
+				)
+			),
+			'A nonce of another operation.'
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_viewer' ) ) );
+		$this->expectException( WPDieException::class );
+		$run( 'undo', $eva );
 	}
 
 	/**
