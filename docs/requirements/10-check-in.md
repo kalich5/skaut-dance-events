@@ -12,4 +12,6 @@ Foundation:
 - timestamp
 - operator identity where available
 
-Future QR ticket scanning should fit the architecture. PDF/QR tickets are not MVP.
+QR tickets and scanning are in the MVP since 2026-12-16 (phase 37A): a signed
+QR code per ticket on the order page and in the email, scanning by phone camera
+or barcode reader. PDF tickets and offline scanning are not MVP.
