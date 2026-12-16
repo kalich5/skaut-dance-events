@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 24 — Reports**
+**Phase 25 — Exports**
 Status: READY (needs detailing and approval)
-File: `docs/phases/24-reports.md`
+File: `docs/phases/25-exports.md`
 
 ## Supported Platform and Compatibility
 

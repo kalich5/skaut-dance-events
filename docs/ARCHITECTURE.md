@@ -284,3 +284,5 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 - `Admin\Overview_Screen` (first menu entry) combines `Application\Report\Event_Overview`
   (capacity, active holds, sales state) with the aggregate queries
   `Wpdb_Order_Query::status_totals()` and `type_totals()`.
+- Reports (ADR-0033): `Wpdb_Order_Query::daily_totals()` and `payment_totals()` feed the
+  sales by day and the payment reconciliation on the Overview.
