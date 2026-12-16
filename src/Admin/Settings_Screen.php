@@ -12,6 +12,7 @@ namespace SkautDance\Events\Admin;
 use SkautDance\Events\Application\Capability;
 use SkautDance\Events\Domain\Payment\Bank_Account;
 use SkautDance\Events\Domain\Payment\Invalid_Bank_Account;
+use SkautDance\Events\Infrastructure\Demo\Demo_Data;
 use SkautDance\Events\Infrastructure\WordPress\Order_Link;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 use SkautDance\Events\Lifecycle\Uninstaller;
@@ -243,11 +244,21 @@ final class Settings_Screen implements Screen {
 			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'skaut-dance-events' ), 403 );
 		}
 
-		echo '<div class="wrap"><h1>' . esc_html( $this->title() ) . '</h1><form method="post" action="options.php">';
+		echo '<div class="wrap"><h1>' . esc_html( $this->title() ) . '</h1>';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks a message to show.
+		$notice = Demo_Actions::notice( isset( $_GET[ Demo_Actions::RESULT ] ) && is_string( $_GET[ Demo_Actions::RESULT ] ) ? sanitize_key( $_GET[ Demo_Actions::RESULT ] ) : '' );
+
+		if ( null !== $notice ) {
+			printf( '<div class="notice notice-%s"><p>%s</p></div>', esc_attr( $notice[0] ), esc_html( $notice[1] ) );
+		}
+
+		echo '<form method="post" action="options.php">';
 		settings_fields( self::OPTION_GROUP );
 		do_settings_sections( $this->slug() );
 		submit_button();
-		echo '</form></div>';
+		echo '</form>';
+		Demo_Actions::form( is_array( get_option( Demo_Data::OPTION ) ) );
+		echo '</div>';
 	}
 
 	/**
