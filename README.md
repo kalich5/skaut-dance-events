@@ -31,7 +31,8 @@ release package must include).
 - Customers see their order on the page with the Order block, from the link in
   their emails (ADR-0031).
 - The Overview screen shows sales, occupancy, revenue, sales by day and the
-  payment reconciliation of an event (ADR-0032, ADR-0033). There are no shortcodes.
+  payment reconciliation of an event (ADR-0032, ADR-0033).
+- CSV exports of orders, tickets, customers and payments for Excel (ADR-0034). There are no shortcodes.
 - Templates can be overridden by copying `templates/<name>.php` to
   `<your theme>/skaut-dance-events/<name>.php`; the variables are listed in
   each template. Colours follow the theme (`--sde-*` custom properties on

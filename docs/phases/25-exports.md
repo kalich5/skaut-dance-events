@@ -45,10 +45,8 @@ unrelated refactoring.
     grouped by email.
 - **CSV injection**: values starting with `=`, `+`, `-`, `@`, tab or CR are
   prefixed with `'` (amounts are written by the plugin, not affected).
-- Every export is logged (who, what, when) in the order-history-like audit:
-  an action hook `skaut_dance_events_exported` and a row in the PHP error log
-  is not enough; store it in a small option ring (last 50) shown on the
-  Overview. GDPR: only what the columns need; anonymized data stays as it is.
+- Every export is logged (who, what, when, rows) in an option with the last
+  50 exports, shown on the Overview. GDPR: only what the columns need.
 
 ## Tests
 - Unit: the CSV writer (BOM, delimiter, quoting, injection prefix, decimal

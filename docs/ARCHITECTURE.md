@@ -286,3 +286,9 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   `Wpdb_Order_Query::status_totals()` and `type_totals()`.
 - Reports (ADR-0033): `Wpdb_Order_Query::daily_totals()` and `payment_totals()` feed the
   sales by day and the payment reconciliation on the Overview.
+
+## Exports (ADR-0034)
+
+- `Admin\Export_Actions` streams CSV through `Infrastructure\Csv\Csv_Writer` from the read
+  models (`Wpdb_Order_Query::export_*`, `customers`, `Wpdb_Payment_Repository::page`) and
+  records each export in `Infrastructure\WordPress\Export_Log`.

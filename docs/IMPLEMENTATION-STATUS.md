@@ -27,8 +27,8 @@
 | 22 | DONE | unit + integration (single site, multisite) in CI | Guest order page (Order block, signed link valid until event end + 30 days, `{order_link}` in emails); payments: import history, return to review, search and date filter (ADR-0031) |
 | 23 | DONE | unit + integration in CI | Overview screen: sold/capacity, occupancy, orders by status, revenue, tickets by type, active reservations, sales state (ADR-0032) |
 | 24 | DONE | unit + integration in CI | Overview reports: average paid order, sales by day with running totals, payment reconciliation per event (ADR-0033) |
-| 25 | READY | — | Needs detailing and approval |
-| 26 | BLOCKED | — | — |
+| 25 | DONE | unit + integration in CI | CSV exports of orders, tickets, customers (Overview) and payments (Payments filter); Excel CSV with formula guard; export log (ADR-0034) |
+| 26 | READY | — | Needs detailing and approval |
 | 27 | BLOCKED | — | — |
 | 28 | BLOCKED | — | — |
 | 29 | BLOCKED | — | — |
