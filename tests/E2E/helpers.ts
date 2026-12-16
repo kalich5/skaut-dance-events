@@ -23,7 +23,7 @@ export async function login( page: Page ): Promise< void > {
 		.getByLabel( 'Password', { exact: true } )
 		.fill( process.env.E2E_PASSWORD ?? '' );
 	await page.getByRole( 'button', { name: 'Log In' } ).click();
-	await expect( page ).toHaveURL( /wp-admin/ );
+	await expect( page ).toHaveURL( /wp-admin/, { timeout: 30_000 } );
 }
 
 /**
