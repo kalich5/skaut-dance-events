@@ -340,3 +340,7 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 ## End-to-end tests (ADR-0044)
 
 - Playwright (`tests/E2E/`, `playwright.config.ts`) runs in the CI job `e2e` against the release ZIP with demo data.
+
+## QR tickets (ADR-0046)
+
+- `Ticket_Code` signs one code per ticket; the Order block and the paid email show it; `Checkin_Controller` (`/checkin/scan`, `/checkin/tickets`) and `assets/src/checkin/scan.ts` scan it at the door.

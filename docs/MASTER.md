@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 37A — QR Tickets and Fast Check-in**
-Status: READY (planned, needs approval)
-File: `docs/phases/37a-qr-tickets.md`
+**Phase 38 — Admin UAT**
+Status: READY (needs detailing and approval)
+File: `docs/phases/38-admin-uat.md`
 
 ## Supported Platform and Compatibility
 

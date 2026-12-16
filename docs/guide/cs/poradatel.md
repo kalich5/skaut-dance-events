@@ -194,10 +194,27 @@ změny objednávek zůstávají.
 
 ## 7. Check-in
 
-V den akce otevřete **Check-in**, vyberte akci a hledejte podle jména,
-variabilního symbolu, místa nebo stolu. **Check in** odbaví vstupenku,
-**Undo check-in** odbavení vrátí. Odbavit jde jen zaplacenou objednávku;
-u již odbavené vstupenky plugin ukáže, kdy a kdo ji odbavil.
+**QR vstupenky:** po zaplacení má každá vstupenka vlastní QR kód. Zákazník ho
+najde na stránce své objednávky a v e-mailu „zaplaceno“ (obrázky v e-mailu
+potřebují na serveru PHP rozšíření GD, jinak e-mail jen odkazuje na stránku).
+
+**Skenování:** v den akce otevřete **Check-in** a vyberte akci. Nahoře je
+**Scan tickets**:
+- **Scan with camera** zapne kameru mobilu (prohlížeč se zeptá na povolení);
+  stačí mířit na QR kód, odbaví se sám;
+- USB nebo Bluetooth čtečka čárových kódů píše do pole **Ticket code** –
+  stačí naskenovat, Enter odešle čtečka.
+
+Výsledek se ukáže velký a barevný se zvukem: **zelená** odbaveno, **oranžová**
+už odbaveno (s časem a jménem toho, kdo odbavil), **červená** nezaplaceno,
+jiná akce nebo neplatný kód – nepouštět. Má-li objednávka další neodbavené
+vstupenky, tlačítko **Check in N more tickets** odbaví zbytek skupiny.
+Skenování potřebuje připojení k internetu; dva vchody naráz stejnou vstupenku
+nepustí.
+
+**Bez QR:** hledejte podle jména, variabilního symbolu, místa nebo stolu.
+**Check in** odbaví vstupenku, **Undo check-in** odbavení vrátí. Odbavit jde
+jen zaplacenou objednávku.
 
 ## 8. Přehled a exporty (Overview)
 

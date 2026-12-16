@@ -40,8 +40,8 @@
 | 35 | DONE | — (docs only) | Czech organizer guide and operations guide (`docs/guide/cs/`), `docs/DEVELOPMENT.md`, `CONTRIBUTING.md`, full `readme.txt` |
 | 36 | DONE | integration, smoke in CI | WP-CLI `demo create|delete`: marked scenario through the production services, no emails, exact removal (ADR-0043) |
 | 37 | DONE | e2e in CI | Playwright on the ZIP with demo data: guest purchase (desktop, phone), import, review, cancel, check-in, export, seat race (ADR-0044); fix: deadlock retry in transactions (ADR-0045) |
-| 37A | READY | — | QR tickets and fast check-in; plan in `docs/phases/37a-qr-tickets.md` |
-| 38 | BLOCKED | — | — |
+| 37A | DONE | unit, integration, Vitest, e2e | Signed QR code per ticket on the order page and in the paid email; scanner on Check-in (camera, reader), REST scan routes (ADR-0046) |
+| 38 | READY | — | Needs detailing and approval |
 | 39 | BLOCKED | — | — |
 | 40 | BLOCKED | — | — |
 | 41 | BLOCKED | — | — |
