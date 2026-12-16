@@ -141,9 +141,7 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 				$this->check_limits( $reservation, $ticket_type_id, $quantity, $max_tickets, $capacity, $now );
 
 				if ( array() !== $seats ) {
-					// Lazy expiry: an expired hold must not block the seat, even before the cleanup runs.
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Only placeholders are interpolated.
-					$this->query( $this->wpdb->prepare( 'DELETE FROM %i WHERE event_id = %d AND expires_at <= %s AND seat_key IN (' . implode( ', ', array_fill( 0, count( $seats ), '%s' ) ) . ')', array_merge( array( $this->table( 'seat_holds' ), $reservation->event_id->value(), $this->utc( $now ) ), $seats ) ) );
+					$this->delete_expired_holds( $reservation, $seats, $now );
 				}
 
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table.
@@ -390,6 +388,27 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 
 		if ( $taken + $quantity > $capacity ) {
 			throw new Invalid_Reservation( 'capacity' );
+		}
+	}
+
+	/**
+	 * Lazy expiry: an expired hold must not block the seat, even before the cleanup runs. Only holds that exist and
+	 * are expired are deleted, by their key: a range delete would gap-lock free seats, and parallel holds of one free
+	 * seat would then deadlock on their inserts (load test, ADR-0041).
+	 *
+	 * @param Reservation       $reservation The reservation.
+	 * @param list<string>      $seats       The seats about to be held.
+	 * @param DateTimeImmutable $now         The current time.
+	 */
+	private function delete_expired_holds( Reservation $reservation, array $seats, DateTimeImmutable $now ): void {
+		$event = $reservation->event_id->value();
+		$time  = $this->utc( $now );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Custom table; only placeholders are interpolated.
+		$expired = $this->wpdb->get_col( $this->wpdb->prepare( 'SELECT seat_key FROM %i WHERE event_id = %d AND expires_at <= %s AND seat_key IN (' . implode( ', ', array_fill( 0, count( $seats ), '%s' ) ) . ')', array_merge( array( $this->table( 'seat_holds' ), $event, $time ), $seats ) ) );
+
+		if ( array() !== $expired ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Only placeholders are interpolated.
+			$this->query( $this->wpdb->prepare( 'DELETE FROM %i WHERE event_id = %d AND expires_at <= %s AND seat_key IN (' . implode( ', ', array_fill( 0, count( $expired ), '%s' ) ) . ')', array_merge( array( $this->table( 'seat_holds' ), $event, $time ), $expired ) ) );
 		}
 	}
 
