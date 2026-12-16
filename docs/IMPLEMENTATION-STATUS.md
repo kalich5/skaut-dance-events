@@ -30,8 +30,8 @@
 | 25 | DONE | unit + integration in CI | CSV exports of orders, tickets, customers (Overview) and payments (Payments filter); Excel CSV with formula guard; export log (ADR-0034) |
 | 26 | DONE | unit + integration in CI | Check-in screen for phones: search, check in paid tickets once, undo with log, check-in export, Overview count (ADR-0035) |
 | 27 | DONE | JS (axe-core) + integration in CI | WCAG 2.2 AA for the public part and check-in: roving tabindex map, first-error focus, expiry announcement, named check-in buttons (ADR-0036) |
-| 28 | READY | — | Needs detailing and approval |
-| 29 | BLOCKED | — | — |
+| 28 | DONE | JS (jsdom) + integration in CI, manual check at 375 px | Cart bar on phones, ticket tables as cards on narrow screens, stacked payment details (ADR-0037) |
+| 29 | READY | — | Needs detailing and approval |
 | 30 | BLOCKED | — | — |
 | 31 | BLOCKED | — | — |
 | 32 | BLOCKED | — | — |

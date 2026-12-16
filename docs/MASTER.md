@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 28 — Responsive UX**
+**Phase 29 — Security Audit**
 Status: READY (needs detailing and approval)
-File: `docs/phases/28-responsive-ux.md`
+File: `docs/phases/29-security-audit.md`
 
 ## Supported Platform and Compatibility
 

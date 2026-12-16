@@ -304,3 +304,7 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 
 - Hall map keyboard model (roving tabindex) in `assets/src/hall-map/cart.ts` with `rovingIndex()`.
 - axe-core checks in `assets/src/hall-map/a11y.test.ts` (jsdom).
+
+## Responsive UX (ADR-0037)
+
+- Cart bar in `assets/src/hall-map/cart.ts` (`showBar`, `ticketCount`); card layout in the block `style.css` files driven by `data-label`.
