@@ -79,6 +79,36 @@ final class Wpdb_Payment_Repository implements Payment_Ledger {
 			'duplicate' => 0,
 		);
 
+		// Parallel imports of one statement deadlock in INSERT IGNORE; one import of a site at a time (ADR-0041).
+		$lock = $this->wpdb->prefix . 'sd_payment_import';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Named lock; prepared.
+		if ( '1' !== $this->wpdb->get_var( $this->wpdb->prepare( 'SELECT GET_LOCK(%s, 30)', $lock ) ) ) {
+			throw new RuntimeException( 'Another import is running.' );
+		}
+
+		try {
+			$this->store( $file_name, $format, $user_id, $statement, $now, $result );
+		} finally {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Named lock; prepared.
+			$this->wpdb->query( $this->wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) ?? '' );
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Stores the batch and its payments in one transaction.
+	 *
+	 * @param string                                           $file_name The file name.
+	 * @param string                                           $format    The format.
+	 * @param int                                              $user_id   The user.
+	 * @param Parsed_Statement                                 $statement The statement.
+	 * @param DateTimeImmutable                                $now       The time.
+	 * @param array{batch: int, imported: int, duplicate: int} $result    The counts, filled in.
+	 *
+	 * @throws RuntimeException If a statement fails.
+	 */
+	private function store( string $file_name, string $format, int $user_id, Parsed_Statement $statement, DateTimeImmutable $now, array &$result ): void {
 		$this->transaction->run(
 			function () use ( $file_name, $format, $user_id, $statement, $now, &$result ): void {
 				$batches  = $this->table( 'payment_batches' );
@@ -106,8 +136,6 @@ final class Wpdb_Payment_Repository implements Payment_Ledger {
 				// phpcs:enable
 			}
 		);
-
-		return $result;
 	}
 
 	/**

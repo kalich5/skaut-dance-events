@@ -77,6 +77,9 @@ final class Checkout_Service {
 		$reservation = $this->reservations->get( $token );
 
 		if ( array() === $reservation->items ) {
+			// The cleanup may have deleted it between the two reads: then it is gone (Not_Found), not empty.
+			$this->reservations->get( $token );
+
 			throw new Invalid_Order( 'items', 'required' );
 		}
 
