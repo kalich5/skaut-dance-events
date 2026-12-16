@@ -53,7 +53,7 @@ test( 'a guest buys seats and gets the payment details', async ( {
 	const placed = page.getByRole( 'region', { name: 'Order placed' } );
 
 	await expect( placed ).toContainText( /Variable symbol: \d+/ );
-	await expect( placed ).toContainText( phone ? '450' : /3\s650/ );
+	await expect( placed ).toContainText( phone ? /\b450\b/ : /3[\s,.]?650/ );
 	await expect(
 		placed.getByRole( 'img', {
 			name: 'QR Platba code with the payment details',

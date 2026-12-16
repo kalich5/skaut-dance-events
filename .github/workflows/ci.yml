@@ -374,4 +374,4 @@ jobs:
         with:
           name: e2e-results
           path: test-results/
-          retention-days: 7
+          retention-days: 3
