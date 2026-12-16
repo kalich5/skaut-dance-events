@@ -19,6 +19,58 @@ Also inspect relevant source code, tests and ADRs.
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
 
+## Decisions (product owner, 2026-12-16)
+- Matching runs right after an import is confirmed; a "Match again" button
+  retries payments without an order (e.g. the order was placed later).
+- Partial payments add up: a payment lower than the outstanding amount is
+  linked and flagged; when the linked payments equal the order total, the
+  order becomes Paid automatically.
+- A Payment Manager has three actions on a flagged payment: link to an order
+  (by VS) and mark it paid, link without changing the order, resolve with a
+  note (e.g. returned outside the plugin). Every action is recorded.
+- To be recorded as ADR-0029 (extends ADR-0007).
+
+## Detailed Scope
+**Statuses** of `sd_payments.status`: `unmatched` (just imported),
+`matched` (applied to an order), `needs_review` with a reason, `resolved`
+(closed manually with a note). Migration 10 adds `review_reason`,
+`resolved_by`, `resolved_at`, `note` (short).
+
+**Automatic matching** (`Payment_Matcher`, Application, testable with
+in-memory repositories), per payment in VS order, in one transaction with the
+order change (version check, so a concurrent admin change wins):
+- VS identifies no order → `needs_review` / `unknown_symbol`;
+- currency differs → `wrong_currency` (linked);
+- order Cancelled → `late` (linked);
+- order already Paid → `duplicate` (linked);
+- Pending Payment or Overdue: sum of linked payments incl. this one
+  - equals the total → this and the earlier partial payments `matched`, order
+    → Paid (history actor 0 = system, reason `paid`; the paid email follows);
+  - lower → `needs_review` / `partial` (linked);
+  - higher → `needs_review` / `overpaid` (linked).
+- "Match again" retries `unmatched` and `unknown_symbol` payments.
+
+**Manual actions** (Payments screen, `sd_manage_payments`, nonce, versions):
+- link to the order with a given VS and mark it paid (allowed from Pending
+  Payment or Overdue; note required when the amounts differ);
+- link to an order without changing it;
+- resolve with a required note.
+Each sets `resolved_by/at` and `note`; order changes go to the order history
+with the user and note.
+
+**Screen**: status filter (all, needs review), reason labels, order VS and
+status in the list, an action form per flagged payment.
+
+## Tests
+- Unit: every matching rule, partial payments adding up, idempotent re-run.
+- Integration: import → order Paid and paid email queued; late, over-,
+  under-payment and unknown VS flagged without order change; manual actions
+  with capability, nonce and notes; concurrent order change; multisite.
+
+## Out of scope here
+Refunds, an orders admin screen (phase 21), editing or deleting payments,
+Fio API.
+
 ## Implementation Rules
 - Follow the established architecture.
 - Keep business logic testable.
