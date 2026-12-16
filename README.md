@@ -85,6 +85,9 @@ wp skaut-dance-events demo create --user=admin
 wp skaut-dance-events demo delete
 ```
 
+Bez WP-CLI (běžný hosting): **Dance Events → Settings → Demo data**.
+Scénář akceptačního testu: [docs/uat/admin-uat.cs.md](docs/uat/admin-uat.cs.md).
+
 Podrobné návody (česky):
 - [Návod pro pořadatele](docs/guide/cs/poradatel.md)
 - [Instalace a provoz](docs/guide/cs/provoz.md) – cron, zálohy, odinstalace,

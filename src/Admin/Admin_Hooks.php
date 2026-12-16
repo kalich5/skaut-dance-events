@@ -33,6 +33,7 @@ final class Admin_Hooks {
 	 * @param Checkin_Actions        $checkins The check-in buttons.
 	 * @param Privacy_Actions        $privacy  The anonymization buttons.
 	 * @param Privacy_Tools          $tools    The personal data exporter, eraser and policy text.
+	 * @param Demo_Actions           $demo     The demo data buttons.
 	 */
 	public function __construct(
 		private readonly Menu $menu,
@@ -48,7 +49,8 @@ final class Admin_Hooks {
 		private readonly Export_Actions $exports,
 		private readonly Checkin_Actions $checkins,
 		private readonly Privacy_Actions $privacy,
-		private readonly Privacy_Tools $tools
+		private readonly Privacy_Tools $tools,
+		private readonly Demo_Actions $demo
 	) {}
 
 	/**
@@ -83,6 +85,7 @@ final class Admin_Hooks {
 		$hooks->add_action( 'admin_post_' . Export_Actions::ACTION, array( $this->exports, 'handle' ) );
 		$hooks->add_action( 'admin_post_' . Checkin_Actions::ACTION, array( $this->checkins, 'handle' ) );
 		$hooks->add_action( 'admin_post_' . Privacy_Actions::ACTION, array( $this->privacy, 'handle' ) );
+		$hooks->add_action( 'admin_post_' . Demo_Actions::ACTION, array( $this->demo, 'handle' ) );
 		$hooks->add_filter( 'wp_privacy_personal_data_exporters', array( $this->tools, 'exporters' ) );
 		$hooks->add_filter( 'wp_privacy_personal_data_erasers', array( $this->tools, 'erasers' ) );
 		$hooks->add_action( 'admin_init', array( $this->tools, 'policy' ) );

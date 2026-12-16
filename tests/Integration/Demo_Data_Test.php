@@ -11,20 +11,24 @@ namespace SkautDance\Events\Tests\Integration;
 
 use DateTimeImmutable;
 use RuntimeException;
+use SkautDance\Events\Admin\Demo_Actions;
 use SkautDance\Events\Domain\Event\Event;
 use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Demo\Demo_Data;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
+use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Tests\Unit\Event\Event_Test;
 use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
 use WP_UnitTestCase;
+use WPDieException;
 
 /**
  * Tests the demo data: the scenario, no email, and removal of exactly the demo records (phase 36, ADR-0043).
  *
  * @covers \SkautDance\Events\Infrastructure\Demo\Demo_Data
+ * @covers \SkautDance\Events\Admin\Demo_Actions
  */
 final class Demo_Data_Test extends WP_UnitTestCase {
 
@@ -105,6 +109,49 @@ final class Demo_Data_Test extends WP_UnitTestCase {
 		$this->assertTrue( $this->demo()->delete() );
 		$this->assertSame( 0, ( new Wpdb_Event_Repository( $wpdb ) )->count( null ) );
 		restore_current_blog();
+	}
+
+	/**
+	 * Tests the Settings buttons (phase 38): only for administrators with a valid nonce; create once, then delete.
+	 */
+	public function test_settings_buttons(): void {
+		( new Role_Installer() )->provision();
+		$actions = new Demo_Actions( $this->demo() );
+		$request = static fn ( string $operation ): array => array(
+			'operation' => $operation,
+			'_wpnonce'  => wp_create_nonce( Demo_Actions::ACTION . '_' . $operation ),
+		);
+		$result  = static function ( string $url ): string {
+			parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+
+			return is_string( $query[ Demo_Actions::RESULT ] ?? null ) ? $query[ Demo_Actions::RESULT ] : '';
+		};
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_event_manager' ) ) );
+
+		try {
+			$actions->run( $request( 'create' ) );
+			$this->fail( 'An event manager cannot create demo data.' );
+		} catch ( WPDieException ) {
+			$this->assertFalse( $this->demo()->exists() );
+		}
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		grant_super_admin( get_current_user_id() );
+
+		try {
+			$actions->run( array( 'operation' => 'create' ) );
+			$this->fail( 'A request without the nonce is refused.' );
+		} catch ( WPDieException ) {
+			$this->assertFalse( $this->demo()->exists() );
+		}
+
+		$this->assertSame( 'created', $result( $actions->run( $request( 'create' ) ) ) );
+		$this->assertTrue( $this->demo()->exists() );
+		$this->assertSame( 'exists', $result( $actions->run( $request( 'create' ) ) ), 'Only one demo.' );
+		$this->assertSame( 'deleted', $result( $actions->run( $request( 'delete' ) ) ) );
+		$this->assertFalse( $this->demo()->exists() );
+		$this->assertSame( 'missing', $result( $actions->run( $request( 'delete' ) ) ) );
 	}
 
 	/**

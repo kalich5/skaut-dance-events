@@ -42,7 +42,7 @@
 | 37 | DONE | e2e in CI | Playwright on the ZIP with demo data: guest purchase (desktop, phone), import, review, cancel, check-in, export, seat race (ADR-0044); fix: deadlock retry in transactions (ADR-0045) |
 | 37A | DONE | unit, integration, Vitest, e2e | Signed QR code per ticket on the order page and in the paid email; scanner on Check-in (camera, reader), REST scan routes (ADR-0046) |
 | 37B | DONE | unit, integration, Vitest, e2e | One QR code per order in a PDF (tFPDF) attached to the paid email and on the order page; scan shows the order, staff confirms (ADR-0047) |
-| 38 | READY | — | Needs detailing and approval |
+| 38 | IN PROGRESS | integration (demo buttons) | Czech UAT script `docs/uat/admin-uat.cs.md`; demo data from Settings (ADR-0048); waiting for the owner's UAT on hosting and defect fixes |
 | 39 | BLOCKED | — | — |
 | 40 | BLOCKED | — | — |
 | 41 | BLOCKED | — | — |

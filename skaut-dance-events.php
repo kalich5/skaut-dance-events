@@ -18,6 +18,7 @@ declare( strict_types = 1 );
 use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Admin\Checkin_Actions;
 use SkautDance\Events\Admin\Checkin_Screen;
+use SkautDance\Events\Admin\Demo_Actions;
 use SkautDance\Events\Admin\Event_Actions;
 use SkautDance\Events\Admin\Event_Hall_Actions;
 use SkautDance\Events\Admin\Events_Screen;
@@ -141,7 +142,8 @@ require_once __DIR__ . '/autoload.php';
 			new Export_Actions( $events, new Wpdb_Order_Query( $GLOBALS['wpdb'] ), $bank, $door, $clock ),
 			new Checkin_Actions( new Checkin_Service( $door, $clock ) ),
 			new Privacy_Actions( $anonymizer, new Wpdb_Order_Query( $GLOBALS['wpdb'] ), $events, $clock ),
-			new Privacy_Tools( $anonymizer, $clock )
+			new Privacy_Tools( $anonymizer, $clock ),
+			new Demo_Actions( new Demo_Data( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ), $clock ) )
 		),
 		new Hall_Layout_Controller( $hall_service ),
 		new Hall_Map_Block( __FILE__, $public_map, $events ),

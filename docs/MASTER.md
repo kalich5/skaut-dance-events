@@ -20,7 +20,7 @@ loads only the context needed for the current task.
 
 ## Current phase
 **Phase 38 — Admin UAT**
-Status: READY (needs detailing and approval)
+Status: IN PROGRESS (owner runs `docs/uat/admin-uat.cs.md`)
 File: `docs/phases/38-admin-uat.md`
 
 ## Supported Platform and Compatibility
