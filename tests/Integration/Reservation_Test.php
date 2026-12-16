@@ -851,7 +851,13 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$this->clock->now = new DateTimeImmutable( '2026-12-14 10:00:01 UTC' );
 		$service->expire();
 		$service->extend( $placed[2], 2, 1, new DateTimeImmutable( '2026-12-20 10:00:00 UTC' ) );
-		$this->service->add_seat( $this->new_token(), 't2:5' );
+		$token = $this->new_token();
+		$this->service->add_seat( $token, 't2:5' );
+		$late     = $this->checkout->checkout( $token, $this->customer(), array(), true );
+		$payments = new Wpdb_Payment_Repository( $wpdb, new Savepoint_Transaction() );
+		$payments->import( 'x.csv', 'fio', 1, ( new Statement_Parser() )->parse( "Datum;Objem;VS;ID pohybu\n14.12.2026;{$late->total->to_decimal()};{$late->variable_symbol};a\n", Statement_Mapping::fio() ), $this->clock->now() );
+		( new Payment_Matcher( $payments, $orders, $this->clock ) )->match_pending();
+		$this->service->add_seat( $this->new_token(), 't1:1' );
 
 		$counts = array();
 
@@ -864,13 +870,18 @@ final class Reservation_Test extends WP_UnitTestCase {
 			array(
 				'cancelled'       => '1/1',
 				'overdue'         => '1/1',
-				'paid'            => '1/1',
+				'paid'            => '2/2',
 				'pending_payment' => '1/1',
 			),
 			$counts
 		);
 		$types = $query->type_totals( $this->event->value() );
-		$this->assertSame( array( '3', '1' ), array( $types[0]['tickets'], $types[0]['paid_tickets'] ), 'Cancelled tickets are not sold.' );
+		$this->assertSame( array( '4', '2' ), array( $types[0]['tickets'], $types[0]['paid_tickets'] ), 'Cancelled tickets are not sold.' );
+		$this->assertSame(
+			array( array( '2026-12-11', '3', '1' ), array( '2026-12-14', '1', '0' ) ),
+			array_map( static fn ( array $row ): array => array( $row['day'], $row['orders'], $row['cancelled'] ), $query->daily_totals( $this->event->value(), 0 ) )
+		);
+		$this->assertSame( array( array( 'matched', '1', (string) $late->total->minor_amount() ) ), array_map( static fn ( array $row ): array => array( $row['status'], $row['payments'], $row['amount'] ), $query->payment_totals( $this->event->value() ) ) );
 
 		$overview = new Event_Overview( new Wpdb_Event_Hall_Repository( $wpdb, new Savepoint_Transaction() ), new Wpdb_Ticket_Type_Repository( $wpdb, new Savepoint_Transaction() ), $this->reservations, $this->clock );
 		$event    = $this->events->find( $this->event );
@@ -884,8 +895,9 @@ final class Reservation_Test extends WP_UnitTestCase {
 		ob_start();
 		$screen->render();
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( '3 / 17', $html );
-		$this->assertStringContainsString( '17.6 %', $html );
+		$this->assertStringContainsString( '4 / 17', $html );
+		$this->assertStringContainsString( '23.5 %', $html );
+		$this->assertStringContainsString( 'Payment reconciliation', $html );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$this->expectException( WPDieException::class );

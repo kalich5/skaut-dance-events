@@ -9,10 +9,12 @@ declare( strict_types = 1 );
 
 namespace SkautDance\Events\Admin;
 
+use DateTimeImmutable;
 use SkautDance\Events\Application\Capability;
 use SkautDance\Events\Application\Clock;
 use SkautDance\Events\Application\Event\Event_Repository;
 use SkautDance\Events\Application\Frontend\Sales_State;
+use SkautDance\Events\Application\Payment\Stored_Payment;
 use SkautDance\Events\Application\Report\Event_Overview;
 use SkautDance\Events\Domain\Event\Event;
 use SkautDance\Events\Domain\Event\Event_Status;
@@ -90,6 +92,8 @@ final class Overview_Screen implements Screen {
 		$this->render_cards( $event );
 		$this->render_statuses( $event->id->value() );
 		$this->render_types( $event->id->value() );
+		$this->render_days( $event->id->value() );
+		$this->render_reconciliation( $event->id->value() );
 		echo '</div>';
 	}
 
@@ -142,6 +146,7 @@ final class Overview_Screen implements Screen {
 		$live    = $this->overview->of( $event );
 		$sold    = 0;
 		$revenue = array();
+		$average = array();
 
 		foreach ( $this->orders->status_totals( (int) $event->id?->value() ) as $row ) {
 			if ( Order_Status::Cancelled->value !== $row['status'] ) {
@@ -150,6 +155,7 @@ final class Overview_Screen implements Screen {
 
 			if ( Order_Status::Paid->value === $row['status'] ) {
 				$revenue[] = Money_Formatter::format( new Money( (int) $row['amount'], Currency::from_code( $row['currency'] ) ) );
+				$average[] = Money_Formatter::format( new Money( self::average( (int) $row['amount'], (int) $row['orders'] ), Currency::from_code( $row['currency'] ) ) );
 			}
 		}
 
@@ -157,6 +163,7 @@ final class Overview_Screen implements Screen {
 			__( 'Sold / capacity', 'skaut-dance-events' ) => number_format_i18n( $sold ) . ' / ' . number_format_i18n( $live['capacity'] ),
 			__( 'Occupancy', 'skaut-dance-events' )       => 0 === $live['capacity'] ? '–' : number_format_i18n( 100 * $sold / $live['capacity'], 1 ) . ' %',
 			__( 'Revenue (paid)', 'skaut-dance-events' )  => array() === $revenue ? Money_Formatter::format( new Money( 0, Currency::czk() ) ) : implode( ', ', $revenue ),
+			__( 'Average paid order', 'skaut-dance-events' ) => array() === $average ? '–' : implode( ', ', $average ),
 			__( 'Active reservations', 'skaut-dance-events' ) => number_format_i18n( $live['held'] ),
 			__( 'Sales', 'skaut-dance-events' )           => self::sales_label( $live['sales'] ),
 		);
@@ -227,6 +234,123 @@ final class Overview_Screen implements Screen {
 		}
 
 		echo '</tbody></table>';
+	}
+
+	/**
+	 * Renders the sales by day with running totals.
+	 *
+	 * @param int $event_id The event.
+	 */
+	private function render_days( int $event_id ): void {
+		$rows = $this->orders->daily_totals( $event_id, wp_timezone()->getOffset( $this->clock->now() ) );
+
+		printf( '<h2>%s</h2>', esc_html__( 'Sales by day', 'skaut-dance-events' ) );
+
+		if ( array() === $rows ) {
+			printf( '<p>%s</p>', esc_html__( 'No orders yet.', 'skaut-dance-events' ) );
+
+			return;
+		}
+
+		echo '<table class="widefat striped" style="max-width:60em"><thead><tr>';
+
+		foreach ( array( __( 'Day', 'skaut-dance-events' ), __( 'Orders', 'skaut-dance-events' ), __( 'Tickets', 'skaut-dance-events' ), __( 'Amount', 'skaut-dance-events' ), __( 'Tickets in total', 'skaut-dance-events' ), __( 'Amount in total', 'skaut-dance-events' ), __( 'Cancelled since', 'skaut-dance-events' ) ) as $heading ) {
+			printf( '<th scope="col">%s</th>', esc_html( $heading ) );
+		}
+
+		echo '</tr></thead><tbody>';
+		$tickets = 0;
+		$amounts = array();
+
+		foreach ( $rows as $row ) {
+			$tickets                    += (int) $row['tickets'];
+			$amounts[ $row['currency'] ] = ( $amounts[ $row['currency'] ] ?? 0 ) + (int) $row['amount'];
+			$currency                    = Currency::from_code( $row['currency'] );
+			printf(
+				'<tr><th scope="row">%s</th><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+				esc_html( (string) wp_date( (string) get_option( 'date_format' ), ( new DateTimeImmutable( $row['day'] . ' 12:00', wp_timezone() ) )->getTimestamp() ) ),
+				esc_html( number_format_i18n( (int) $row['orders'] ) ),
+				esc_html( number_format_i18n( (int) $row['tickets'] ) ),
+				esc_html( Money_Formatter::format( new Money( (int) $row['amount'], $currency ) ) ),
+				esc_html( number_format_i18n( $tickets ) ),
+				esc_html( Money_Formatter::format( new Money( $amounts[ $row['currency'] ], $currency ) ) ),
+				esc_html( number_format_i18n( (int) $row['cancelled'] ) )
+			);
+		}
+
+		echo '</tbody></table>';
+	}
+
+	/**
+	 * Renders the payments of the event's orders and the difference to the paid orders.
+	 *
+	 * @param int $event_id The event.
+	 */
+	private function render_reconciliation( int $event_id ): void {
+		$paid    = array();
+		$matched = array();
+
+		foreach ( $this->orders->status_totals( $event_id ) as $row ) {
+			if ( Order_Status::Paid->value === $row['status'] ) {
+				$paid[ $row['currency'] ] = (int) $row['amount'];
+			}
+		}
+
+		printf( '<h2>%s</h2><table class="widefat striped" style="max-width:40em"><thead><tr><th scope="col">%s</th><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>', esc_html__( 'Payment reconciliation', 'skaut-dance-events' ), esc_html__( 'Payments', 'skaut-dance-events' ), esc_html__( 'Count', 'skaut-dance-events' ), esc_html__( 'Amount', 'skaut-dance-events' ) );
+
+		foreach ( $this->orders->payment_totals( $event_id ) as $row ) {
+			if ( Stored_Payment::MATCHED === $row['status'] ) {
+				$matched[ $row['currency'] ] = (int) $row['amount'];
+			}
+
+			printf(
+				'<tr><th scope="row">%s</th><td>%s</td><td>%s</td></tr>',
+				esc_html( self::payment_label( $row['status'] ) ),
+				esc_html( number_format_i18n( (int) $row['payments'] ) ),
+				esc_html( Money_Formatter::format( new Money( (int) $row['amount'], Currency::from_code( $row['currency'] ) ) ) )
+			);
+		}
+
+		foreach ( array_unique( array_merge( array_keys( $paid ), array_keys( $matched ) ) ) as $code ) {
+			$currency = Currency::from_code( (string) $code );
+
+			foreach (
+				array(
+					__( 'Paid orders', 'skaut-dance-events' )      => $paid[ $code ] ?? 0,
+					__( 'Matched payments', 'skaut-dance-events' ) => $matched[ $code ] ?? 0,
+					__( 'Difference', 'skaut-dance-events' )       => ( $paid[ $code ] ?? 0 ) - ( $matched[ $code ] ?? 0 ),
+				) as $label => $amount
+			) {
+				printf( '<tr><th scope="row">%s</th><td></td><td><strong>%s</strong></td></tr>', esc_html( $label ), esc_html( Money_Formatter::format( new Money( $amount, $currency ) ) ) );
+			}
+		}
+
+		echo '</tbody></table>';
+		printf( '<p class="description">%s</p>', esc_html__( 'A difference comes from orders marked paid without a bank payment, partial payments or overpayments.', 'skaut-dance-events' ) );
+	}
+
+	/**
+	 * Rounds half up the average of an amount over a count.
+	 *
+	 * @param int $amount The amount in minor units.
+	 * @param int $count  The count.
+	 */
+	public static function average( int $amount, int $count ): int {
+		return $count < 1 ? 0 : intdiv( 2 * $amount + $count, 2 * $count );
+	}
+
+	/**
+	 * The name of a payment status.
+	 *
+	 * @param string $status The status.
+	 */
+	private static function payment_label( string $status ): string {
+		return match ( $status ) {
+			Stored_Payment::MATCHED      => __( 'Matched', 'skaut-dance-events' ),
+			Stored_Payment::NEEDS_REVIEW => __( 'Needs review', 'skaut-dance-events' ),
+			Stored_Payment::RESOLVED     => __( 'Resolved', 'skaut-dance-events' ),
+			default                      => __( 'Unmatched', 'skaut-dance-events' ),
+		};
 	}
 
 	/**

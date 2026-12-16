@@ -145,6 +145,46 @@ final class Wpdb_Order_Query {
 	}
 
 	/**
+	 * Orders by the day they were created, in the site's current UTC offset.
+	 * Cancelled orders are only counted in `cancelled`; the other figures are of orders still valid.
+	 *
+	 * @param int $event_id The event.
+	 * @param int $offset   The site's UTC offset in seconds.
+	 *
+	 * @return list<array{day: string, currency: string, orders: string, tickets: string, amount: string, cancelled: string}>
+	 */
+	public function daily_totals( int $event_id, int $offset ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		$rows = $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT DATE(DATE_ADD(o.created_at, INTERVAL %d SECOND)) AS day, o.currency, SUM(o.status <> %s) AS orders, SUM(IF(o.status <> %s, (SELECT COUNT(*) FROM %i i WHERE i.order_id = o.id), 0)) AS tickets, SUM(IF(o.status <> %s, o.total_amount, 0)) AS amount, SUM(o.status = %s) AS cancelled FROM %i o WHERE o.event_id = %d GROUP BY day, o.currency ORDER BY day, o.currency', $offset, 'cancelled', 'cancelled', $this->table( 'order_items' ), 'cancelled', 'cancelled', $this->table( 'orders' ), $event_id ) ?? '', ARRAY_A );
+
+		/**
+		 * The rows as selected.
+		 *
+		 * @var list<array{day: string, currency: string, orders: string, tickets: string, amount: string, cancelled: string}>
+		 */
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Incoming payments linked to the event's orders, by status and currency.
+	 *
+	 * @param int $event_id The event.
+	 *
+	 * @return list<array{status: string, currency: string, payments: string, amount: string}>
+	 */
+	public function payment_totals( int $event_id ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		$rows = $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT p.status, p.currency, COUNT(*) AS payments, SUM(p.amount_minor) AS amount FROM %i p JOIN %i o ON o.id = p.order_id WHERE o.event_id = %d GROUP BY p.status, p.currency', $this->table( 'payments' ), $this->table( 'orders' ), $event_id ) ?? '', ARRAY_A );
+
+		/**
+		 * The rows as selected.
+		 *
+		 * @var list<array{status: string, currency: string, payments: string, amount: string}>
+		 */
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
 	 * The values of the filter condition, in placeholder order.
 	 *
 	 * @param int    $event_id The event, 0 for all.
