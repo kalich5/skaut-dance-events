@@ -19,16 +19,21 @@ Also inspect relevant source code, tests and ADRs.
 1. **The product owner runs the UAT** from a Czech step-by-step script
    (`docs/uat/admin-uat.cs.md`); Claude writes the script, the environment
    and fixes the reported defects.
-2. **Local environment: Docker Desktop + `@wordpress/env`.** No Docker or
-   MySQL is installed yet: the owner installs Docker Desktop once.
-   `.wp-env.json` starts WordPress 7.0 multisite with MySQL, the built
-   plugin and a second site; `npm run uat` builds, starts, provisions the bank
-   account, the order page with both blocks and the demo data (as
-   `tests/E2E/setup.sh`), creates one user per plugin role and prints the
-   URLs and logins. `npm run uat:stop` / `uat:reset` stop or wipe it. Email is
-   caught, not sent (wp-env has no mail; the script installs no mail plugin
-   but sends through a `pre_wp_mail` mu-plugin that writes each email and its
-   PDF into `uat-mail/`).
+2. **Environment: the owner's WordPress hosting** (nothing can be installed on
+   the work computer). The owner uploads the plugin ZIP (the `skaut-dance-events`
+   artifact of a green CI run, or a GitHub release) through Plugins → Add New →
+   Upload. Hosting often has no SSH or WP-CLI, so:
+   - **demo data from the admin:** Settings gets a "Demo data" section with
+     Create and Delete buttons (`manage_options`, nonce, the existing
+     `Demo_Data`; refused when the site already has demo data), marked as not
+     for production. WP-CLI keeps working;
+   - the script starts with a checklist of the hosting: WordPress 7.0+, PHP 8.3+,
+     pretty permalinks, outgoing email working, PHP GD (QR image in emails;
+     the PDF works without it), multisite optional (the isolation steps are
+     skipped on a single site);
+   - test users per role are created by hand in Users (the script says how);
+   - emails really go out: the tester buys with their own address, demo
+     customers use `example.org` and get nothing.
 3. **Script contents**, each step with the expected result and a column for
    OK / defect: hall editor; event and ticket types; public sale on desktop
    and phone (seat, whole table, 15-minute hold); order page and payment QR;
@@ -37,7 +42,8 @@ Also inspect relevant source code, tests and ADRs.
    (phone camera), partial confirmation, undo; overview and CSV exports;
    roles (each plugin role sees only its screens); multisite isolation (second
    site has its own data); privacy export/erase; accessibility smoke
-   (keyboard only, screen zoom 200 %).
+   (keyboard only, screen zoom 200 %). At the end: delete the demo data and
+   check the site is clean.
 4. **Defects** are reported by the owner in chat; each fix gets a test, goes on
    `feature/phase-38-uat-fixes`, and the script records the result. The phase
    is done when every step is OK or a defect is accepted as a known limitation
