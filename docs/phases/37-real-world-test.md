@@ -3,6 +3,31 @@
 ## Objective
 Run realistic end-to-end testing.
 
+## Decisions (approved)
+1. **Playwright E2E in CI.** New dev dependency `@playwright/test` (npm, dev
+   only; Chromium installed in CI only). A CI job `e2e` needs `package`:
+   installs the ZIP into a clean WordPress 7.0 / PHP 8.3 with WP-CLI (as the
+   smoke job), runs `wp skaut-dance-events demo create`, sets the bank account
+   and a page with the Hall map and Order blocks, serves it with `wp server`,
+   and runs `tests/E2E/*.spec.ts`. Failure screenshots and traces are
+   uploaded as an artifact.
+2. **Paths covered**
+   - Guest purchase: hall map, a seat and a whole table, cart, checkout form,
+     order page with variable symbol and QR; desktop and phone viewport.
+   - Payments and orders (admin): import a statement CSV for the new order,
+     the order becomes paid; the review payment of the demo is resolved;
+     an order is cancelled and its seats are free again on the map.
+   - Check-in and exports: check in a paid ticket, undo, download a CSV
+     export and check its header.
+   - Seat race: two browser contexts pick the same seat; one gets the
+     refusal, the map of the other shows it taken.
+3. Selectors use roles and labels (the accessible names the a11y work added),
+   not CSS classes. No production code changes unless a test finds a bug.
+
+## Deliverables
+- `tests/E2E/` specs and `playwright.config.ts`, `package.json` scripts,
+  CI job `e2e`, ADR-0044-end-to-end-tests, `docs/TESTING.md`, status.
+
 ## Required Context
 Read:
 - `CLAUDE.md`
