@@ -48,6 +48,13 @@ final class In_Memory_Order_Repository implements Order_Repository {
 	public array $keep_unpaid = array();
 
 	/**
+	 * Detail changes by order.
+	 *
+	 * @var array<int, array{customer: Customer|null, attendees: array<int, string|null>}>
+	 */
+	public array $details = array();
+
+	/**
 	 * Not supported.
 	 *
 	 * @param Reservation       $reservation The reservation.
@@ -105,6 +112,20 @@ final class In_Memory_Order_Repository implements Order_Repository {
 		if ( null !== $within ) {
 			$within();
 		}
+	}
+
+	/**
+	 * Records detail changes.
+	 *
+	 * @param int                     $order_id  The order.
+	 * @param Customer|null           $customer  The contact.
+	 * @param array<int, string|null> $attendees The names.
+	 */
+	public function update_details( int $order_id, ?Customer $customer, array $attendees ): void {
+		$this->details[ $order_id ] = array(
+			'customer'  => $customer,
+			'attendees' => $attendees,
+		);
 	}
 
 	/**

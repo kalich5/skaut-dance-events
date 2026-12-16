@@ -13,6 +13,7 @@ use DateTimeImmutable;
 use SkautDance\Events\Application\Clock;
 use SkautDance\Events\Application\Concurrent_Modification;
 use SkautDance\Events\Application\Not_Found;
+use SkautDance\Events\Domain\Order\Customer;
 use SkautDance\Events\Domain\Order\Invalid_Order;
 use SkautDance\Events\Domain\Order\Invalid_Order_Transition;
 use SkautDance\Events\Domain\Order\Order_Status;
@@ -123,13 +124,47 @@ final class Order_Service {
 	}
 
 	/**
+	 * Changes the buyer contact and attendee names; recorded in the history without the old values.
+	 *
+	 * @param int                $id        The order.
+	 * @param int                $version   The version the admin saw.
+	 * @param int                $actor     The WordPress user.
+	 * @param Customer|null      $customer  The new contact, null to keep it.
+	 * @param array<int, string> $attendees Attendee name by order item id; empty clears it.
+	 *
+	 * @throws Invalid_Order If an attendee name is too long.
+	 */
+	public function update_details( int $id, int $version, int $actor, ?Customer $customer, array $attendees ): void {
+		$names = array();
+
+		foreach ( $attendees as $item => $name ) {
+			$name = trim( $name );
+
+			if ( mb_strlen( $name ) > Customer::MAX_NAME ) {
+				throw new Invalid_Order( 'attendees.' . $item, 'too_long' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- A field name for code, never printed.
+			}
+
+			$names[ $item ] = '' === $name ? null : $name;
+		}
+
+		$order = $this->load( $id, $version );
+
+		$this->orders->change(
+			$order,
+			new Order_Change( $order->status, $order->due_at, $actor, Order_Change::DETAILS_CHANGED ),
+			$this->clock->now(),
+			fn () => $this->orders->update_details( $order->id, $customer, $names )
+		);
+	}
+
+	/**
 	 * Loads an order at the version the caller saw.
 	 *
 	 * @param int $id      The order.
 	 * @param int $version The version.
 	 *
-	 * @throws Not_Found               If the order does not exist.
-	 * @throws Concurrent_Modification If the version differs.
+	 * @throws Not_Found               If there is no such order.
+	 * @throws Concurrent_Modification If it changed meanwhile.
 	 */
 	private function load( int $id, int $version ): Order {
 		$order = $this->orders->find( $id );

@@ -11,6 +11,8 @@ namespace SkautDance\Events\Tests\Integration;
 
 use ArrayObject;
 use DateTimeImmutable;
+use SkautDance\Events\Admin\Order_Actions;
+use SkautDance\Events\Admin\Orders_Screen;
 use SkautDance\Events\Admin\Payment_Actions;
 use SkautDance\Events\Application\Concurrent_Modification;
 use SkautDance\Events\Application\Email\Email_Type;
@@ -42,6 +44,7 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository;
@@ -84,6 +87,9 @@ use WPDieException;
  * @covers \SkautDance\Events\Application\Payment\Payment_Matcher
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository
  * @covers \SkautDance\Events\Admin\Payment_Actions
+ * @covers \SkautDance\Events\Admin\Order_Actions
+ * @covers \SkautDance\Events\Admin\Orders_Screen
+ * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query
  * @covers \SkautDance\Events\Infrastructure\WordPress\Email_Sender
  * @covers \SkautDance\Events\Infrastructure\WordPress\Email_Templates
  */
@@ -639,6 +645,88 @@ final class Reservation_Test extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_viewer' ) ) );
 		$this->expectException( WPDieException::class );
 		$actions->match( array( '_wpnonce' => wp_create_nonce( Payment_Actions::MATCH ) ) );
+	}
+
+	/**
+	 * Tests the order administration: list filters, detail escaping, actions with capability, nonce and version,
+	 * resend, and the view of another site.
+	 */
+	public function test_order_admin(): void {
+		global $wpdb;
+
+		$orders  = new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction(), $this->emails );
+		$query   = new Wpdb_Order_Query( $wpdb );
+		$actions = new Order_Actions( new Order_Service( $orders, $this->clock ), $this->emails, $this->clock );
+		$token   = $this->new_token();
+		$this->service->add_seat( $token, 't2:1' );
+		$order = $this->checkout->checkout( $token, new Customer( 'Jana', '<b>Nová</b>', 'jana@example.org', '+420 777 123 456' ), array(), true );
+		$vs    = (string) $order->variable_symbol;
+
+		$this->assertSame( array( $vs ), array_column( $query->list( 0, 'pending_payment', 'jana@', 1, 10 ), 'variable_symbol' ) );
+		$this->assertSame( array( $vs ), array_column( $query->list( 0, '', $vs, 1, 10 ), 'variable_symbol' ) );
+		$this->assertSame( 0, $query->count( 0, 'paid', '' ) );
+		$this->assertSame( 0, $query->count( 0, '', '%' ), 'LIKE wildcards are literal.' );
+
+		( new Role_Installer() )->provision();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_payment_manager' ) ) );
+		$run  = fn ( string $operation, array $fields, int $version = 1 ): string => $actions->run(
+			array_merge(
+				array(
+					'_wpnonce'  => wp_create_nonce( Order_Actions::nonce_action( $operation, $order->id ) ),
+					'operation' => $operation,
+					'order'     => (string) $order->id,
+					'version'   => (string) $version,
+				),
+				$fields
+			)
+		);
+		$item = (int) $query->children( 'items', $order->id )[0]['id'];
+
+		$this->assertStringContainsString( 'error=required', $run( 'pay', array( 'note' => '' ) ) );
+		$this->assertStringContainsString(
+			'message=details',
+			$run(
+				'details',
+				array(
+					'first_name' => 'Jana',
+					'last_name'  => 'Nováková',
+					'email'      => 'jana@example.org',
+					'phone'      => '+420 777 123 456',
+					'attendees'  => array( $item => 'Eva <i>Malá</i>' ),
+				)
+			)
+		);
+		$this->assertSame( 'Eva Malá', $query->children( 'items', $order->id )[0]['attendee_name'] );
+		$this->assertStringContainsString( 'error=conflict', $run( 'pay', array( 'note' => 'Cash' ), 1 ), 'A stale version is refused.' );
+
+		$sender = new Email_Sender( $this->emails, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Email_Templates(), $this->clock );
+		add_filter( 'pre_wp_mail', '__return_true' );
+		$sender->send_due();
+		$this->assertStringContainsString( 'message=resend', $run( 'resend', array(), 2 ) );
+		$this->assertSame( 'pending', $query->children( 'emails', $order->id )[0]['status'] );
+
+		$this->assertStringContainsString( 'message=pay', $run( 'pay', array( 'note' => 'Cash at the door' ), 2 ) );
+		$this->assertSame( array( 'details_changed', 'paid' ), array_slice( array_column( $query->children( 'history', $order->id ), 'reason' ), 1 ) );
+		$this->assertStringContainsString( 'error=state', $run( 'extend', array( 'due_at' => '2027-01-10T18:00' ), 3 ) );
+		$this->assertStringContainsString( 'message=cancel', $run( 'cancel', array( 'note' => '' ), 3 ) );
+
+		$_GET = array( 'order' => (string) $order->id ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Test request.
+		ob_start();
+		( new Orders_Screen( $query ) )->render();
+		$html = (string) ob_get_clean();
+		$_GET = array();
+		$this->assertStringContainsString( 'Cash at the door', $html );
+		$this->assertStringNotContainsString( 'name="operation" value="cancel"', $html, 'A cancelled order cannot be cancelled again.' );
+
+		$this->expectException( WPDieException::class );
+		$actions->run(
+			array(
+				'operation' => 'cancel',
+				'order'     => (string) $order->id,
+				'version'   => '4',
+				'_wpnonce'  => wp_create_nonce( Order_Actions::nonce_action( 'pay', $order->id ) ),
+			)
+		);
 	}
 
 	/**

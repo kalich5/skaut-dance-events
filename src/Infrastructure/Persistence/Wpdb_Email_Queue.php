@@ -66,6 +66,24 @@ final class Wpdb_Email_Queue {
 	}
 
 	/**
+	 * Sends an already queued email again: back to pending with no attempts.
+	 *
+	 * @param int               $order_id The order.
+	 * @param Email_Type        $type     The email.
+	 * @param DateTimeImmutable $now      The current time.
+	 *
+	 * @return bool Whether the order had that email.
+	 */
+	public function resend( int $order_id, Email_Type $type, DateTimeImmutable $now ): bool {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+		$updated = (int) $this->wpdb->query( $this->wpdb->prepare( 'UPDATE %i SET status = %s, attempts = 0, next_attempt_at = %s, last_error = NULL, sent_at = NULL WHERE order_id = %d AND type = %s', $this->table( 'email_queue' ), 'pending', $this->utc( $now ), $order_id, $type->value ) ?? '' );
+
+		$this->queued = $this->queued || $updated > 0;
+
+		return $updated > 0;
+	}
+
+	/**
 	 * Queues a reminder for Pending Payment orders due within a day that have none yet.
 	 *
 	 * @param DateTimeImmutable $now   The current time.

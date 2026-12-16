@@ -28,6 +28,7 @@ final class Admin_Hooks {
 	 * @param Ticket_Type_Actions    $tickets  The ticket type handlers.
 	 * @param Hall_Editor_Assets     $editor   The hall editor scripts.
 	 * @param Payment_Actions        $payments The statement import handlers.
+	 * @param Order_Actions          $orders   The order handlers.
 	 */
 	public function __construct(
 		private readonly Menu $menu,
@@ -38,7 +39,8 @@ final class Admin_Hooks {
 		private readonly Event_Hall_Actions $event_halls,
 		private readonly Ticket_Type_Actions $tickets,
 		private readonly Hall_Editor_Assets $editor,
-		private readonly Payment_Actions $payments
+		private readonly Payment_Actions $payments,
+		private readonly Order_Actions $orders
 	) {}
 
 	/**
@@ -69,6 +71,7 @@ final class Admin_Hooks {
 		$hooks->add_action( 'admin_post_' . Payment_Actions::MAPPING, array( $this->payments, 'handle_mapping' ) );
 		$hooks->add_action( 'admin_post_' . Payment_Actions::MATCH, array( $this->payments, 'handle_match' ) );
 		$hooks->add_action( 'admin_post_' . Payment_Actions::REVIEW, array( $this->payments, 'handle_review' ) );
+		$hooks->add_action( 'admin_post_' . Order_Actions::ACTION, array( $this->orders, 'handle' ) );
 		$hooks->add_action( 'admin_enqueue_scripts', array( $this->editor, 'enqueue' ) );
 	}
 }

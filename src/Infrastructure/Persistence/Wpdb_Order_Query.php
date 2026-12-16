@@ -1,0 +1,152 @@
+<?php
+/**
+ * Contains the Wpdb_Order_Query class.
+ *
+ * @package skaut-dance-events
+ */
+
+declare( strict_types = 1 );
+
+namespace SkautDance\Events\Infrastructure\Persistence;
+
+use SkautDance\Events\Infrastructure\Database\Table_Names;
+use wpdb;
+
+/**
+ * Read-only order views for the admin of the current site: list, detail, items, payments, history, emails (ADR-0030).
+ */
+final class Wpdb_Order_Query {
+
+	/**
+	 * Constructs the query.
+	 *
+	 * @param wpdb $wpdb The database.
+	 */
+	public function __construct( private readonly wpdb $wpdb ) {}
+
+	/**
+	 * A page of orders, newest first.
+	 *
+	 * @param int    $event_id The event, 0 for all.
+	 * @param string $status   The status, empty for all.
+	 * @param string $search   VS, name or email, may be empty.
+	 * @param int    $page     The page, from 1.
+	 * @param int    $per_page Orders per page.
+	 *
+	 * @return list<array<string, string|null>>
+	 */
+	public function list( int $event_id, string $status, string $search, int $page, int $per_page ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom tables; prepared inline with %i; the filter values are spread.
+		$rows = $this->wpdb->get_results( $this->wpdb->prepare( "SELECT o.id, o.variable_symbol, o.first_name, o.last_name, o.email, o.total_amount, o.currency, o.status, o.due_at, o.created_at, e.name AS event_name FROM %i o LEFT JOIN %i e ON e.id = o.event_id WHERE ( %d = 0 OR o.event_id = %d ) AND ( %s = '' OR o.status = %s ) AND ( %s = '' OR o.variable_symbol = %s OR CONCAT(o.first_name, ' ', o.last_name) LIKE %s OR o.email LIKE %s ) ORDER BY o.id DESC LIMIT %d OFFSET %d", $this->table( 'orders' ), $this->table( 'events' ), ...array_merge( $this->filters( $event_id, $status, $search ), array( $per_page, max( 0, $page - 1 ) * $per_page ) ) ) ?? '', ARRAY_A );
+
+		return self::rows( $rows );
+	}
+
+	/**
+	 * The number of orders matching the filters.
+	 *
+	 * @param int    $event_id The event, 0 for all.
+	 * @param string $status   The status, empty for all.
+	 * @param string $search   VS, name or email, may be empty.
+	 */
+	public function count( int $event_id, string $status, string $search ): int {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom table; prepared inline with %i; the filter values are spread.
+		return (int) $this->wpdb->get_var( $this->wpdb->prepare( "SELECT COUNT(*) FROM %i o WHERE ( %d = 0 OR o.event_id = %d ) AND ( %s = '' OR o.status = %s ) AND ( %s = '' OR o.variable_symbol = %s OR CONCAT(o.first_name, ' ', o.last_name) LIKE %s OR o.email LIKE %s )", $this->table( 'orders' ), ...$this->filters( $event_id, $status, $search ) ) ?? '' );
+	}
+
+	/**
+	 * One order with its event name, or null.
+	 *
+	 * @param int $id The order.
+	 *
+	 * @return array<string, string|null>|null
+	 */
+	public function find( int $id ): ?array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		$row = $this->wpdb->get_row( $this->wpdb->prepare( 'SELECT o.*, e.name AS event_name FROM %i o LEFT JOIN %i e ON e.id = o.event_id WHERE o.id = %d', $this->table( 'orders' ), $this->table( 'events' ), $id ) ?? '', ARRAY_A );
+
+		return is_array( $row ) ? array_map( static fn ( mixed $value ): ?string => null === $value ? null : (string) $value, $row ) : null;
+	}
+
+	/**
+	 * Rows of an order from a child table.
+	 *
+	 * @param string $what     `items`, `payments`, `history` or `emails`.
+	 * @param int    $order_id The order.
+	 *
+	 * @return list<array<string, string|null>>
+	 */
+	public function children( string $what, int $order_id ): array {
+		[ $table, $columns ] = match ( $what ) {
+			'items'    => array( 'order_items', 'id, type_name, seat_key, table_id, whole_table, unit_amount, currency, attendee_name' ),
+			'payments' => array( 'payments', 'booked_on, amount_minor, currency, variable_symbol, status, review_reason, note' ),
+			'history'  => array( 'order_history', 'from_status, to_status, actor, reason, note, created_at' ),
+			default    => array( 'email_queue', 'type, status, attempts, sent_at, created_at' ),
+		};
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; the column list is a constant above.
+		$rows = $this->wpdb->get_results( $this->wpdb->prepare( "SELECT {$columns} FROM %i WHERE order_id = %d ORDER BY id", $this->table( $table ), $order_id ) ?? '', ARRAY_A );
+
+		return self::rows( $rows );
+	}
+
+	/**
+	 * The events for the filter, newest first.
+	 *
+	 * @return array<int, string> Name by id.
+	 */
+	public function events(): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+		$rows   = self::rows( $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT id, name FROM %i ORDER BY id DESC', $this->table( 'events' ) ) ?? '', ARRAY_A ) );
+		$events = array();
+
+		foreach ( $rows as $row ) {
+			$events[ (int) $row['id'] ] = (string) $row['name'];
+		}
+
+		return $events;
+	}
+
+	/**
+	 * The values of the filter condition, in placeholder order.
+	 *
+	 * @param int    $event_id The event, 0 for all.
+	 * @param string $status   The status, empty for all.
+	 * @param string $search   The search text, may be empty.
+	 *
+	 * @return list<int|string>
+	 */
+	private function filters( int $event_id, string $status, string $search ): array {
+		$like = '%' . $this->wpdb->esc_like( $search ) . '%';
+
+		return array( $event_id, $event_id, $status, $status, $search, $search, $like, $like );
+	}
+
+	/**
+	 * Result rows with string values.
+	 *
+	 * @param mixed $rows The result.
+	 *
+	 * @return list<array<string, string|null>>
+	 */
+	private static function rows( mixed $rows ): array {
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+
+		return array_values(
+			array_map(
+				static fn ( mixed $row ): array => array_map( static fn ( mixed $value ): ?string => null === $value ? null : (string) $value, (array) $row ),
+				$rows
+			)
+		);
+	}
+
+	/**
+	 * A table name of the current site.
+	 *
+	 * @param string $name The unprefixed name.
+	 */
+	private function table( string $name ): string {
+		return ( new Table_Names( $this->wpdb->prefix ) )->get( $name );
+	}
+}

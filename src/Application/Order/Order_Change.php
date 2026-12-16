@@ -23,6 +23,7 @@ final class Order_Change {
 	public const ADMIN_CANCEL      = 'admin_cancel';
 	public const DEADLINE_EXTENDED = 'deadline_extended';
 	public const PAID              = 'paid';
+	public const DETAILS_CHANGED   = 'details_changed';
 
 	/**
 	 * Constructs the change.

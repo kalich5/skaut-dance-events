@@ -58,6 +58,15 @@ interface Order_Repository {
 	public function change( Order $order, Order_Change $change, DateTimeImmutable $now, ?callable $within = null ): void;
 
 	/**
+	 * Replaces the buyer contact and attendee names; plain statements, run inside change().
+	 *
+	 * @param int                     $order_id  The order.
+	 * @param Customer|null           $customer  The new contact, null to keep it.
+	 * @param array<int, string|null> $attendees Attendee name by order item id; null clears it.
+	 */
+	public function update_details( int $order_id, ?Customer $customer, array $attendees ): void;
+
+	/**
 	 * Unpaid orders the expiry job must move: Pending Payment past the deadline, and Overdue past the grace
 	 * period of events that cancel unpaid orders automatically.
 	 *

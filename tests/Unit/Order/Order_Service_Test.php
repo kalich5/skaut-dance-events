@@ -15,6 +15,7 @@ use SkautDance\Events\Application\Concurrent_Modification;
 use SkautDance\Events\Application\Not_Found;
 use SkautDance\Events\Application\Order\Order_Change;
 use SkautDance\Events\Application\Order\Order_Service;
+use SkautDance\Events\Domain\Order\Customer;
 use SkautDance\Events\Domain\Order\Invalid_Order;
 use SkautDance\Events\Domain\Order\Invalid_Order_Transition;
 use SkautDance\Events\Domain\Order\Order_Status;
@@ -107,6 +108,40 @@ final class Order_Service_Test extends TestCase {
 
 		$this->service->extend( 2, 1, 7, new DateTimeImmutable( '2026-12-30 12:00:00 UTC' ) );
 		$this->assertSame( Order_Status::Pending_Payment, $this->orders->find( 2 )?->status, 'A pending order stays pending.' );
+	}
+
+	/**
+	 * Tests editing contact and attendee names: same status, new version, history without old values.
+	 */
+	public function test_update_details(): void {
+		$this->orders->add( 1, Order_Status::Overdue, '2026-12-10 10:00 UTC' );
+		$customer = new Customer( 'Petr', 'Novák', 'petr@example.org', '+420 777 000 111' );
+
+		$this->service->update_details(
+			1,
+			1,
+			7,
+			$customer,
+			array(
+				5 => ' Eva ',
+				6 => '',
+			)
+		);
+
+		$this->assertSame( array( Order_Status::Overdue, 2 ), array( $this->orders->find( 1 )?->status, $this->orders->find( 1 )?->version ) );
+		$this->assertSame( Order_Change::DETAILS_CHANGED, $this->orders->history[1][0]->reason );
+		$this->assertSame(
+			array(
+				'customer'  => $customer,
+				'attendees' => array(
+					5 => 'Eva',
+					6 => null,
+				),
+			),
+			$this->orders->details[1]
+		);
+		$this->expect( Invalid_Order::class, fn () => $this->service->update_details( 1, 2, 7, null, array( 5 => str_repeat( 'x', 101 ) ) ) );
+		$this->expect( Concurrent_Modification::class, fn () => $this->service->update_details( 1, 1, 7, null, array() ) );
 	}
 
 	/**

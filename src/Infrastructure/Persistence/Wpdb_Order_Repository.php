@@ -148,6 +148,29 @@ final class Wpdb_Order_Repository implements Order_Repository {
 	}
 
 	/**
+	 * Replaces the buyer contact and attendee names; plain statements, run inside change().
+	 *
+	 * @param int                     $order_id  The order.
+	 * @param Customer|null           $customer  The new contact, null to keep it.
+	 * @param array<int, string|null> $attendees Attendee name by order item id; null clears it.
+	 *
+	 * @throws RuntimeException If a statement fails.
+	 */
+	public function update_details( int $order_id, ?Customer $customer, array $attendees ): void {
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		if ( null !== $customer && false === $this->wpdb->query( $this->wpdb->prepare( 'UPDATE %i SET first_name = %s, last_name = %s, email = %s, phone = %s WHERE id = %d', $this->table( 'orders' ), $customer->first_name, $customer->last_name, $customer->email, $customer->phone, $order_id ) ?? '' ) ) {
+			throw new RuntimeException( 'The contact could not be saved.' );
+		}
+
+		foreach ( $attendees as $item => $name ) {
+			if ( false === $this->wpdb->query( $this->wpdb->prepare( "UPDATE %i SET attendee_name = NULLIF(%s, '') WHERE id = %d AND order_id = %d", $this->table( 'order_items' ), (string) $name, $item, $order_id ) ?? '' ) ) {
+				throw new RuntimeException( 'An attendee name could not be saved.' );
+			}
+		}
+		// phpcs:enable
+	}
+
+	/**
 	 * Unpaid orders the expiry job must move, oldest deadline first.
 	 *
 	 * @param DateTimeImmutable $now          The current time.
