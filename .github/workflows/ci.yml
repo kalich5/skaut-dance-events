@@ -185,7 +185,13 @@ jobs:
         env:
           WP_MULTISITE: ${{ matrix.versions.multisite || '0' }}
         run: |
-          vendor/bin/phpunit -c phpunit.xml.dist ${{ matrix.versions.multisite && '--fail-on-skipped' || '' }}
+          vendor/bin/phpunit -c phpunit.xml.dist --log-junit junit.xml ${{ matrix.versions.multisite && '--fail-on-skipped' || '' }}
+
+      # Logs need a GitHub sign-in; annotations do not.
+      - name: "Annotate failed tests"
+        if: failure()
+        run: |
+          php -r '$x = simplexml_load_file("junit.xml"); if (!$x) exit; foreach ($x->xpath("//testcase[failure or error]") as $c) { $m = (string) ($c->failure ?? $c->error); echo "::error title=", $c["class"], "::", $c["name"], ": ", str_replace(["%", "\r", "\n"], ["%25", "%0D", "%0A"], substr($m, 0, 3000)), "\n"; }'
 
   plugin-check:
     name: "Plugin Check"
