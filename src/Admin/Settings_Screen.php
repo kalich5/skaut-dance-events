@@ -12,6 +12,7 @@ namespace SkautDance\Events\Admin;
 use SkautDance\Events\Application\Capability;
 use SkautDance\Events\Domain\Payment\Bank_Account;
 use SkautDance\Events\Domain\Payment\Invalid_Bank_Account;
+use SkautDance\Events\Infrastructure\WordPress\Order_Link;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 use SkautDance\Events\Lifecycle\Uninstaller;
 
@@ -87,6 +88,15 @@ final class Settings_Screen implements Screen {
 				'sanitize_callback' => array( $this, 'sanitize_holder' ),
 			)
 		);
+		register_setting(
+			self::OPTION_GROUP,
+			Order_Link::PAGE_OPTION,
+			array(
+				'type'              => 'integer',
+				'default'           => 0,
+				'sanitize_callback' => 'absint',
+			)
+		);
 		add_settings_section(
 			self::PAYMENT_SECTION,
 			__( 'Payments', 'skaut-dance-events' ),
@@ -109,6 +119,14 @@ final class Settings_Screen implements Screen {
 			self::PAYMENT_SECTION,
 			array( 'label_for' => WordPress_Payee_Settings::HOLDER_OPTION )
 		);
+		add_settings_field(
+			Order_Link::PAGE_OPTION,
+			__( 'Order page', 'skaut-dance-events' ),
+			array( $this, 'render_order_page_field' ),
+			$this->slug(),
+			self::PAYMENT_SECTION,
+			array( 'label_for' => Order_Link::PAGE_OPTION )
+		);
 		( new Email_Settings_Section() )->register( self::OPTION_GROUP, $this->slug() );
 		add_settings_section(
 			self::SECTION,
@@ -124,6 +142,24 @@ final class Settings_Screen implements Screen {
 			self::SECTION,
 			array( 'label_for' => Uninstaller::DELETE_DATA_OPTION )
 		);
+	}
+
+	/**
+	 * Renders the order page select.
+	 */
+	public function render_order_page_field(): void {
+		// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_dropdown_pages() escapes its output.
+		wp_dropdown_pages(
+			array(
+				'name'              => Order_Link::PAGE_OPTION,
+				'id'                => Order_Link::PAGE_OPTION,
+				'selected'          => absint( get_option( Order_Link::PAGE_OPTION, 0 ) ),
+				'show_option_none'  => esc_html__( '— None —', 'skaut-dance-events' ),
+				'option_none_value' => '0',
+			)
+		);
+		// phpcs:enable
+		printf( '<p class="description">%s</p>', esc_html__( 'A page with the Order block. Emails link to it so customers can see their order.', 'skaut-dance-events' ) );
 	}
 
 	/**

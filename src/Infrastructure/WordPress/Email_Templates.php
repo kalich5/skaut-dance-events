@@ -20,7 +20,7 @@ final class Email_Templates {
 
 	public const SENDER_EMAIL_OPTION = 'skaut_dance_events_email_sender_email';
 
-	public const PLACEHOLDERS = array( '{first_name}', '{last_name}', '{event}', '{variable_symbol}', '{amount}', '{due_date}', '{site}', '{payment_details}' );
+	public const PLACEHOLDERS = array( '{first_name}', '{last_name}', '{event}', '{variable_symbol}', '{amount}', '{due_date}', '{site}', '{payment_details}', '{order_link}' );
 
 	/**
 	 * The option holding a custom subject or body.
@@ -61,15 +61,15 @@ final class Email_Templates {
 		return match ( $type ) {
 			Email_Type::Order_Created    => array(
 				__( 'Order {variable_symbol} – {event}', 'skaut-dance-events' ),
-				__( "Hello {first_name},\n\nthank you for your order for {event}. Please pay {amount} by {due_date}.\n\n{payment_details}\n\nYour tickets are held for you until the payment deadline.\n\n{site}", 'skaut-dance-events' ),
+				__( "Hello {first_name},\n\nthank you for your order for {event}. Please pay {amount} by {due_date}.\n\n{payment_details}\n\nYour tickets are held for you until the payment deadline.\n\n{order_link}\n\n{site}", 'skaut-dance-events' ),
 			),
 			Email_Type::Payment_Reminder => array(
 				__( 'Payment reminder – {event}', 'skaut-dance-events' ),
-				__( "Hello {first_name},\n\nwe have not received the payment of {amount} for order {variable_symbol} yet. Please pay by {due_date}.\n\n{payment_details}\n\n{site}", 'skaut-dance-events' ),
+				__( "Hello {first_name},\n\nwe have not received the payment of {amount} for order {variable_symbol} yet. Please pay by {due_date}.\n\n{payment_details}\n\n{order_link}\n\n{site}", 'skaut-dance-events' ),
 			),
 			Email_Type::Overdue          => array(
 				__( 'Payment overdue – {event}', 'skaut-dance-events' ),
-				__( "Hello {first_name},\n\nthe payment deadline of order {variable_symbol} has passed. Please pay {amount} within 24 hours, otherwise the order will be cancelled and the tickets released.\n\n{payment_details}\n\n{site}", 'skaut-dance-events' ),
+				__( "Hello {first_name},\n\nthe payment deadline of order {variable_symbol} has passed. Please pay {amount} within 24 hours, otherwise the order will be cancelled and the tickets released.\n\n{payment_details}\n\n{order_link}\n\n{site}", 'skaut-dance-events' ),
 			),
 			Email_Type::Cancelled        => array(
 				__( 'Order cancelled – {event}', 'skaut-dance-events' ),
@@ -77,7 +77,7 @@ final class Email_Templates {
 			),
 			Email_Type::Paid             => array(
 				__( 'Payment received – {event}', 'skaut-dance-events' ),
-				__( "Hello {first_name},\n\nwe have received your payment for order {variable_symbol}. Your order for {event} is confirmed.\n\n{site}", 'skaut-dance-events' ),
+				__( "Hello {first_name},\n\nwe have received your payment for order {variable_symbol}. Your order for {event} is confirmed.\n\n{order_link}\n\n{site}", 'skaut-dance-events' ),
 			),
 		};
 	}

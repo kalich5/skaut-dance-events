@@ -40,6 +40,7 @@ use SkautDance\Events\Domain\Order\Invalid_Order;
 use SkautDance\Events\Domain\Reservation\Invalid_Reservation;
 use SkautDance\Events\Domain\Ticket\Ticket_Kind;
 use SkautDance\Events\Domain\Ticket\Ticket_Visibility;
+use SkautDance\Events\Frontend\Order_Block;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
@@ -54,6 +55,7 @@ use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rest_Api;
 use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
 use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
+use SkautDance\Events\Infrastructure\WordPress\Order_Link;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -88,6 +90,8 @@ use WPDieException;
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository
  * @covers \SkautDance\Events\Admin\Payment_Actions
  * @covers \SkautDance\Events\Admin\Order_Actions
+ * @covers \SkautDance\Events\Frontend\Order_Block
+ * @covers \SkautDance\Events\Infrastructure\WordPress\Order_Link
  * @covers \SkautDance\Events\Admin\Orders_Screen
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query
  * @covers \SkautDance\Events\Infrastructure\WordPress\Email_Sender
@@ -642,6 +646,25 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'message=reviewed', $url );
 		$this->assertSame( array( 'resolved', 'late', 'Returned by bank' ), array_values( (array) $wpdb->get_row( $wpdb->prepare( 'SELECT status, review_reason, note FROM %i WHERE id = %d', $wpdb->prefix . 'sd_payments', $late ), ARRAY_A ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
+		$this->assertStringContainsString(
+			'message=reviewed',
+			$actions->review(
+				array(
+					'_wpnonce' => wp_create_nonce( Payment_Actions::REVIEW ),
+					'payment'  => (string) $late,
+					'decision' => 'reopen',
+					'note'     => 'Not returned',
+				)
+			)
+		);
+		$this->assertSame( 'needs_review', $payments->find( $late )?->status );
+		$this->assertSame( 2, $payments->count( true ) );
+		$this->assertSame( 1, $payments->count( false, (string) $placed[1]->variable_symbol ) );
+		$this->assertSame( 0, $payments->count( false, '%' ), 'LIKE wildcards are literal.' );
+		$this->assertSame( 5, $payments->count( false, '', '2026-12-16', '2026-12-16' ) );
+		$this->assertSame( 0, $payments->count( false, '', '2026-12-17' ) );
+		$this->assertSame( array( 'x.csv', '5' ), array( $payments->batches( 5 )[0]['file_name'], $payments->batches( 5 )[0]['rows_imported'] ) );
+
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_viewer' ) ) );
 		$this->expectException( WPDieException::class );
 		$actions->match( array( '_wpnonce' => wp_create_nonce( Payment_Actions::MATCH ) ) );
@@ -727,6 +750,71 @@ final class Reservation_Test extends WP_UnitTestCase {
 				'_wpnonce'  => wp_create_nonce( Order_Actions::nonce_action( 'pay', $order->id ) ),
 			)
 		);
+	}
+
+	/**
+	 * Tests the guest order block: a valid link shows the order, a wrong or expired one shows nothing,
+	 * wrong tokens are rate limited, and emails carry the link.
+	 */
+	public function test_order_page(): void {
+		$query = new Wpdb_Order_Query( $GLOBALS['wpdb'] );
+		$block = new Order_Block( dirname( __DIR__, 2 ) . '/skaut-dance-events.php', $query, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), $this->clock );
+		$token = $this->new_token();
+		$this->service->add_seat( $token, 't2:1' );
+		$order = $this->checkout->checkout( $token, new Customer( 'Jana', 'Nováková', 'jana@example.org', '+420 777 123 456' ), array( 't2:1' => '<b>Eva</b>' ), true );
+		$link  = Order_Link::tokens()->create( get_current_blog_id(), $order->id, (string) $order->variable_symbol );
+		$show  = function ( string $value ) use ( $block ): string {
+			$_GET[ Order_Link::PARAM ] = $value; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Test request.
+			$html                      = $block->render();
+			$_GET                      = array();
+
+			return $html;
+		};
+
+		$html = $show( $link );
+		$this->assertStringContainsString( (string) $order->variable_symbol, $html );
+		$this->assertStringNotContainsString( '<b>Eva</b>', $html );
+		$this->assertStringNotContainsString( 'jana@example.org', $html, 'No contact data on the page.' );
+
+		$wrong = $show( $order->id . '.' . str_repeat( '0', 64 ) );
+		$this->assertStringNotContainsString( (string) $order->variable_symbol, $wrong );
+		$this->assertStringContainsString( 'not valid', $wrong );
+
+		$page = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+			)
+		);
+		update_option( Order_Link::PAGE_OPTION, $page );
+		$this->assertStringContainsString( Order_Link::PARAM . '=' . rawurlencode( $link ), Order_Link::url( $order->id, (string) $order->variable_symbol ) );
+		$sent = '';
+		add_filter(
+			'pre_wp_mail',
+			static function ( mixed $result, array $atts ) use ( &$sent ): bool {
+				$sent .= (string) $atts['message'];
+
+				return true;
+			},
+			10,
+			2
+		);
+		( new Email_Sender( $this->emails, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Email_Templates(), $this->clock ) )->send_due();
+		$this->assertMatchesRegularExpression( '/<a href="[^"]*' . preg_quote( Order_Link::PARAM . '=' . $link, '/' ) . '"/', $sent, 'The order email links the order page.' );
+
+		$_SERVER['REMOTE_ADDR'] = '192.0.2.7';
+
+		for ( $attempt = 0; $attempt < Rate_Limiter::LIMIT; $attempt++ ) {
+			$show( 'x' );
+		}
+
+		$this->assertStringNotContainsString( (string) $order->variable_symbol, $show( $link ), 'Blocked after too many wrong links.' );
+		unset( $_SERVER['REMOTE_ADDR'] );
+
+		$late = new Order_Block( dirname( __DIR__, 2 ) . '/skaut-dance-events.php', $query, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), new Fixed_Clock( new DateTimeImmutable( '2030-01-01 00:00 UTC' ) ) );
+		$_GET = array( Order_Link::PARAM => $link ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Test request.
+		$this->assertStringNotContainsString( (string) $order->variable_symbol, $late->render(), 'The link expires after the event.' );
+		$_GET = array();
 	}
 
 	/**

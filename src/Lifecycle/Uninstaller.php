@@ -17,6 +17,7 @@ use SkautDance\Events\Infrastructure\Database\Table_Names;
 use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
 use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
 use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
+use SkautDance\Events\Infrastructure\WordPress\Order_Link;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 
@@ -96,6 +97,7 @@ final class Uninstaller {
 		delete_option( WordPress_Payee_Settings::ACCOUNT_OPTION );
 		delete_option( WordPress_Payee_Settings::HOLDER_OPTION );
 		delete_option( Payment_Actions::MAPPING_OPTION );
+		delete_option( Order_Link::PAGE_OPTION );
 		delete_option( Email_Templates::SENDER_NAME_OPTION );
 		delete_option( Email_Templates::SENDER_EMAIL_OPTION );
 

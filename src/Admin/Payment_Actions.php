@@ -283,6 +283,7 @@ final class Payment_Actions {
 			match ( $this->string( $input, 'decision' ) ) {
 				'pay'     => $this->matcher->pay( $id, $symbol, $user, $note ),
 				'link'    => $this->matcher->link( $id, $symbol, $user, $note ),
+				'reopen'  => $this->matcher->reopen( $id, $user, $note ),
 				default   => $this->matcher->resolve( $id, $user, $note ),
 			};
 		} catch ( Invalid_Payment_Action $exception ) {

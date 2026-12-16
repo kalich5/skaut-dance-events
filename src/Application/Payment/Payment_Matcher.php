@@ -30,6 +30,7 @@ final class Payment_Matcher {
 	public const DUPLICATE      = 'duplicate';
 	public const PARTIAL        = 'partial';
 	public const OVERPAID       = 'overpaid';
+	public const REOPENED       = 'reopened';
 
 	/**
 	 * Payments tried per run.
@@ -134,6 +135,34 @@ final class Payment_Matcher {
 		}
 
 		$this->payments->mark( $payment, Stored_Payment::RESOLVED, $payment->reason, $payment->order_id, $actor, $note, $this->clock->now() );
+	}
+
+	/**
+	 * Returns a resolved payment to review, e.g. after a mistake. Matched payments and order changes stay.
+	 *
+	 * @param int    $payment_id The payment.
+	 * @param int    $actor      The user.
+	 * @param string $note       The reason; required.
+	 *
+	 * @throws Not_Found              If the payment does not exist.
+	 * @throws Invalid_Payment_Action If it is not resolved or the note is missing. A concurrent change surfaces as Concurrent_Modification.
+	 */
+	public function reopen( int $payment_id, int $actor, string $note ): void {
+		$payment = $this->payments->find( $payment_id );
+
+		if ( null === $payment ) {
+			throw new Not_Found( 'Payment not found.' );
+		}
+
+		if ( Stored_Payment::RESOLVED !== $payment->status ) {
+			throw new Invalid_Payment_Action( 'not_resolved' );
+		}
+
+		if ( '' === $note ) {
+			throw new Invalid_Payment_Action( 'note' );
+		}
+
+		$this->payments->mark( $payment, Stored_Payment::NEEDS_REVIEW, $payment->reason ?? self::REOPENED, $payment->order_id, $actor, $note, $this->clock->now() );
 	}
 
 	/**

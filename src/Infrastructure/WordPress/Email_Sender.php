@@ -182,6 +182,7 @@ final class Email_Sender {
 			'{amount}'          => Money_Formatter::format( $email->order->total ),
 			'{due_date}'        => self::date( $email ),
 			'{site}'            => wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ),
+			'{order_link}'      => Order_Link::url( $email->order->id, (string) $email->order->variable_symbol ),
 		);
 	}
 
@@ -193,7 +194,7 @@ final class Email_Sender {
 	 * @param string                $payment The payment details HTML.
 	 */
 	private static function html( string $body, array $values, string $payment ): string {
-		$html = wpautop( Email_Templates::fill( wp_kses_post( $body ), array_map( 'esc_html', $values ) ) );
+		$html = make_clickable( wpautop( Email_Templates::fill( wp_kses_post( $body ), array_map( 'esc_html', $values ) ) ) );
 
 		return '<!DOCTYPE html><html><body>' . str_replace( array( '<p>{payment_details}</p>', '{payment_details}' ), $payment, $html ) . '</body></html>';
 	}

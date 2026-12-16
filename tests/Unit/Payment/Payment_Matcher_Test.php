@@ -158,6 +158,12 @@ final class Payment_Matcher_Test extends TestCase {
 			$this->ledger->states()
 		);
 		$this->assertSame( 'closed', $this->error( fn () => $this->matcher->resolve( 3, 7, 'Again.' ) ) );
+
+		$this->assertSame( 'not_resolved', $this->error( fn () => $this->matcher->reopen( 1, 7, 'x' ) ), 'A matched payment stays matched.' );
+		$this->assertSame( 'note', $this->error( fn () => $this->matcher->reopen( 3, 7, '' ) ) );
+		$this->matcher->reopen( 3, 7, 'Not returned after all.' );
+		$this->assertSame( 'needs_review:late', $this->ledger->states()[3] );
+		$this->assertSame( Order_Status::Cancelled, $this->status( 3 ), 'The order is not touched.' );
 	}
 
 	/**

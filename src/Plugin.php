@@ -11,6 +11,7 @@ namespace SkautDance\Events;
 
 use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Frontend\Hall_Map_Block;
+use SkautDance\Events\Frontend\Order_Block;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
@@ -45,6 +46,7 @@ final class Plugin {
 	 * @param Admin_Hooks            $admin          Registers the admin menu, settings and notices.
 	 * @param Hall_Layout_Controller $rest   Registers the REST routes.
 	 * @param Hall_Map_Block         $frontend Registers the public blocks.
+	 * @param Order_Block            $order_page Registers the guest order block.
 	 * @param Public_Hall_Controller $public_rest Registers the public REST routes.
 	 * @param Reservation_Controller $reservations Registers the reservation REST routes.
 	 * @param Reservation_Cleanup    $cleanup     Schedules the cleanup of expired reservations.
@@ -62,6 +64,7 @@ final class Plugin {
 		private readonly Admin_Hooks $admin,
 		private readonly Hall_Layout_Controller $rest,
 		private readonly Hall_Map_Block $frontend,
+		private readonly Order_Block $order_page,
 		private readonly Public_Hall_Controller $public_rest,
 		private readonly Reservation_Controller $reservations,
 		private readonly Reservation_Cleanup $cleanup,
@@ -85,6 +88,7 @@ final class Plugin {
 		$this->admin->register( $this->hooks );
 		$this->rest->register( $this->hooks );
 		$this->frontend->register( $this->hooks );
+		$this->order_page->register( $this->hooks );
 		$this->public_rest->register( $this->hooks );
 		$this->reservations->register( $this->hooks );
 		$this->cleanup->register( $this->hooks );

@@ -39,6 +39,7 @@ use SkautDance\Events\Application\Payment\Statement_Parser;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Frontend\Hall_Map_Block;
+use SkautDance\Events\Frontend\Order_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
@@ -107,6 +108,7 @@ final class Plugin_Test extends TestCase {
 		$reservations = new Fake_Reservation_Repository();
 		$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock, $reservations );
 		$frontend     = new Hall_Map_Block( self::FILE, $public_map, $events );
+		$order_page   = new Order_Block( self::FILE, ( new ReflectionClass( Wpdb_Order_Query::class ) )->newInstanceWithoutConstructor(), new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), $clock );
 		$public_rest  = new Public_Hall_Controller( $public_map );
 		$reserve      = new Reservation_Service( $public_map, $reservations, $tickets, $clock );
 		$orders       = new In_Memory_Order_Repository();
@@ -114,7 +116,7 @@ final class Plugin_Test extends TestCase {
 		$cleanup      = new Reservation_Cleanup( $reservations, $clock );
 		$expiry       = new Order_Expiry( new Order_Service( $orders, $clock ) );
 		$sender       = new Email_Sender( ( new ReflectionClass( Wpdb_Email_Queue::class ) )->newInstanceWithoutConstructor(), new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Email_Templates(), $clock );
-		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $public_rest, $reserve_rest, $cleanup, $expiry, $sender );
+		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $order_page, $public_rest, $reserve_rest, $cleanup, $expiry, $sender );
 
 		$plugin->register();
 
@@ -155,6 +157,11 @@ final class Plugin_Test extends TestCase {
 				),
 				array(
 					'callback'      => array( $frontend, 'register_block' ),
+					'priority'      => 10,
+					'accepted_args' => 1,
+				),
+				array(
+					'callback'      => array( $order_page, 'register_block' ),
 					'priority'      => 10,
 					'accepted_args' => 1,
 				),
@@ -240,6 +247,7 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $ticket_types, 'handle_delete' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::DELETE ][0]['callback'] );
 		$this->assertSame( array( $ticket_types, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::ASSIGN ][0]['callback'] );
 
-		$this->assertCount( 35, $hooks->actions, 'No other hooks are registered.' );
+		$this->assertSame( array( $order_page, 'protect' ), $hooks->actions['template_redirect'][0]['callback'] );
+		$this->assertCount( 36, $hooks->actions, 'No other hooks are registered.' );
 	}
 }

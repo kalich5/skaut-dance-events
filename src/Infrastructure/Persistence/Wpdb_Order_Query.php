@@ -63,7 +63,7 @@ final class Wpdb_Order_Query {
 	 */
 	public function find( int $id ): ?array {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
-		$row = $this->wpdb->get_row( $this->wpdb->prepare( 'SELECT o.*, e.name AS event_name FROM %i o LEFT JOIN %i e ON e.id = o.event_id WHERE o.id = %d', $this->table( 'orders' ), $this->table( 'events' ), $id ) ?? '', ARRAY_A );
+		$row = $this->wpdb->get_row( $this->wpdb->prepare( 'SELECT o.*, e.name AS event_name, e.ends_at AS event_ends_at FROM %i o LEFT JOIN %i e ON e.id = o.event_id WHERE o.id = %d', $this->table( 'orders' ), $this->table( 'events' ), $id ) ?? '', ARRAY_A );
 
 		return is_array( $row ) ? array_map( static fn ( mixed $value ): ?string => null === $value ? null : (string) $value, $row ) : null;
 	}

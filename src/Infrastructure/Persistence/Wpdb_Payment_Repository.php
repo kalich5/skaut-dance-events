@@ -113,15 +113,18 @@ final class Wpdb_Payment_Repository implements Payment_Ledger {
 	/**
 	 * A page of payments, newest booking first.
 	 *
-	 * @param int  $page         The page, from 1.
-	 * @param int  $per_page     Payments per page.
-	 * @param bool $needs_review Only payments that need review.
+	 * @param int    $page         The page, from 1.
+	 * @param int    $per_page     Payments per page.
+	 * @param bool   $needs_review Only payments that need review.
+	 * @param string $search       VS, counter-account or message text; empty for all.
+	 * @param string $from         The first booking date `Y-m-d`, empty for any.
+	 * @param string $to           The last booking date `Y-m-d`, empty for any.
 	 *
 	 * @return list<array{id: string, booked_on: string, amount_minor: string, currency: string, variable_symbol: string, counter_account: string, message: string, status: string, review_reason: string|null, note: string|null, order_symbol: string|null, order_status: string|null}>
 	 */
-	public function page( int $page, int $per_page, bool $needs_review = false ): array {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
-		$rows = $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT p.id, p.booked_on, p.amount_minor, p.currency, p.variable_symbol, p.counter_account, p.message, p.status, p.review_reason, p.note, o.variable_symbol AS order_symbol, o.status AS order_status FROM %i p LEFT JOIN %i o ON o.id = p.order_id WHERE ( %d = 0 OR p.status = %s ) ORDER BY p.booked_on DESC, p.id DESC LIMIT %d OFFSET %d', $this->table( 'payments' ), $this->table( 'orders' ), $needs_review ? 1 : 0, Stored_Payment::NEEDS_REVIEW, $per_page, max( 0, $page - 1 ) * $per_page ) ?? '', ARRAY_A );
+	public function page( int $page, int $per_page, bool $needs_review = false, string $search = '', string $from = '', string $to = '' ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom tables; prepared inline with %i; the filter values are spread.
+		$rows = $this->wpdb->get_results( $this->wpdb->prepare( "SELECT p.id, p.booked_on, p.amount_minor, p.currency, p.variable_symbol, p.counter_account, p.message, p.status, p.review_reason, p.note, o.variable_symbol AS order_symbol, o.status AS order_status FROM %i p LEFT JOIN %i o ON o.id = p.order_id WHERE ( %d = 0 OR p.status = %s ) AND ( %s = '' OR p.variable_symbol = %s OR p.counter_account LIKE %s OR p.message LIKE %s ) AND ( %s = '' OR p.booked_on >= %s ) AND ( %s = '' OR p.booked_on <= %s ) ORDER BY p.booked_on DESC, p.id DESC LIMIT %d OFFSET %d", $this->table( 'payments' ), $this->table( 'orders' ), ...array_merge( $this->filters( $needs_review, $search, $from, $to ), array( $per_page, max( 0, $page - 1 ) * $per_page ) ) ) ?? '', ARRAY_A );
 
 		/**
 		 * The rows as selected.
@@ -134,11 +137,49 @@ final class Wpdb_Payment_Repository implements Payment_Ledger {
 	/**
 	 * The number of stored payments.
 	 *
-	 * @param bool $needs_review Only payments that need review.
+	 * @param bool   $needs_review Only payments that need review.
+	 * @param string $search       VS, counter-account or message text; empty for all.
+	 * @param string $from         The first booking date `Y-m-d`, empty for any.
+	 * @param string $to           The last booking date `Y-m-d`, empty for any.
 	 */
-	public function count( bool $needs_review = false ): int {
+	public function count( bool $needs_review = false, string $search = '', string $from = '', string $to = '' ): int {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom table; prepared inline with %i; the filter values are spread.
+		return (int) $this->wpdb->get_var( $this->wpdb->prepare( "SELECT COUNT(*) FROM %i p WHERE ( %d = 0 OR p.status = %s ) AND ( %s = '' OR p.variable_symbol = %s OR p.counter_account LIKE %s OR p.message LIKE %s ) AND ( %s = '' OR p.booked_on >= %s ) AND ( %s = '' OR p.booked_on <= %s )", $this->table( 'payments' ), ...$this->filters( $needs_review, $search, $from, $to ) ) ?? '' );
+	}
+
+	/**
+	 * The latest imports with who made them.
+	 *
+	 * @param int $limit How many.
+	 *
+	 * @return list<array{file_name: string, format: string, rows_total: string, rows_imported: string, rows_duplicate: string, rows_skipped: string, rows_invalid: string, created_at: string, user: string|null}>
+	 */
+	public function batches( int $limit ): array {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
-		return (int) $this->wpdb->get_var( $this->wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE %d = 0 OR status = %s', $this->table( 'payments' ), $needs_review ? 1 : 0, Stored_Payment::NEEDS_REVIEW ) ?? '' );
+		$rows = $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT b.file_name, b.format, b.rows_total, b.rows_imported, b.rows_duplicate, b.rows_skipped, b.rows_invalid, b.created_at, u.display_name AS user FROM %i b LEFT JOIN %i u ON u.ID = b.imported_by ORDER BY b.id DESC LIMIT %d', $this->table( 'payment_batches' ), $this->wpdb->users, $limit ) ?? '', ARRAY_A );
+
+		/**
+		 * The rows as selected.
+		 *
+		 * @var list<array{file_name: string, format: string, rows_total: string, rows_imported: string, rows_duplicate: string, rows_skipped: string, rows_invalid: string, created_at: string, user: string|null}>
+		 */
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * The values of the list filter, in placeholder order.
+	 *
+	 * @param bool   $needs_review Only payments that need review.
+	 * @param string $search       The search text.
+	 * @param string $from         The first date.
+	 * @param string $to           The last date.
+	 *
+	 * @return list<int|string>
+	 */
+	private function filters( bool $needs_review, string $search, string $from, string $to ): array {
+		$like = '%' . $this->wpdb->esc_like( $search ) . '%';
+
+		return array( $needs_review ? 1 : 0, Stored_Payment::NEEDS_REVIEW, $search, $search, $like, $like, $from, $from, $to, $to );
 	}
 
 	/**

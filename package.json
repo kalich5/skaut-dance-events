@@ -4,8 +4,8 @@
 	"description": "Build tooling for the Skaut Dance Events plugin.",
 	"license": "GPL-2.0-or-later",
 	"scripts": {
-		"build": "wp-scripts build hall-editor=./assets/src/hall-editor/index.tsx hall-map-editor=./assets/src/hall-map/editor.tsx hall-map-view=./assets/src/hall-map/view.ts --output-path=build",
-		"start": "wp-scripts start hall-editor=./assets/src/hall-editor/index.tsx hall-map-editor=./assets/src/hall-map/editor.tsx hall-map-view=./assets/src/hall-map/view.ts --output-path=build",
+		"build": "wp-scripts build hall-editor=./assets/src/hall-editor/index.tsx hall-map-editor=./assets/src/hall-map/editor.tsx hall-map-view=./assets/src/hall-map/view.ts order-editor=./assets/src/order/editor.tsx --output-path=build",
+		"start": "wp-scripts start hall-editor=./assets/src/hall-editor/index.tsx hall-map-editor=./assets/src/hall-map/editor.tsx hall-map-view=./assets/src/hall-map/view.ts order-editor=./assets/src/order/editor.tsx --output-path=build",
 		"lint:js": "wp-scripts lint-js assets/src",
 		"format": "wp-scripts format assets/src",
 		"typecheck": "tsc --noEmit",

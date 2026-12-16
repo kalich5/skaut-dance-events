@@ -1,0 +1,16 @@
+.sde-order__table {
+	border-collapse: collapse;
+	width: 100%;
+}
+
+.sde-order__table th,
+.sde-order__table td {
+	border-bottom: 1px solid currentcolor;
+	padding: 0.4em 0.6em 0.4em 0;
+	text-align: left;
+}
+
+.sde-order__qr {
+	height: auto;
+	max-width: 200px;
+}

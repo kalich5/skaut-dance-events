@@ -43,6 +43,7 @@ use SkautDance\Events\Application\Payment\Statement_Parser;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Frontend\Hall_Map_Block;
+use SkautDance\Events\Frontend\Order_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Database\Wpdb_Transaction;
@@ -124,6 +125,7 @@ require_once __DIR__ . '/autoload.php';
 		),
 		new Hall_Layout_Controller( $hall_service ),
 		new Hall_Map_Block( __FILE__, $public_map, $events ),
+		new Order_Block( __FILE__, new Wpdb_Order_Query( $GLOBALS['wpdb'] ), $payments, new Rate_Limiter(), $clock ),
 		new Public_Hall_Controller( $public_map ),
 		new Reservation_Controller( $reserve, $checkout, new Rate_Limiter() ),
 		new Reservation_Cleanup( $reservations, $clock ),
