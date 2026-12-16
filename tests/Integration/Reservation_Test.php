@@ -18,6 +18,8 @@ use SkautDance\Events\Admin\Order_Actions;
 use SkautDance\Events\Admin\Orders_Screen;
 use SkautDance\Events\Admin\Overview_Screen;
 use SkautDance\Events\Admin\Payment_Actions;
+use SkautDance\Events\Admin\Privacy_Actions;
+use SkautDance\Events\Admin\Privacy_Tools;
 use SkautDance\Events\Application\Checkin\Checkin_Service;
 use SkautDance\Events\Application\Concurrent_Modification;
 use SkautDance\Events\Application\Email\Email_Type;
@@ -54,6 +56,7 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Anonymizer;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
@@ -102,6 +105,9 @@ use WPDieException;
  * @covers \SkautDance\Events\Admin\Payment_Actions
  * @covers \SkautDance\Events\Admin\Order_Actions
  * @covers \SkautDance\Events\Admin\Checkin_Actions
+ * @covers \SkautDance\Events\Admin\Privacy_Actions
+ * @covers \SkautDance\Events\Admin\Privacy_Tools
+ * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Anonymizer
  * @covers \SkautDance\Events\Admin\Checkin_Screen
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store
  * @covers \SkautDance\Events\Admin\Export_Actions
@@ -993,6 +999,90 @@ final class Reservation_Test extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_viewer' ) ) );
 		$this->expectException( WPDieException::class );
 		$export( 'orders', $event );
+	}
+
+	/**
+	 * Anonymization of an order and of an event, the refusal with a payment in review, and the WordPress
+	 * personal data exporter and eraser (requirement 12, ADR-0039).
+	 */
+	public function test_anonymization(): void {
+		global $wpdb;
+
+		$anonymizer = new Wpdb_Order_Anonymizer( $wpdb, new Savepoint_Transaction() );
+		$token      = $this->new_token();
+		$this->service->add_seat( $token, 't2:1' );
+		$done  = $this->checkout->checkout( $token, $this->customer(), array( 't2:1' => 'Eva Malá' ), true );
+		$token = $this->new_token();
+		$this->service->add_seat( $token, 't2:2' );
+		$review = $this->checkout->checkout( $token, new Customer( 'Karel', 'Revize', 'karel@example.org', '+420 777 000 222' ), array(), true );
+		$token  = $this->new_token();
+		$this->service->add_seat( $token, 't2:3' );
+		$erased = $this->checkout->checkout( $token, new Customer( 'Petr', 'Výmaz', 'petr@example.org', '+420 777 000 333' ), array( 't2:3' => 'Ivo Malý' ), true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Test fixture.
+		$wpdb->insert(
+			$wpdb->prefix . 'sd_payments',
+			array(
+				'batch_id'        => 1,
+				'fingerprint'     => str_repeat( 'a', 64 ),
+				'booked_on'       => '2027-01-05',
+				'amount_minor'    => 100,
+				'currency'        => 'CZK',
+				'variable_symbol' => (string) $review->variable_symbol,
+				'status'          => 'needs_review',
+				'created_at'      => '2027-01-05 10:00:00',
+			)
+		);
+		$orders = $wpdb->prefix . 'sd_orders';
+		$row    = fn ( int $id ): array => (array) $wpdb->get_row( $wpdb->prepare( 'SELECT first_name, last_name, email, phone, variable_symbol, total_amount, anonymized_at FROM %i WHERE id = %d', $orders, $id ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$before = $row( $done->id );
+
+		$this->assertSame( Wpdb_Order_Anonymizer::DONE, $anonymizer->anonymize( $done->id, 1, $this->clock->now() ) );
+		$after = $row( $done->id );
+		$this->assertSame( array( '', 'anonymized', '', '' ), array( $after['first_name'], $after['last_name'], $after['email'], $after['phone'] ) );
+		$this->assertSame( array( $before['variable_symbol'], $before['total_amount'] ), array( $after['variable_symbol'], $after['total_amount'] ), 'Financial records stay.' );
+		$this->assertNotNull( $after['anonymized_at'] );
+		$this->assertSame( array(), $anonymizer->attendees( $done->id ) );
+		$this->assertSame( 'anonymized', $wpdb->get_var( $wpdb->prepare( 'SELECT reason FROM %i WHERE order_id = %d ORDER BY id DESC LIMIT 1', $wpdb->prefix . 'sd_order_history', $done->id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE order_id = %d AND status = %s', $wpdb->prefix . 'sd_email_queue', $done->id, 'pending' ) ), 'Nothing is sent to an empty address.' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( Wpdb_Order_Anonymizer::ALREADY, $anonymizer->anonymize( $done->id, 1, $this->clock->now() ) );
+		$this->assertSame( Wpdb_Order_Anonymizer::UNRESOLVED, $anonymizer->anonymize( $review->id, 1, $this->clock->now() ) );
+		$this->assertSame( 'karel@example.org', $row( $review->id )['email'] );
+
+		// The admin action: typed confirmation, then the event run skips the order in review.
+		( new Role_Installer() )->provision();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_payment_manager' ) ) );
+		$actions = new Privacy_Actions( $anonymizer, new Wpdb_Order_Query( $wpdb ), $this->events, $this->clock );
+		$run     = fn ( string $scope, int $id, string $confirm ): string => $actions->run(
+			array(
+				'scope'    => $scope,
+				'id'       => (string) $id,
+				'confirm'  => $confirm,
+				'_wpnonce' => wp_create_nonce( Privacy_Actions::nonce_action( $scope, $id ) ),
+			)
+		);
+		$this->assertStringContainsString( 'error=confirm', $run( 'order', $erased->id, 'wrong' ) );
+		$this->assertSame( 'petr@example.org', $row( $erased->id )['email'], 'Nothing changes without the confirmation.' );
+
+		// The WordPress personal data tools find the customer by email.
+		$tools  = new Privacy_Tools( $anonymizer, $this->clock );
+		$export = $tools->export( 'petr@example.org' );
+		$this->assertTrue( $export['done'] );
+		$this->assertCount( 1, $export['data'] );
+		$this->assertContains( 'Ivo Malý', array_column( $export['data'][0]['data'], 'value' ) );
+		$this->assertArrayHasKey( Privacy_Tools::ID, $tools->exporters( array() ) );
+		$this->assertArrayHasKey( Privacy_Tools::ID, $tools->erasers( array() ) );
+		$this->assertSame( array( true, false ), array_values( array_slice( $tools->erase( 'petr@example.org' ), 0, 2 ) ) );
+		$this->assertSame( array(), $tools->export( 'petr@example.org' )['data'] );
+		$kept = $tools->erase( 'karel@example.org' );
+		$this->assertTrue( $kept['items_retained'] );
+		$this->assertStringContainsString( (string) $review->variable_symbol, $kept['messages'][0] ?? '' );
+
+		$event = $this->events->find( $this->event );
+		$this->assertNotNull( $event );
+		$this->assertStringContainsString( 'anonymize_error=confirm', $run( 'event', $this->event->value(), 'wrong' ) );
+		$result = $run( 'event', $this->event->value(), $event->data->name );
+		$this->assertStringContainsString( 'anonymized=0', $result, 'The others were anonymized already.' );
+		$this->assertStringContainsString( 'skipped=' . $review->variable_symbol, $result );
 	}
 
 	/**
