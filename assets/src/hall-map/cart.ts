@@ -11,6 +11,7 @@ import {
 	ownSeats,
 	readStored,
 	remaining,
+	rovingIndex,
 	storageKey,
 	svgImage,
 	url,
@@ -120,6 +121,8 @@ export function setupCart( root: HTMLElement ): void {
 	let token = '';
 	let reservation: Reservation | null = null;
 	let busy = false;
+	let warned = '';
+	const WARN = 120_000;
 
 	const say = ( text: string ): void => {
 		status.textContent = text;
@@ -217,7 +220,8 @@ export function setupCart( root: HTMLElement ): void {
 		}
 
 		input.setAttribute( 'aria-invalid', 'true' );
-		input.focus();
+		// The first invalid field in the form, not the last one reported.
+		form?.querySelector< HTMLElement >( '[aria-invalid="true"]' )?.focus();
 
 		const target = document.getElementById(
 			input.getAttribute( 'aria-describedby' ) ?? ''
@@ -366,6 +370,20 @@ export function setupCart( root: HTMLElement ): void {
 			void refresh();
 
 			return;
+		}
+
+		// Announced once, two minutes before the end; the timer itself is not a live region.
+		if (
+			warned !== reservation.expires_at &&
+			Date.parse( reservation.expires_at ) - Date.now() <= WARN
+		) {
+			warned = reservation.expires_at;
+			say(
+				__(
+					'Your selection is held for less than two minutes. Finish the order or the seats will be released.',
+					'skaut-dance-events'
+				)
+			);
 		}
 
 		timer.textContent = sprintf(
@@ -604,10 +622,50 @@ export function setupCart( root: HTMLElement ): void {
 	svg?.addEventListener( 'click', ( clicked ) =>
 		activate( clicked.target as Element )
 	);
+	// Roving tabindex (ADR-0036): the map is one tab stop and the arrow keys move between seats and tables.
+	const targets = [
+		...( svg?.querySelectorAll< SVGGElement >( '[role="button"]' ) ?? [] ),
+	];
+	const rove = ( next: SVGGElement ): void => {
+		targets.forEach( ( target ) =>
+			target.setAttribute( 'tabindex', target === next ? '0' : '-1' )
+		);
+	};
+
+	if ( targets[ 0 ] ) {
+		rove( targets[ 0 ] );
+	}
+
+	svg?.addEventListener( 'focusin', ( focused ) => {
+		const target = ( focused.target as Element ).closest< SVGGElement >(
+			'[role="button"]'
+		);
+
+		if ( target ) {
+			rove( target );
+		}
+	} );
 	svg?.addEventListener( 'keydown', ( pressed ) => {
 		if ( 'Enter' === pressed.key || ' ' === pressed.key ) {
 			pressed.preventDefault();
 			activate( pressed.target as Element );
+
+			return;
+		}
+
+		const current = targets.indexOf(
+			( pressed.target as Element ).closest< SVGGElement >(
+				'[role="button"]'
+			) as SVGGElement
+		);
+		const next =
+			current < 0
+				? null
+				: rovingIndex( pressed.key, current, targets.length );
+
+		if ( null !== next ) {
+			pressed.preventDefault();
+			targets[ next ]?.focus();
 		}
 	} );
 

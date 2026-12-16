@@ -175,13 +175,13 @@ final class Checkin_Screen implements Screen {
 			printf(
 				'<div class="sde-checkin__ticket%1$s"><p><strong>%2$s</strong><br>%3$s</p><p>%4$s</p>',
 				$done ? ' sde-checkin__ticket--done' : ( $paid ? '' : ' sde-checkin__ticket--blocked' ),
-				esc_html( '' !== (string) $ticket['attendee_name'] ? (string) $ticket['attendee_name'] : $ticket['first_name'] . ' ' . $ticket['last_name'] ),
+				esc_html( self::holder( $ticket ) ),
 				esc_html( implode( ' · ', array_filter( array( (string) $ticket['type_name'], (string) ( $ticket['seat_key'] ?? $ticket['table_id'] ?? '' ), 'VS ' . $ticket['variable_symbol'], $ticket['first_name'] . ' ' . $ticket['last_name'] ) ) ) ),
 				esc_html( $this->state( $ticket ) )
 			);
 
 			if ( $done || $paid ) {
-				$this->render_button( $event_id, $search, (int) $ticket['id'], $done );
+				$this->render_button( $event_id, $search, (int) $ticket['id'], $done, self::holder( $ticket ) );
 			}
 
 			echo '</div>';
@@ -190,6 +190,15 @@ final class Checkin_Screen implements Screen {
 		if ( Wpdb_Checkin_Store::SEARCH_LIMIT === count( $tickets ) ) {
 			printf( '<p>%s</p>', esc_html__( 'Showing the first 50 tickets. Refine the search.', 'skaut-dance-events' ) );
 		}
+	}
+
+	/**
+	 * Who a ticket is for: the attendee, else the buyer.
+	 *
+	 * @param array<string, string|null> $ticket The ticket row.
+	 */
+	private static function holder( array $ticket ): string {
+		return '' !== (string) $ticket['attendee_name'] ? (string) $ticket['attendee_name'] : $ticket['first_name'] . ' ' . $ticket['last_name'];
 	}
 
 	/**
@@ -215,14 +224,16 @@ final class Checkin_Screen implements Screen {
 	 * @param string $search   The search to return to.
 	 * @param int    $item_id  The ticket.
 	 * @param bool   $done     Whether it is checked in.
+	 * @param string $name     Who the ticket is for, in the button's accessible name.
 	 */
-	private function render_button( int $event_id, string $search, int $item_id, bool $done ): void {
+	private function render_button( int $event_id, string $search, int $item_id, bool $done, string $name ): void {
 		$operation = $done ? Checkin_Service::UNDO : Checkin_Service::CHECK_IN;
 
 		printf( '<form method="post" action="%s">', esc_url( admin_url( 'admin-post.php' ) ) );
 		printf( '<input type="hidden" name="action" value="%s"><input type="hidden" name="operation" value="%s"><input type="hidden" name="ticket" value="%d"><input type="hidden" name="event" value="%d"><input type="hidden" name="s" value="%s">', esc_attr( Checkin_Actions::ACTION ), esc_attr( $operation ), absint( $item_id ), absint( $event_id ), esc_attr( $search ) );
 		wp_nonce_field( Checkin_Actions::nonce_action( $operation, $item_id ), '_wpnonce', false );
-		printf( '<button type="submit" class="button %s">%s</button></form>', $done ? 'button-secondary' : 'button-primary', esc_html( $done ? __( 'Undo check-in', 'skaut-dance-events' ) : __( 'Check in', 'skaut-dance-events' ) ) );
+		$text = $done ? __( 'Undo check-in', 'skaut-dance-events' ) : __( 'Check in', 'skaut-dance-events' );
+		printf( '<button type="submit" class="button %s" aria-label="%s">%s</button></form>', $done ? 'button-secondary' : 'button-primary', esc_attr( $text . ': ' . $name ), esc_html( $text ) );
 	}
 
 	/**

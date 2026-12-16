@@ -250,6 +250,35 @@ export function formatPrice( price: Price, locale: string ): string {
  * @param expires The expiry.
  * @param now     The current time.
  */
+/**
+ * The seat the arrow keys move to (ADR-0036): one tab stop for the whole map, arrows go through the seats.
+ *
+ * @param key    The pressed key.
+ * @param index  The focused seat.
+ * @param length The number of seats.
+ * @return The index to focus, or null when the key does not move.
+ */
+export function rovingIndex(
+	key: string,
+	index: number,
+	length: number
+): number | null {
+	switch ( key ) {
+		case 'ArrowRight':
+		case 'ArrowDown':
+			return Math.min( index + 1, length - 1 );
+		case 'ArrowLeft':
+		case 'ArrowUp':
+			return Math.max( index - 1, 0 );
+		case 'Home':
+			return 0;
+		case 'End':
+			return length - 1;
+		default:
+			return null;
+	}
+}
+
 export function remaining( expires: string, now: Date ): string {
 	const seconds = Math.max(
 		0,

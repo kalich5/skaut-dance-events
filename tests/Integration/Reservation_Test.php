@@ -1050,6 +1050,7 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Checked in at', $html );
 		$this->assertStringContainsString( 'Door Keeper', $html );
 		$this->assertStringContainsString( 'value="undo"', $html );
+		$this->assertStringContainsString( 'aria-label="Undo check-in: Eva Malá"', $html, 'The button names its ticket.' );
 
 		$this->assertStringContainsString( 'message=undone', $run( 'undo', $eva ) );
 		$this->assertSame( 0, $store->counts( $event )['checked_in'] );
