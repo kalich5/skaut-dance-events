@@ -23,8 +23,8 @@
 | 18 | DONE | unit + integration (single site, multisite) in CI | Customer emails (order created, reminder, overdue, cancelled, paid) through a queue with retries (migration 8), editable templates and sender in Settings, QR Platba PNG when GD is available (ADR-0027) |
 | 19 | DONE | unit + integration (single site, multisite) in CI | CSV bank statement import: Fio preset and saved column mapping, preview then confirm, incoming payments only, deduplicated by fingerprint (migration 9, ADR-0028) |
 | 20 | DONE | unit + integration (single site, multisite) in CI | Payment matching after import and on demand, partial payments add up, Needs Review reasons, manual pay/link/resolve with notes (migration 10, ADR-0029) |
-| 21 | READY | — | Needs detailing and approval |
-| 22 | BLOCKED | — | — |
+| 21 | DONE | unit + integration (single site, multisite) in CI | Orders screen: filtered list, detail with items, payments, history and emails; cancel, extend, mark paid, edit contact and attendees, resend (ADR-0030). Next: guest order page |
+| 22 | READY | — | Needs detailing and approval; start with the guest order page deferred from phases 18 and 21 |
 | 23 | BLOCKED | — | — |
 | 24 | BLOCKED | — | — |
 | 25 | BLOCKED | — | — |

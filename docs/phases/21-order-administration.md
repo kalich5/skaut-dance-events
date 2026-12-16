@@ -31,7 +31,7 @@ unrelated refactoring.
 
 ## Detailed Scope
 **Orders screen** (`sd_manage_orders`):
-- list (`WP_List_Table`): VS, buyer, event, total, status, due date, created;
+- list (plain table like the Payments screen): VS, buyer, event, total, status, due date, created;
   filters by event and status, search by VS, name or email, paging;
 - detail: buyer contact, items (ticket type, seat or table, price, attendee
   name), total, due date, status, linked payments (ADR-0029), order history

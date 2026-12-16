@@ -263,3 +263,9 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 - `Application\Payment\Payment_Matcher` (automatic rules, pay/link/resolve) over the
   `Payment_Ledger` interface, implemented by `Wpdb_Payment_Repository`.
 - `Order_Repository::change()` runs the payment updates in the order's transaction.
+
+## Order administration (ADR-0030)
+
+- `Admin\Orders_Screen` reads through `Infrastructure\Persistence\Wpdb_Order_Query`.
+- `Admin\Order_Actions` changes orders through `Order_Service` (incl. `update_details`)
+  and resends emails through `Wpdb_Email_Queue::resend()`.
