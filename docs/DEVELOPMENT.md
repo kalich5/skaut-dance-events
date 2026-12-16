@@ -56,6 +56,7 @@ New schema = a new `Migration_00NN_*` registered in `Migrations::shipped()`.
 | Theme templates | `skaut-dance-events/hall-map.php`, `order.php`, `unavailable.php` | copy from `templates/` to the (child) theme folder `skaut-dance-events/` to override |
 | CSS | `--sde-*` custom properties | defaults come from `--wp--preset--*` (theme.json); override them on `.sde-hall-map` (ADR-0015) |
 | Cron hooks | `skaut_dance_events_reservation_cleanup`, `skaut_dance_events_order_expiry`, `skaut_dance_events_email_queue` | every 5 minutes (`skaut_dance_events_five_minutes`) |
+| WP-CLI | `wp skaut-dance-events demo create\|delete` | demo data of the current site (ADR-0043) |
 | REST | `skaut-dance-events/v1` | see [API.md](API.md) |
 | Capabilities | `sd_manage_events`, `sd_manage_halls`, `sd_manage_ticket_types`, `sd_manage_orders`, `sd_manage_payments`, `sd_manage_checkin`, `sd_view_reports`, `sd_export_data`, `sd_manage_settings` | roles: `sd_event_manager`, `sd_payment_manager`, `sd_checkin_manager`, `sd_viewer` (ADR-0013) |
 

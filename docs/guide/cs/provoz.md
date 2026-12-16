@@ -112,3 +112,18 @@ vlastní, např. `wp_2_sd_*`.)
 | Objednávky nepřecházejí po splatnosti | cron neběží – viz Plánované úlohy |
 | Import výpisu „columns were not found“ | zvolený formát / mapování sloupců neodpovídá hlavičce CSV |
 | Prázdný editor sálu nebo bloky | ZIP bez složky `build/` – nainstalujte balíček z Release |
+
+## Ukázková data (demo)
+
+Pro školení a zkoušení (ne na ostrém webu s prodejem):
+
+```
+wp skaut-dance-events demo create --user=admin
+wp skaut-dance-events demo delete
+```
+
+Vytvoří sál `[DEMO] Sokolovna` a akci `[DEMO] Skautský ples` v prodeji s typy
+vstupenek, osmi objednávkami ve všech stavech, importovanými platbami (dvě
+k ověření) a třemi odbaveními. Kupující jsou smyšlení (`@example.org`) a
+žádný e-mail se neodešle. `delete` smaže přesně tato data a nic jiného. Na
+síti webů přidejte `--url=` webu.

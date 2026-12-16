@@ -38,8 +38,8 @@
 | 33 | DONE | integration in CI | Test matrix for requirement 14, REST route matrix, multisite orders and privacy tools, QR round trip; expiry cleanup made atomic |
 | 34 | DONE | package, smoke, Plugin Check in CI | Installable ZIP (`bin/package.sh`), WP-CLI smoke install on single site and multisite, Plugin Check on the ZIP, release workflow on `v*` tags (ADR-0042) |
 | 35 | DONE | — (docs only) | Czech organizer guide and operations guide (`docs/guide/cs/`), `docs/DEVELOPMENT.md`, `CONTRIBUTING.md`, full `readme.txt` |
-| 36 | READY | — | Needs detailing and approval |
-| 37 | BLOCKED | — | — |
+| 36 | DONE | integration, smoke in CI | WP-CLI `demo create|delete`: marked scenario through the production services, no emails, exact removal (ADR-0043) |
+| 37 | READY | — | Needs detailing and approval |
 | 38 | BLOCKED | — | — |
 | 39 | BLOCKED | — | — |
 | 40 | BLOCKED | — | — |

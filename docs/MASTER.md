@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 36 — Demo Data**
+**Phase 37 — Real World Test**
 Status: READY (needs detailing and approval)
-File: `docs/phases/36-demo-data.md`
+File: `docs/phases/37-real-world-test.md`
 
 ## Supported Platform and Compatibility
 

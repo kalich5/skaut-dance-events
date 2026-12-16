@@ -332,3 +332,7 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 ## Documentation (phase 35)
 
 - Users (Czech): `docs/guide/cs/poradatel.md`, `docs/guide/cs/provoz.md`; developers: `docs/DEVELOPMENT.md` (extension points), `docs/TESTING.md`, `docs/API.md`.
+
+## Demo data (ADR-0043)
+
+- `wp skaut-dance-events demo create|delete` (`src/Cli/Demo_Command.php`, `src/Infrastructure/Demo/Demo_Data.php`): a marked scenario built through the production services; emails skipped; removal of exactly the demo records.
