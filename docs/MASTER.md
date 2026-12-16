@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 37 — Real World Test**
+**Phase 38 — Admin Uat**
 Status: READY (needs detailing and approval)
-File: `docs/phases/37-real-world-test.md`
+File: `docs/phases/38-admin-uat.md`
 
 ## Supported Platform and Compatibility
 

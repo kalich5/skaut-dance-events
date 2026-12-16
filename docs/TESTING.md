@@ -20,7 +20,10 @@ PHP 8.3+ / WP 7.0+, Slevomat rules), PHPStan level 8 with WordPress 7 stubs,
 and WordPress Plugin Check on the release ZIP from `bin/package.sh` (`git archive`
 without `export-ignore` files, plus `build/`). Further jobs: `load` (parallel
 workers, `tests/Load/`, ADR-0041) and `smoke` (installs the ZIP with WP-CLI on
-single site and multisite, `tests/Smoke/`, ADR-0042).
+single site and multisite, `tests/Smoke/`, ADR-0042) and `e2e` (Playwright in
+Chromium on the ZIP with demo data: guest purchase on desktop and phone, statement
+import, payment review, cancellation, check-in, CSV export and a seat race;
+`tests/E2E/`, ADR-0044).
 
 `bin/install-wp-tests.sh` is the standard WP-CLI script taken from the reference
 repository, without the download of a third-party `db.php` drop-in.

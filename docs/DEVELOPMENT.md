@@ -32,6 +32,7 @@ Composer autoloader (`autoload.php`).
 | JS lint / types / tests | `npm run lint:js`, `npm run typecheck`, `npm run test:js` |
 | Load tests | CI job `load` (`tests/Load/run.php`) |
 | ZIP smoke test | CI job `smoke` (`tests/Smoke/smoke.sh <zip> <wp-version> [multisite]`) |
+| End-to-end tests | CI job `e2e` (`tests/E2E/setup.sh <zip> <wp-version>`, then `npm run test:e2e`; locally set `E2E_BASE_URL`, `E2E_USER`, `E2E_PASSWORD`, `E2E_EVENT`) |
 
 CI (`.github/workflows/ci.yml`) is authoritative; a change is done when every
 job is green.

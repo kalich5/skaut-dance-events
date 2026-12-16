@@ -336,3 +336,7 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 ## Demo data (ADR-0043)
 
 - `wp skaut-dance-events demo create|delete` (`src/Cli/Demo_Command.php`, `src/Infrastructure/Demo/Demo_Data.php`): a marked scenario built through the production services; emails skipped; removal of exactly the demo records.
+
+## End-to-end tests (ADR-0044)
+
+- Playwright (`tests/E2E/`, `playwright.config.ts`) runs in the CI job `e2e` against the release ZIP with demo data.
