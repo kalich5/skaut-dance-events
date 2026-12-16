@@ -19,6 +19,50 @@ Also inspect relevant source code, tests and ADRs.
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
 
+## Decisions (product owner, 2026-12-16)
+- Part A, guest order page (deferred from phases 18 and 21): an "Order" block
+  on a page the admin selects in Settings; the emails link to it with a
+  secret token. The link works until 30 days after the event ends. The page
+  only shows the order and payment; customers cannot edit or cancel (unpaid
+  orders are cancelled automatically).
+- Part B, payment administration: import history, return a resolved payment
+  to review, search and date filter in payments.
+- To be recorded as ADR-0031.
+
+## Detailed Scope
+**A. Guest order page**
+- Token: `<order id>.<HMAC-SHA256>` over the order id, variable symbol and
+  creation time with a key derived from the site's `wp_salt()`. Nothing is
+  stored, because queued emails are rendered later and need the link again;
+  the token cannot be guessed or derived without the key (256-bit MAC,
+  compared with `hash_equals`). Expiry: event end + 30 days.
+- Block `skaut-dance-events/order` (server rendered, no JS): reads `?order=`
+  (`sde_order`), shows the event, status, tickets with attendee names, total,
+  due date and, for unpaid orders, the payment details with the QR (ADR-0026).
+  An invalid or expired token shows one neutral message (no enumeration);
+  `noindex`, `no-store` and `Referrer-Policy: no-referrer` on that page.
+- Settings: "Order page" (page select). Emails get `{order_link}` and the
+  default texts include it when the page is set.
+- Rate limit on wrong tokens per IP (reuse `Rate_Limiter`).
+
+**B. Payment administration**
+- Import history: batches with file name, format, who, when and row counts.
+- Return to review: a `resolved` payment goes back to `needs_review` (nonce,
+  note required, recorded); a `matched` payment and order changes are not
+  undone.
+- Search by VS, counter-account or message, and a booking date range, with
+  the existing Needs review filter.
+
+## Tests
+- Unit: token create/verify/tamper/expiry.
+- Integration: block render for valid, wrong and expired tokens, no data on
+  failure, rate limit, email `{order_link}`; batch list, reopen with
+  capability and nonce, search and date filter; multisite: a token of another
+  site fails.
+
+## Out of scope here
+Customer edits or cancellation, anonymization (phase 30), exports (phase 25).
+
 ## Implementation Rules
 - Follow the established architecture.
 - Keep business logic testable.
