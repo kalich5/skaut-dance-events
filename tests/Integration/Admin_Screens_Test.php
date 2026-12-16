@@ -13,6 +13,7 @@ use SkautDance\Events\Admin\Menu;
 use SkautDance\Events\Admin\Migration_Error_Notice;
 use SkautDance\Events\Admin\Settings_Screen;
 use SkautDance\Events\Infrastructure\Database\Migrator;
+use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Lifecycle\Uninstaller;
 use WP_UnitTestCase;
@@ -119,6 +120,19 @@ final class Admin_Screens_Test extends WP_UnitTestCase {
 		$this->assertFalse( (bool) get_option( Uninstaller::DELETE_DATA_OPTION ), 'Only a checked checkbox enables deletion.' );
 		update_option( Uninstaller::DELETE_DATA_OPTION, '' );
 		$this->assertFalse( (bool) get_option( Uninstaller::DELETE_DATA_OPTION ) );
+
+		// The bank account is normalized; an invalid one keeps the saved value and reports an error.
+		$this->assertStringContainsString( 'name="' . WordPress_Payee_Settings::ACCOUNT_OPTION . '"', $html );
+		update_option( WordPress_Payee_Settings::ACCOUNT_OPTION, ' 000019-2000145399 / 0800 ' );
+		$this->assertSame( '19-2000145399/0800', get_option( WordPress_Payee_Settings::ACCOUNT_OPTION ) );
+		update_option( WordPress_Payee_Settings::ACCOUNT_OPTION, '19-2000145398/0800' );
+		$this->assertSame( array( '19-2000145399/0800', 'invalid_account' ), array( get_option( WordPress_Payee_Settings::ACCOUNT_OPTION ), get_settings_errors( WordPress_Payee_Settings::ACCOUNT_OPTION )[0]['code'] ?? null ) );
+		update_option( WordPress_Payee_Settings::HOLDER_OPTION, '<b>Skaut</b> Praha' );
+		$this->assertSame( 'Skaut Praha', get_option( WordPress_Payee_Settings::HOLDER_OPTION ) );
+
+		ob_start();
+		$settings->render_account_field();
+		$this->assertStringContainsString( 'IBAN: CZ6508000000192000145399', (string) ob_get_clean() );
 	}
 
 	/**

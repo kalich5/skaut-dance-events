@@ -21,6 +21,18 @@ final class Rate_Limiter {
 	public const WINDOW = 600;
 
 	/**
+	 * Whether a client has used up its attempts, without counting one.
+	 *
+	 * @param string $action The limited action.
+	 * @param string $client The client.
+	 */
+	public function blocked( string $action, string $client ): bool {
+		$state = get_transient( 'sde_rl_' . md5( $action . '|' . $client ) );
+
+		return is_array( $state ) && is_int( $state['count'] ?? null ) && is_int( $state['until'] ?? null ) && $state['until'] > time() && $state['count'] >= self::LIMIT;
+	}
+
+	/**
 	 * Counts an attempt.
 	 *
 	 * @param string $action The limited action.

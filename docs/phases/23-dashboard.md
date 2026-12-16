@@ -19,6 +19,38 @@ Also inspect relevant source code, tests and ADRs.
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
 
+## Decisions (product owner, 2026-12-16)
+- A new "Overview" screen, first in the plugin menu, capability
+  `sd_view_reports`; an event select (default: the nearest upcoming
+  published event).
+- Indicators: sold / capacity and occupancy; orders by status (count and
+  amount); revenue and tickets by type; active reservations and sales state.
+- Reports and exports stay in phases 24 and 25.
+- To be recorded as ADR-0032.
+
+## Detailed Scope
+- Read model `Wpdb_Event_Stats` (aggregate SQL only, per site):
+  - tickets per status from `order_items` joined to `orders`;
+  - capacity from the event hall (seats + standing capacities, ADR of the
+    hall/ticket phases), whole tables counted by their seats;
+  - occupancy = (paid + pending + overdue tickets) / capacity;
+  - orders by status: count and total (integer minor units, per currency);
+  - revenue = sum of paid orders;
+  - tickets by type: sold count and paid amount;
+  - active reservations: holds not expired at the server time;
+  - sales state from the existing `Sales_State` logic.
+- `Overview_Screen`: cards and two small tables, no JS, no charts; numbers
+  escaped and formatted with `Money_Formatter` / `number_format_i18n`.
+
+## Tests
+- Integration: numbers for a fixture with paid, pending, overdue and
+  cancelled orders, expired and active holds; capability check; multisite:
+  the other site's orders are not counted.
+
+## Out of scope here
+Charts, sales over time, average order value, reconciliation report (24),
+CSV exports (25).
+
 ## Implementation Rules
 - Follow the established architecture.
 - Keep business logic testable.

@@ -9,42 +9,60 @@ declare( strict_types = 1 );
 
 namespace SkautDance\Events\Tests\Unit;
 
-use DateTimeImmutable;
-use LogicException;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use SkautDance\Events\Admin\Admin_Hooks;
+use SkautDance\Events\Admin\Checkin_Actions;
+use SkautDance\Events\Admin\Checkin_Screen;
 use SkautDance\Events\Admin\Event_Actions;
 use SkautDance\Events\Admin\Event_Hall_Actions;
 use SkautDance\Events\Admin\Events_Screen;
+use SkautDance\Events\Admin\Export_Actions;
 use SkautDance\Events\Admin\Hall_Editor_Assets;
 use SkautDance\Events\Admin\Hall_Template_Actions;
 use SkautDance\Events\Admin\Halls_Screen;
 use SkautDance\Events\Admin\Menu;
 use SkautDance\Events\Admin\Migration_Error_Notice;
+use SkautDance\Events\Admin\Order_Actions;
+use SkautDance\Events\Admin\Orders_Screen;
+use SkautDance\Events\Admin\Overview_Screen;
+use SkautDance\Events\Admin\Payment_Actions;
+use SkautDance\Events\Admin\Payments_Screen;
+use SkautDance\Events\Admin\Privacy_Actions;
+use SkautDance\Events\Admin\Privacy_Tools;
 use SkautDance\Events\Admin\Settings_Screen;
 use SkautDance\Events\Admin\Ticket_Type_Actions;
 use SkautDance\Events\Admin\Ticket_Types_Section;
+use SkautDance\Events\Application\Checkin\Checkin_Service;
 use SkautDance\Events\Application\Event\Event_Service;
 use SkautDance\Events\Application\Frontend\Public_Hall_Map;
 use SkautDance\Events\Application\Hall\Event_Hall_Service;
 use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Order\Checkout_Service;
-use SkautDance\Events\Application\Order\Order_Repository;
-use SkautDance\Events\Application\Order\Order_Ticket;
-use SkautDance\Events\Application\Order\Placed_Order;
+use SkautDance\Events\Application\Order\Order_Service;
+use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
+use SkautDance\Events\Application\Payment\Payment_Matcher;
+use SkautDance\Events\Application\Payment\Statement_Parser;
+use SkautDance\Events\Application\Report\Event_Overview;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
-use SkautDance\Events\Domain\Money\Money;
-use SkautDance\Events\Domain\Order\Customer;
-use SkautDance\Events\Domain\Reservation\Reservation;
 use SkautDance\Events\Frontend\Hall_Map_Block;
+use SkautDance\Events\Frontend\Order_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
 use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
+use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
+use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
+use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
+use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 use SkautDance\Events\Lifecycle\Activator;
 use SkautDance\Events\Lifecycle\Deactivator;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -55,6 +73,7 @@ use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
 use SkautDance\Events\Tests\Unit\Event\In_Memory_Event_Repository;
 use SkautDance\Events\Tests\Unit\Hall\In_Memory_Event_Hall_Repository;
 use SkautDance\Events\Tests\Unit\Hall\In_Memory_Hall_Template_Repository;
+use SkautDance\Events\Tests\Unit\Order\In_Memory_Order_Repository;
 use SkautDance\Events\Tests\Unit\Reservation\Fake_Reservation_Repository;
 use SkautDance\Events\Tests\Unit\Ticket\In_Memory_Ticket_Type_Repository;
 
@@ -83,42 +102,30 @@ final class Plugin_Test extends TestCase {
 		$halls        = new In_Memory_Hall_Template_Repository();
 		$event_halls  = new In_Memory_Event_Hall_Repository( $events );
 		$tickets      = new In_Memory_Ticket_Type_Repository( $events );
-		$menu         = new Menu( new Events_Screen( $events, $event_halls, $halls, new Ticket_Types_Section( $tickets, $event_halls ) ), new Halls_Screen( $halls ), $settings );
-		$notice       = new Migration_Error_Notice();
+		$bank         = ( new ReflectionClass( Wpdb_Payment_Repository::class ) )->newInstanceWithoutConstructor();
 		$clock        = new Fixed_Clock( new \DateTimeImmutable() );
+		$menu         = new Menu( new Overview_Screen( $events, new Event_Overview( $event_halls, $tickets, new Fake_Reservation_Repository(), $clock ), ( new ReflectionClass( Wpdb_Order_Query::class ) )->newInstanceWithoutConstructor(), ( new ReflectionClass( Wpdb_Checkin_Store::class ) )->newInstanceWithoutConstructor(), $clock ), new Events_Screen( $events, $event_halls, $halls, new Ticket_Types_Section( $tickets, $event_halls ) ), new Halls_Screen( $halls ), new Orders_Screen( ( new ReflectionClass( Wpdb_Order_Query::class ) )->newInstanceWithoutConstructor() ), new Payments_Screen( $bank ), new Checkin_Screen( $events, ( new ReflectionClass( Wpdb_Checkin_Store::class ) )->newInstanceWithoutConstructor(), $clock ), $settings );
+		$notice       = new Migration_Error_Notice();
 		$actions      = new Event_Actions( new Event_Service( $events, $clock ) );
 		$hall_service = new Hall_Template_Service( $halls, $clock );
 		$hall_actions = new Hall_Template_Actions( $hall_service );
 		$event_hall   = new Event_Hall_Actions( new Event_Hall_Service( $events, $halls, $event_halls, $clock ) );
 		$ticket_types = new Ticket_Type_Actions( new Ticket_Type_Service( $events, $tickets, $event_halls, $clock ) );
 		$editor       = new Hall_Editor_Assets( self::FILE );
-		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions, $event_hall, $ticket_types, $editor );
+		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions, $event_hall, $ticket_types, $editor, new Payment_Actions( new Statement_Parser(), $bank, $clock, new Payment_Matcher( $bank, new In_Memory_Order_Repository(), $clock ) ), new Order_Actions( new Order_Service( new In_Memory_Order_Repository(), $clock ), ( new ReflectionClass( Wpdb_Email_Queue::class ) )->newInstanceWithoutConstructor(), $clock ), new Export_Actions( $events, ( new ReflectionClass( Wpdb_Order_Query::class ) )->newInstanceWithoutConstructor(), $bank, ( new ReflectionClass( Wpdb_Checkin_Store::class ) )->newInstanceWithoutConstructor(), $clock ), new Checkin_Actions( new Checkin_Service( ( new ReflectionClass( Wpdb_Checkin_Store::class ) )->newInstanceWithoutConstructor(), $clock ) ), ( new ReflectionClass( Privacy_Actions::class ) )->newInstanceWithoutConstructor(), ( new ReflectionClass( Privacy_Tools::class ) )->newInstanceWithoutConstructor() );
 		$rest         = new Hall_Layout_Controller( $hall_service );
 		$reservations = new Fake_Reservation_Repository();
 		$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock, $reservations );
 		$frontend     = new Hall_Map_Block( self::FILE, $public_map, $events );
+		$order_page   = new Order_Block( self::FILE, ( new ReflectionClass( Wpdb_Order_Query::class ) )->newInstanceWithoutConstructor(), new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), $clock );
 		$public_rest  = new Public_Hall_Controller( $public_map );
 		$reserve      = new Reservation_Service( $public_map, $reservations, $tickets, $clock );
-		$orders       = new class() implements Order_Repository {
-			/**
-			 * Not used by the registration.
-			 *
-			 * @param Reservation        $reservation The reservation.
-			 * @param Customer           $customer    The buyer.
-			 * @param list<Order_Ticket> $tickets     The tickets.
-			 * @param Money              $total       The total.
-			 * @param DateTimeImmutable  $due_at      The deadline.
-			 * @param DateTimeImmutable  $now         The time.
-			 *
-			 * @throws LogicException Always.
-			 */
-			public function place( Reservation $reservation, Customer $customer, array $tickets, Money $total, DateTimeImmutable $due_at, DateTimeImmutable $now ): Placed_Order {
-				throw new LogicException( 'Not used.' );
-			}
-		};
-		$reserve_rest = new Reservation_Controller( $reserve, new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock ), new Rate_Limiter() );
+		$orders       = new In_Memory_Order_Repository();
+		$reserve_rest = new Reservation_Controller( $reserve, new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ) ), new Rate_Limiter() );
 		$cleanup      = new Reservation_Cleanup( $reservations, $clock );
-		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $public_rest, $reserve_rest, $cleanup );
+		$expiry       = new Order_Expiry( new Order_Service( $orders, $clock ) );
+		$sender       = new Email_Sender( ( new ReflectionClass( Wpdb_Email_Queue::class ) )->newInstanceWithoutConstructor(), new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Email_Templates(), $clock );
+		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $order_page, $public_rest, $reserve_rest, $cleanup, $expiry, $sender );
 
 		$plugin->register();
 
@@ -163,7 +170,22 @@ final class Plugin_Test extends TestCase {
 					'accepted_args' => 1,
 				),
 				array(
+					'callback'      => array( $order_page, 'register_block' ),
+					'priority'      => 10,
+					'accepted_args' => 1,
+				),
+				array(
 					'callback'      => array( $cleanup, 'schedule' ),
+					'priority'      => 10,
+					'accepted_args' => 1,
+				),
+				array(
+					'callback'      => array( $expiry, 'schedule' ),
+					'priority'      => 10,
+					'accepted_args' => 1,
+				),
+				array(
+					'callback'      => array( $sender, 'schedule' ),
 					'priority'      => 10,
 					'accepted_args' => 1,
 				),
@@ -223,6 +245,9 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $reserve_rest, 'register_routes' ), $hooks->actions['rest_api_init'][2]['callback'] );
 		$this->assertSame( array( $cleanup, 'add_schedule' ), $hooks->actions['cron_schedules'][0]['callback'] );
 		$this->assertSame( array( $cleanup, 'run' ), $hooks->actions[ Reservation_Cleanup::HOOK ][0]['callback'] );
+		$this->assertSame( array( $expiry, 'run' ), $hooks->actions[ Order_Expiry::HOOK ][0]['callback'] );
+		$this->assertSame( array( $sender, 'run' ), $hooks->actions[ Email_Sender::HOOK ][0]['callback'] );
+		$this->assertSame( array( $sender, 'flush' ), $hooks->actions['shutdown'][0]['callback'] );
 		$this->assertSame( array( $frontend, 'editor_data' ), $hooks->actions['enqueue_block_editor_assets'][0]['callback'] );
 
 		$this->assertSame( array( $event_hall, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Event_Hall_Actions::ASSIGN ][0]['callback'] );
@@ -231,6 +256,7 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $ticket_types, 'handle_delete' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::DELETE ][0]['callback'] );
 		$this->assertSame( array( $ticket_types, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::ASSIGN ][0]['callback'] );
 
-		$this->assertCount( 26, $hooks->actions, 'No other hooks are registered.' );
+		$this->assertSame( array( $order_page, 'protect' ), $hooks->actions['template_redirect'][0]['callback'] );
+		$this->assertCount( 41, $hooks->actions, 'No other hooks are registered.' );
 	}
 }

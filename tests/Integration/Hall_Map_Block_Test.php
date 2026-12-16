@@ -184,6 +184,8 @@ final class Hall_Map_Block_Test extends WP_UnitTestCase {
 
 		// Selection while sales are open (ADR-0023).
 		$this->assertStringContainsString( 'role="group"', $output, 'Seat buttons are not hidden inside an image.' );
+		$this->assertStringContainsString( 'arrow keys', $output, 'The map says how to use it by keyboard.' );
+		$this->assertStringContainsString( 'data-label="Available"', $output, 'Cells name their column for the card layout.' );
 		$this->assertMatchesRegularExpression( '/data-seat="t1:1" role="button" tabindex="0" aria-pressed="false" aria-disabled="false" aria-label="Table 1, seat A – &lt;script&gt;/', $output );
 		$this->assertStringNotContainsString( 'data-seat="t2:1" role=', $output, 'A seat that is not for sale is no button.' );
 		$this->assertMatchesRegularExpression( '/<g class="sde-hall-map__table-button" data-table="t1" role="button" tabindex="0" aria-label="Whole table 1, [^"]*CZK">/', $output );

@@ -15,7 +15,7 @@ A phase is done only when every CI job is green.
 PHPUnit 9.6 with `yoast/phpunit-polyfills`. `forceCoversAnnotation` is on, so
 every test class needs `@covers` (or `@coversNothing`).
 
-Other CI jobs: PHP 8.3 platform check, PHPCS (WPCS 3, PHPCompatibilityWP for
+Other CI jobs: PHP 8.3 platform check (in the lint job), PHPCS (WPCS 3, PHPCompatibilityWP for
 PHP 8.3+ / WP 7.0+, Slevomat rules), PHPStan level 8 with WordPress 7 stubs,
 and WordPress Plugin Check on the package built by `git archive` (files marked
 `export-ignore` in `.gitattributes` are excluded).
@@ -66,3 +66,7 @@ vendor/bin/phpunit -c phpunit-unit.xml.dist
 Integration tests additionally need MySQL and svn:
 `bin/install-wp-tests.sh wordpress_test root '' 127.0.0.1 7.0` then
 `vendor/bin/phpunit -c phpunit.xml.dist` (add `WP_MULTISITE=1` for multisite).
+
+CI runs once per push to `main` or a `feature/**` branch (no separate
+pull_request run), skips docs-only changes, cancels an older run of the same
+branch and can be started by hand (`workflow_dispatch`).

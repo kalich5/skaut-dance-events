@@ -17,27 +17,27 @@
 | 12 | DONE | unit + integration (single site, multisite) in CI | Reservation engine: 15-minute holds of seats, whole tables and standing tickets (`sd_reservations`, `sd_reservation_items`, `sd_seat_holds`, migration 5), per-event ticket limit, token header REST, rate limit, cron cleanup (ADR-0022) |
 | 13 | DONE | unit + integration (single site, multisite) + JS in CI | Public selection in the hall map block: seat and whole-table buttons, standing quantities, cart with server-quoted prices and countdown, token in localStorage, availability polling (ADR-0023) |
 | 14 | DONE | unit + integration (single site, multisite) + JS in CI | Guest checkout in the hall map block: orders, tickets with server prices, sold seats, variable symbol per site and year (moved from phase 16), consent time, `POST /reservations/current/checkout` (migration 6, ADR-0024) |
-| 15 | READY | — | Needs detailing and approval |
-| 16 | BLOCKED | — | — |
-| 17 | BLOCKED | — | — |
-| 18 | BLOCKED | — | — |
-| 19 | BLOCKED | — | — |
-| 20 | BLOCKED | — | — |
-| 21 | BLOCKED | — | — |
-| 22 | BLOCKED | — | — |
-| 23 | BLOCKED | — | — |
-| 24 | BLOCKED | — | — |
-| 25 | BLOCKED | — | — |
-| 26 | BLOCKED | — | — |
-| 27 | BLOCKED | — | — |
-| 28 | BLOCKED | — | — |
-| 29 | BLOCKED | — | — |
-| 30 | BLOCKED | — | — |
-| 31 | BLOCKED | — | — |
-| 32 | BLOCKED | — | — |
-| 33 | BLOCKED | — | — |
-| 34 | BLOCKED | — | — |
-| 35 | BLOCKED | — | — |
+| 15 | DONE | unit + integration (single site, multisite) in CI | Order lifecycle: history table (migration 7), `Order_Service` (cancel, mark paid, extend deadline), expiry job every 5 minutes honouring the event's auto-cancel setting, seats released on cancellation (ADR-0025) |
+| 16 | DONE | — | Merged: variable symbols were implemented in phase 14 (ADR-0024); the product owner merged the rest into phase 17 |
+| 17 | DONE | unit + integration (single site, multisite) + JS in CI | Bank transfer: site bank account in Settings (Czech number, IBAN derived), QR Platba (SPD) as locally generated SVG, `Payment_Provider` abstraction, payment details and QR in the checkout confirmation (ADR-0026) |
+| 18 | DONE | unit + integration (single site, multisite) in CI | Customer emails (order created, reminder, overdue, cancelled, paid) through a queue with retries (migration 8), editable templates and sender in Settings, QR Platba PNG when GD is available (ADR-0027) |
+| 19 | DONE | unit + integration (single site, multisite) in CI | CSV bank statement import: Fio preset and saved column mapping, preview then confirm, incoming payments only, deduplicated by fingerprint (migration 9, ADR-0028) |
+| 20 | DONE | unit + integration (single site, multisite) in CI | Payment matching after import and on demand, partial payments add up, Needs Review reasons, manual pay/link/resolve with notes (migration 10, ADR-0029) |
+| 21 | DONE | unit + integration (single site, multisite) in CI | Orders screen: filtered list, detail with items, payments, history and emails; cancel, extend, mark paid, edit contact and attendees, resend (ADR-0030). Next: guest order page |
+| 22 | DONE | unit + integration (single site, multisite) in CI | Guest order page (Order block, signed link valid until event end + 30 days, `{order_link}` in emails); payments: import history, return to review, search and date filter (ADR-0031) |
+| 23 | DONE | unit + integration in CI | Overview screen: sold/capacity, occupancy, orders by status, revenue, tickets by type, active reservations, sales state (ADR-0032) |
+| 24 | DONE | unit + integration in CI | Overview reports: average paid order, sales by day with running totals, payment reconciliation per event (ADR-0033) |
+| 25 | DONE | unit + integration in CI | CSV exports of orders, tickets, customers (Overview) and payments (Payments filter); Excel CSV with formula guard; export log (ADR-0034) |
+| 26 | DONE | unit + integration in CI | Check-in screen for phones: search, check in paid tickets once, undo with log, check-in export, Overview count (ADR-0035) |
+| 27 | DONE | JS (axe-core) + integration in CI | WCAG 2.2 AA for the public part and check-in: roving tabindex map, first-error focus, expiry announcement, named check-in buttons (ADR-0036) |
+| 28 | DONE | JS (jsdom) + integration in CI, manual check at 375 px | Cart bar on phones, ticket tables as cards on narrow screens, stacked payment details (ADR-0037) |
+| 29 | DONE | integration (capability matrix, hostile input) in CI | Security audit: no critical/high; fixed standing oversell race, links in emails, POST-only actions, ticket type capability; open items in `docs/security/AUDIT-2026-12.md` (ADR-0038) |
+| 30 | DONE | integration in CI | Anonymization per order and event (typed confirmation, refused with a payment in review), WordPress personal data exporter and eraser, privacy policy text (ADR-0039) |
+| 31 | DONE | integration in CI | Query counts do not grow with the event (30 vs 300 seats), map JSON under 150 kB, index orders (status, due_at) (ADR-0040) |
+| 32 | DONE | load job in CI | 20 parallel workers: same seat, table vs. seats, checkout vs. cleanup, 300-seat sale, parallel payment import; four races fixed (ADR-0041) |
+| 33 | DONE | integration in CI | Test matrix for requirement 14, REST route matrix, multisite orders and privacy tools, QR round trip; expiry cleanup made atomic |
+| 34 | DONE | package, smoke, Plugin Check in CI | Installable ZIP (`bin/package.sh`), WP-CLI smoke install on single site and multisite, Plugin Check on the ZIP, release workflow on `v*` tags (ADR-0042) |
+| 35 | READY | — | Needs detailing and approval |
 | 36 | BLOCKED | — | — |
 | 37 | BLOCKED | — | — |
 | 38 | BLOCKED | — | — |

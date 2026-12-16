@@ -19,6 +19,44 @@ Also inspect relevant source code, tests and ADRs.
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
 
+## Decisions (product owner, 2026-12-16)
+- CSV exports of orders, tickets, payments and customers (check-in list in
+  phase 26; the tickets export serves until then).
+- UTF-8 with BOM, `;` delimiter, amounts with a decimal comma: opens in Czech
+  Excel by double click.
+- Buttons in an "Exports" section of the Overview for the selected event; the
+  Payments screen exports its current filter.
+- To be recorded as ADR-0034.
+
+## Detailed Scope
+- One admin-post action `skaut_dance_events_export` with capability
+  `sd_export_data`, a nonce per export type and event, and streamed output
+  (`php://output`, rows read in pages of 500, no temporary files).
+- Files `<event-slug>-<type>-<Y-m-d>.csv`, headers
+  `Content-Disposition: attachment`, `Cache-Control: no-store`,
+  `X-Content-Type-Options: nosniff`.
+- Columns (translated headers):
+  - orders: VS, status, first/last name, email, phone, tickets, amount,
+    currency, due date, created, paid/cancelled date;
+  - tickets: VS, order status, ticket type, seat/table, attendee, price;
+  - payments: booking date, amount, currency, VS, counter-account, message,
+    status, review reason, order VS, note;
+  - customers: name, email, phone, orders, tickets, amount (not cancelled),
+    grouped by email.
+- **CSV injection**: values starting with `=`, `+`, `-`, `@`, tab or CR are
+  prefixed with `'` (amounts are written by the plugin, not affected).
+- Every export is logged (who, what, when, rows) in an option with the last
+  50 exports, shown on the Overview. GDPR: only what the columns need.
+
+## Tests
+- Unit: the CSV writer (BOM, delimiter, quoting, injection prefix, decimal
+  comma).
+- Integration: each export's header and a row, capability and nonce,
+  other site's data not exported (multisite), the export log.
+
+## Out of scope here
+Check-in export (26), XLSX, scheduled exports.
+
 ## Implementation Rules
 - Follow the established architecture.
 - Keep business logic testable.

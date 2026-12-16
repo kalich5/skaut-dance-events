@@ -12,7 +12,11 @@ namespace SkautDance\Events\Infrastructure\Persistence;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
+use SkautDance\Events\Application\Concurrent_Modification;
+use SkautDance\Events\Application\Email\Email_Type;
 use SkautDance\Events\Application\Not_Found;
+use SkautDance\Events\Application\Order\Order;
+use SkautDance\Events\Application\Order\Order_Change;
 use SkautDance\Events\Application\Order\Order_Repository;
 use SkautDance\Events\Application\Order\Order_Ticket;
 use SkautDance\Events\Application\Order\Placed_Order;
@@ -22,13 +26,14 @@ use SkautDance\Events\Domain\Order\Customer;
 use SkautDance\Events\Domain\Order\Order_Status;
 use SkautDance\Events\Domain\Payment\Variable_Symbol;
 use SkautDance\Events\Domain\Reservation\Reservation;
+use SkautDance\Events\Domain\Reservation\Reservation_Item;
 use SkautDance\Events\Infrastructure\Database\Table_Names;
 use SkautDance\Events\Infrastructure\Database\Transaction;
 use wpdb;
 
 /**
  * Orders in `sd_orders`, `sd_order_items`, `sd_sold_seats` and `sd_variable_symbols` of the current site
- * (ADR-0024). Checkout is one transaction of plain statements: a nested transaction would commit the outer one.
+ * (ADR-0024), and their history in `sd_order_history` (ADR-0025). Checkout is one transaction of plain statements: a nested transaction would commit the outer one.
  */
 final class Wpdb_Order_Repository implements Order_Repository {
 
@@ -37,10 +42,11 @@ final class Wpdb_Order_Repository implements Order_Repository {
 	/**
 	 * Constructs the repository.
 	 *
-	 * @param wpdb        $wpdb        The database.
-	 * @param Transaction $transaction The transaction runner.
+	 * @param wpdb              $wpdb        The database.
+	 * @param Transaction       $transaction The transaction runner.
+	 * @param ?Wpdb_Email_Queue $emails      Queues the customer emails in the same transaction (ADR-0027).
 	 */
-	public function __construct( private readonly wpdb $wpdb, private readonly Transaction $transaction ) {}
+	public function __construct( private readonly wpdb $wpdb, private readonly Transaction $transaction, private readonly ?Wpdb_Email_Queue $emails = null ) {}
 
 	/**
 	 * Turns a reservation into a Pending Payment order in one transaction.
@@ -69,6 +75,9 @@ final class Wpdb_Order_Repository implements Order_Repository {
 				$symbol = $this->next_symbol( (int) $now->setTimezone( wp_timezone() )->format( 'Y' ) );
 				$id     = $this->insert_order( $reservation, $customer, $symbol, $total, $due_at, $now );
 
+				$this->insert_history( $id, null, new Order_Change( Order_Status::Pending_Payment, $due_at, null, Order_Change::CHECKOUT ), $now );
+				$this->emails?->enqueue( $id, Email_Type::Order_Created, $now );
+
 				foreach ( $tickets as $ticket ) {
 					$this->insert_item( $id, $reservation, $ticket );
 				}
@@ -82,6 +91,164 @@ final class Wpdb_Order_Repository implements Order_Repository {
 		);
 
 		return $placed ?? throw new RuntimeException( 'The order was not placed.' );
+	}
+
+	/**
+	 * An order of the current site.
+	 *
+	 * @param int $id The order id.
+	 */
+	public function find( int $id ): ?Order {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+		$row = $this->wpdb->get_row( $this->wpdb->prepare( 'SELECT id, event_id, status, due_at, version FROM %i WHERE id = %d', $this->table( 'orders' ), $id ), ARRAY_A );
+
+		return is_array( $row ) ? self::order( $row ) : null;
+	}
+
+	/**
+	 * Saves a status change with its history row in one transaction; a cancelled order releases its seats.
+	 *
+	 * @param Order                   $order  The order as loaded.
+	 * @param Order_Change            $change The change.
+	 * @param DateTimeImmutable       $now    The current time.
+	 * @param (callable(): void)|null $within More statements in the same transaction.
+	 *
+	 * The helpers throw Concurrent_Modification when the version is stale and RuntimeException when a
+	 * statement fails; the transaction rolls everything back.
+	 */
+	public function change( Order $order, Order_Change $change, DateTimeImmutable $now, ?callable $within = null ): void {
+		$this->transaction->run(
+			function () use ( $order, $change, $now, $within ): void {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+				$updated = $this->wpdb->query( $this->wpdb->prepare( 'UPDATE %i SET status = %s, due_at = %s, version = version + 1 WHERE id = %d AND version = %d', $this->table( 'orders' ), $change->target->value, $this->utc( $change->due_at ), $order->id, $order->version ) ?? '' );
+
+				if ( 1 !== $updated ) {
+					throw new Concurrent_Modification( 'The order was changed in the meantime.' );
+				}
+
+				$this->insert_history( $order->id, $order->status, $change, $now );
+
+				$email = $order->status === $change->target ? null : Email_Type::for_status( $change->target );
+
+				if ( null !== $email ) {
+					$this->emails?->enqueue( $order->id, $email, $now );
+				}
+
+				if ( Order_Status::Cancelled === $change->target ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+					if ( false === $this->wpdb->delete( $this->table( 'sold_seats' ), array( 'order_id' => $order->id ), array( '%d' ) ) ) {
+						throw new RuntimeException( 'The seats could not be released.' );
+					}
+				}
+
+				if ( null !== $within ) {
+					$within();
+				}
+			}
+		);
+	}
+
+	/**
+	 * Replaces the buyer contact and attendee names; plain statements, run inside change().
+	 *
+	 * @param int                     $order_id  The order.
+	 * @param Customer|null           $customer  The new contact, null to keep it.
+	 * @param array<int, string|null> $attendees Attendee name by order item id; null clears it.
+	 *
+	 * @throws RuntimeException If a statement fails.
+	 */
+	public function update_details( int $order_id, ?Customer $customer, array $attendees ): void {
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		if ( null !== $customer && false === $this->wpdb->query( $this->wpdb->prepare( 'UPDATE %i SET first_name = %s, last_name = %s, email = %s, phone = %s WHERE id = %d', $this->table( 'orders' ), $customer->first_name, $customer->last_name, $customer->email, $customer->phone, $order_id ) ?? '' ) ) {
+			throw new RuntimeException( 'The contact could not be saved.' );
+		}
+
+		foreach ( $attendees as $item => $name ) {
+			if ( false === $this->wpdb->query( $this->wpdb->prepare( "UPDATE %i SET attendee_name = NULLIF(%s, '') WHERE id = %d AND order_id = %d", $this->table( 'order_items' ), (string) $name, $item, $order_id ) ?? '' ) ) {
+				throw new RuntimeException( 'An attendee name could not be saved.' );
+			}
+		}
+		// phpcs:enable
+	}
+
+	/**
+	 * Unpaid orders the expiry job must move, oldest deadline first.
+	 *
+	 * @param DateTimeImmutable $now          The current time.
+	 * @param DateTimeImmutable $grace_cutoff Overdue orders due at or before this are past the grace period.
+	 * @param int               $limit        The batch size.
+	 *
+	 * @return list<Order>
+	 */
+	public function expiring( DateTimeImmutable $now, DateTimeImmutable $grace_cutoff, int $limit ): array {
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		$rows = $this->wpdb->get_results(
+			$this->wpdb->prepare(
+				'SELECT o.id, o.event_id, o.status, o.due_at, o.version FROM %i o JOIN %i e ON e.id = o.event_id
+				WHERE ( o.status = %s AND o.due_at <= %s ) OR ( o.status = %s AND o.due_at <= %s AND e.auto_cancel_unpaid = 1 )
+				ORDER BY o.due_at, o.id LIMIT %d',
+				$this->table( 'orders' ),
+				$this->table( 'events' ),
+				Order_Status::Pending_Payment->value,
+				$this->utc( $now ),
+				Order_Status::Overdue->value,
+				$this->utc( $grace_cutoff ),
+				$limit
+			),
+			ARRAY_A
+		);
+		// phpcs:enable
+
+		return array_map( self::order( ... ), is_array( $rows ) ? $rows : array() );
+	}
+
+	/**
+	 * Stores one row of the order history.
+	 *
+	 * @param int               $order_id The order.
+	 * @param ?Order_Status     $from     The previous status; null for a new order.
+	 * @param Order_Change      $change   The change.
+	 * @param DateTimeImmutable $now  The current time.
+	 *
+	 * @throws RuntimeException If it cannot be stored.
+	 */
+	private function insert_history( int $order_id, ?Order_Status $from, Order_Change $change, DateTimeImmutable $now ): void {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table.
+		$inserted = $this->wpdb->insert(
+			$this->table( 'order_history' ),
+			array(
+				'order_id'    => $order_id,
+				'from_status' => $from?->value,
+				'to_status'   => $change->target->value,
+				'actor'       => $change->actor,
+				'reason'      => $change->reason,
+				'note'        => $change->note,
+				'created_at'  => $this->utc( $now ),
+			),
+			array( '%d', '%s', '%s', '%d', '%s', '%s', '%s' )
+		);
+
+		if ( 1 !== $inserted ) {
+			throw new RuntimeException( 'The order history could not be stored.' );
+		}
+	}
+
+	/**
+	 * An order from a database row.
+	 *
+	 * @param array<mixed> $row The row.
+	 *
+	 * @throws RuntimeException If the row is corrupt.
+	 */
+	private static function order( array $row ): Order {
+		$status = Order_Status::tryFrom( is_string( $row['status'] ?? null ) ? $row['status'] : '' );
+		$due_at = DateTimeImmutable::createFromFormat( self::FORMAT, is_string( $row['due_at'] ?? null ) ? $row['due_at'] : '', new DateTimeZone( 'UTC' ) );
+
+		if ( null === $status || false === $due_at ) {
+			throw new RuntimeException( 'Corrupt order row.' );
+		}
+
+		return new Order( (int) $row['id'], (int) $row['event_id'], $status, $due_at, (int) $row['version'] );
 	}
 
 	/**
@@ -104,6 +271,18 @@ final class Wpdb_Order_Repository implements Order_Repository {
 		// phpcs:enable
 
 		if ( array() !== array_diff( $seats, array_map( 'strval', $held ) ) ) {
+			throw new Seat_Taken();
+		}
+
+		// The items as they are now, locked: one removed or changed after the snapshot must not be sold (ADR-0038).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+		$rows    = $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT id, quantity FROM %i WHERE reservation_id = %d FOR UPDATE', $this->table( 'reservation_items' ), $reservation->id ), ARRAY_A );
+		$current = array_map( static fn( array $row ): string => $row['id'] . ':' . $row['quantity'], is_array( $rows ) ? $rows : array() );
+		$wanted  = array_map( static fn( Reservation_Item $item ): string => $item->id . ':' . $item->quantity, $reservation->items );
+		sort( $current );
+		sort( $wanted );
+
+		if ( $current !== $wanted ) {
 			throw new Seat_Taken();
 		}
 	}

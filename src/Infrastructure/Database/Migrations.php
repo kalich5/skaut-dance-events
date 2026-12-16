@@ -56,6 +56,13 @@ final class Migrations {
 				new Migration_0004_Ticket_Types(),
 				new Migration_0005_Reservations(),
 				new Migration_0006_Orders(),
+				new Migration_0007_Order_History(),
+				new Migration_0008_Emails(),
+				new Migration_0009_Payments(),
+				new Migration_0010_Payment_Review(),
+				new Migration_0011_Checkins(),
+				new Migration_0012_Anonymization(),
+				new Migration_0013_Order_Due_Index(),
 			)
 		);
 	}

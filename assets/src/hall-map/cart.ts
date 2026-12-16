@@ -2,7 +2,7 @@
  * Seat selection and the cart of the public hall map (ADR-0023). The server holds the reservation and quotes the
  * prices; this only shows them. Without the cart elements of the template the map stays read-only.
  */
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 import {
 	attendeeSlots,
@@ -11,7 +11,10 @@ import {
 	ownSeats,
 	readStored,
 	remaining,
+	rovingIndex,
+	ticketCount,
 	storageKey,
+	svgImage,
 	url,
 	type Failure,
 	type Item,
@@ -100,6 +103,12 @@ export function setupCart( root: HTMLElement ): void {
 	const attendees = form?.querySelector< HTMLElement >(
 		'.sde-hall-map__attendee-list'
 	);
+	const bar = root.querySelector< HTMLElement >( '.sde-hall-map__bar' );
+	const summary = bar?.querySelector< HTMLElement >(
+		'.sde-hall-map__bar-summary'
+	);
+	// The bar shows only while the cart is off screen (ADR-0037); without the observer it stays on.
+	let cartOnScreen = false;
 	const proceed = cart.querySelector< HTMLButtonElement >(
 		'[data-cart="continue"]'
 	);
@@ -119,6 +128,8 @@ export function setupCart( root: HTMLElement ): void {
 	let token = '';
 	let reservation: Reservation | null = null;
 	let busy = false;
+	let warned = '';
+	const WARN = 120_000;
 
 	const say = ( text: string ): void => {
 		status.textContent = text;
@@ -216,7 +227,8 @@ export function setupCart( root: HTMLElement ): void {
 		}
 
 		input.setAttribute( 'aria-invalid', 'true' );
-		input.focus();
+		// The first invalid field in the form, not the last one reported.
+		form?.querySelector< HTMLElement >( '[aria-invalid="true"]' )?.focus();
 
 		const target = document.getElementById(
 			input.getAttribute( 'aria-describedby' ) ?? ''
@@ -354,7 +366,39 @@ export function setupCart( root: HTMLElement ): void {
 		say( message( result.failure ) );
 	};
 
+	function showBar(): void {
+		if ( ! bar || ! summary ) {
+			return;
+		}
+
+		const items = reservation?.items ?? [];
+
+		bar.hidden = 0 === items.length || cartOnScreen;
+		summary.textContent = reservation
+			? [
+					sprintf(
+						/* translators: %d: number of tickets */
+						_n(
+							'%d ticket',
+							'%d tickets',
+							ticketCount( items ),
+							'skaut-dance-events'
+						),
+						ticketCount( items )
+					),
+					reservation.total
+						? formatPrice( reservation.total, locale ?? 'cs' )
+						: '',
+					remaining( reservation.expires_at, new Date() ),
+				]
+					.filter( Boolean )
+					.join( ' · ' )
+			: '';
+	}
+
 	function tick(): void {
+		showBar();
+
 		if ( ! timer || ! reservation ) {
 			return;
 		}
@@ -365,6 +409,20 @@ export function setupCart( root: HTMLElement ): void {
 			void refresh();
 
 			return;
+		}
+
+		// Announced once, two minutes before the end; the timer itself is not a live region.
+		if (
+			warned !== reservation.expires_at &&
+			Date.parse( reservation.expires_at ) - Date.now() <= WARN
+		) {
+			warned = reservation.expires_at;
+			say(
+				__(
+					'Your selection is held for less than two minutes. Finish the order or the seats will be released.',
+					'skaut-dance-events'
+				)
+			);
 		}
 
 		timer.textContent = sprintf(
@@ -453,6 +511,55 @@ export function setupCart( root: HTMLElement ): void {
 				formatPrice( order.total, locale ?? 'cs' ),
 				new Date( order.due_at ).toLocaleString( locale )
 			);
+			if ( order.payment ) {
+				const details = document.createElement( 'dl' );
+				const rows: Array< [ string, string ] > = [
+					[
+						__( 'Account', 'skaut-dance-events' ),
+						order.payment.account,
+					],
+					[ __( 'IBAN', 'skaut-dance-events' ), order.payment.iban ],
+					[
+						__( 'Account holder', 'skaut-dance-events' ),
+						order.payment.holder,
+					],
+					[
+						__( 'Amount', 'skaut-dance-events' ),
+						formatPrice( order.total, locale ?? 'cs' ),
+					],
+					[
+						__( 'Variable symbol', 'skaut-dance-events' ),
+						order.variable_symbol,
+					],
+					[
+						__( 'Message', 'skaut-dance-events' ),
+						order.payment.message,
+					],
+				];
+				const qr = document.createElement( 'img' );
+
+				details.className = 'sde-hall-map__payment';
+				rows.filter( ( [ , value ] ) => '' !== value ).forEach(
+					( [ name, value ] ) => {
+						const term = document.createElement( 'dt' );
+						const description = document.createElement( 'dd' );
+
+						term.textContent = name;
+						description.textContent = value;
+						details.append( term, description );
+					}
+				);
+				qr.className = 'sde-hall-map__qr';
+				qr.src = svgImage( order.payment.qr_svg );
+				qr.alt = __(
+					'QR Platba code with the payment details',
+					'skaut-dance-events'
+				);
+				qr.width = 200;
+				qr.height = 200;
+				confirmation.append( details, qr );
+			}
+
 			confirmation.hidden = false;
 			confirmation.focus();
 		}
@@ -554,10 +661,50 @@ export function setupCart( root: HTMLElement ): void {
 	svg?.addEventListener( 'click', ( clicked ) =>
 		activate( clicked.target as Element )
 	);
+	// Roving tabindex (ADR-0036): the map is one tab stop and the arrow keys move between seats and tables.
+	const targets = [
+		...( svg?.querySelectorAll< SVGGElement >( '[role="button"]' ) ?? [] ),
+	];
+	const rove = ( next: SVGGElement ): void => {
+		targets.forEach( ( target ) =>
+			target.setAttribute( 'tabindex', target === next ? '0' : '-1' )
+		);
+	};
+
+	if ( targets[ 0 ] ) {
+		rove( targets[ 0 ] );
+	}
+
+	svg?.addEventListener( 'focusin', ( focused ) => {
+		const target = ( focused.target as Element ).closest< SVGGElement >(
+			'[role="button"]'
+		);
+
+		if ( target ) {
+			rove( target );
+		}
+	} );
 	svg?.addEventListener( 'keydown', ( pressed ) => {
 		if ( 'Enter' === pressed.key || ' ' === pressed.key ) {
 			pressed.preventDefault();
 			activate( pressed.target as Element );
+
+			return;
+		}
+
+		const current = targets.indexOf(
+			( pressed.target as Element ).closest< SVGGElement >(
+				'[role="button"]'
+			) as SVGGElement
+		);
+		const next =
+			current < 0
+				? null
+				: rovingIndex( pressed.key, current, targets.length );
+
+		if ( null !== next ) {
+			pressed.preventDefault();
+			targets[ next ]?.focus();
 		}
 	} );
 
@@ -580,6 +727,9 @@ export function setupCart( root: HTMLElement ): void {
 				'DELETE',
 				`/reservations/current/items/${ item.dataset.item ?? '' }`
 			);
+		} else if ( 'show' === action ) {
+			cart.scrollIntoView( { block: 'start' } );
+			cart.focus();
 		} else if ( 'release' === action ) {
 			void release();
 		} else if ( 'continue' === action && form ) {
@@ -588,6 +738,13 @@ export function setupCart( root: HTMLElement ): void {
 			form.querySelector< HTMLInputElement >( 'input' )?.focus();
 		}
 	} );
+
+	if ( 'IntersectionObserver' in window ) {
+		new IntersectionObserver( ( [ entry ] ) => {
+			cartOnScreen = entry?.isIntersecting ?? false;
+			showBar();
+		} ).observe( cart );
+	}
 
 	window.setInterval( tick, 1000 );
 	window.setInterval( () => {

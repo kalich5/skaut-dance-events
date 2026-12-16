@@ -19,6 +19,62 @@ Also inspect relevant source code, tests and ADRs.
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
 
+## Decisions (product owner, 2026-12-16)
+- Import only; matching stays in phase 20. Imported payments are stored as
+  `unmatched` and listed.
+- Built-in Fio banka preset plus a generic import whose column mapping the
+  admin saves once per site.
+- Upload shows a preview (new, duplicate, skipped, invalid rows); nothing is
+  stored until the admin confirms.
+- Only incoming payments are stored; outgoing and zero rows are skipped and
+  counted in the summary.
+- To be recorded as ADR-0028.
+
+## Detailed Scope
+**Storage** (`Migration_0009_Payments`):
+- `sd_payment_batches` — id, file name (sanitized), format, rows total /
+  imported / duplicate / skipped / invalid, imported_by, created_at.
+- `sd_payments` — id, batch_id, bank_tx_id (nullable), fingerprint (sha256),
+  booked_on (DATE), amount_minor, currency, variable_symbol, counter_account,
+  message (short), status (`unmatched`; matching statuses come in phase 20),
+  order_id (nullable, phase 20), created_at; UNIQUE (fingerprint).
+- The fingerprint is the bank transaction ID when present, otherwise a hash of
+  date, amount, currency, VS, counter-account and message; `INSERT IGNORE`
+  makes re-imports and overlapping statements safe, also under concurrency.
+
+**Parsing** (Application/Domain, no WordPress):
+- `Csv_Reader`: `fgetcsv` with a detected delimiter (`;` or `,`), BOM removed,
+  UTF-8 or Windows-1250 converted to UTF-8, max 2 MB and 5 000 rows (the preview is kept in a transient).
+- `Statement_Format`: `Fio` preset (header row `ID pohybu`, `Datum`, `Objem`,
+  `Měna`, `Protiúčet`/`Kód banky`, `VS`, `Zpráva pro příjemce`, preamble lines
+  skipped) and `Mapped` (saved mapping: column per field, date format).
+- Amounts parsed as exact decimals (`1 234,50`, `1234.50`) into minor units,
+  never floats; dates `d.m.Y`, `Y-m-d`, `d/m/Y`; VS digits only, max 10.
+- Each row → `Bank_Payment` or an error (row number, field) shown in the
+  preview; invalid rows are never stored.
+
+**Admin** (`Payments` screen, `sd_manage_payments`):
+- upload form (nonce, `.csv`, size limit) → preview from a short-lived
+  transient keyed by user (only parsed values, no raw file kept) → confirm →
+  batch stored, summary notice;
+- mapping form for the generic format (saved option per site);
+- list of imported payments (date, amount, VS, counter-account, message,
+  status, batch) with paging; no editing yet.
+- CSV injection is irrelevant here (no export), but all values are escaped on
+  output.
+
+## Tests
+- Unit: Fio sample, generic mapping, delimiters, BOM, Windows-1250, amount and
+  date parsing, outgoing/zero rows skipped, invalid rows reported, fingerprint
+  stable.
+- Integration: confirm stores payments once; re-import and overlap give
+  duplicates only; capability and nonce required; multisite: payments and
+  mapping per site.
+
+## Out of scope here
+Matching and Needs Review (phase 20), Fio API, editing or deleting payments,
+batch rollback, exports.
+
 ## Implementation Rules
 - Follow the established architecture.
 - Keep business logic testable.

@@ -47,6 +47,15 @@ export interface Order {
 	status: string;
 	total: Price;
 	due_at: string;
+	payment: Payment | null;
+}
+
+export interface Payment {
+	account: string;
+	iban: string;
+	holder: string;
+	message: string;
+	qr_svg: string;
 }
 
 export interface Slot {
@@ -241,6 +250,45 @@ export function formatPrice( price: Price, locale: string ): string {
  * @param expires The expiry.
  * @param now     The current time.
  */
+/**
+ * The seat the arrow keys move to (ADR-0036): one tab stop for the whole map, arrows go through the seats.
+ *
+ * @param key    The pressed key.
+ * @param index  The focused seat.
+ * @param length The number of seats.
+ * @return The index to focus, or null when the key does not move.
+ */
+export function rovingIndex(
+	key: string,
+	index: number,
+	length: number
+): number | null {
+	switch ( key ) {
+		case 'ArrowRight':
+		case 'ArrowDown':
+			return Math.min( index + 1, length - 1 );
+		case 'ArrowLeft':
+		case 'ArrowUp':
+			return Math.max( index - 1, 0 );
+		case 'Home':
+			return 0;
+		case 'End':
+			return length - 1;
+		default:
+			return null;
+	}
+}
+
+/**
+ * The number of tickets in a selection (a whole table counts its seats).
+ *
+ * @param items The reservation items.
+ * @return The number of tickets.
+ */
+export function ticketCount( items: Item[] ): number {
+	return items.reduce( ( sum, item ) => sum + item.quantity, 0 );
+}
+
 export function remaining( expires: string, now: Date ): string {
 	const seconds = Math.max(
 		0,
@@ -268,4 +316,13 @@ export function attendeeSlots( reservation: Reservation | null ): Slot[] {
 					index,
 				} ) )
 	);
+}
+
+/**
+ * A QR SVG from the server as an image URL; an `<img>` never runs anything inside the SVG.
+ *
+ * @param svg The SVG markup.
+ */
+export function svgImage( svg: string ): string {
+	return `data:image/svg+xml;charset=utf-8,${ encodeURIComponent( svg ) }`;
 }

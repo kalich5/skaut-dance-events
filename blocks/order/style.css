@@ -1,0 +1,57 @@
+.sde-order__table {
+	border-collapse: collapse;
+	width: 100%;
+}
+
+.sde-order__table th,
+.sde-order__table td {
+	border-bottom: 1px solid currentcolor;
+	padding: 0.4em 0.6em 0.4em 0;
+	text-align: left;
+}
+
+.sde-order__qr {
+	height: auto;
+	max-width: 200px;
+}
+
+.sde-order__qr {
+	width: 100%;
+}
+
+/* Narrow screens (ADR-0037): rows become cards; the header row stays for screen readers. */
+@media (max-width: 599px) {
+	.sde-order__table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.sde-order__table tr,
+	.sde-order__table td,
+	.sde-order__table tbody th {
+		display: block;
+	}
+
+	.sde-order__table tbody tr {
+		border-bottom: 1px solid currentcolor;
+		padding: 0.4em 0;
+	}
+
+	.sde-order__table tbody td {
+		border: 0;
+		padding: 0.15em 0;
+	}
+
+	.sde-order__table td[data-label]::before {
+		content: attr(data-label) ": ";
+		font-weight: 600;
+	}
+
+	.sde-order__payment dd {
+		margin: 0 0 0.5em;
+	}
+}

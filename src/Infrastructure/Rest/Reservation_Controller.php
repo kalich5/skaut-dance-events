@@ -21,6 +21,7 @@ use SkautDance\Events\Domain\Order\Invalid_Order;
 use SkautDance\Events\Domain\Reservation\Invalid_Reservation;
 use SkautDance\Events\Domain\Reservation\Reservation;
 use SkautDance\Events\Hooks;
+use SkautDance\Events\Infrastructure\WordPress\Qr_Code;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -373,6 +374,13 @@ final class Reservation_Controller {
 			'status'          => $order->status->value,
 			'total'           => self::money( $order->total ),
 			'due_at'          => $order->due_at->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d\TH:i:s\Z' ),
+			'payment'         => null === $order->payment ? null : array(
+				'account' => $order->payment->account,
+				'iban'    => $order->payment->iban,
+				'holder'  => $order->payment->holder,
+				'message' => $order->payment->message,
+				'qr_svg'  => Qr_Code::svg( $order->payment->spd ),
+			),
 		);
 	}
 

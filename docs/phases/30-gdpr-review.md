@@ -18,6 +18,42 @@ Also inspect relevant source code, tests and ADRs.
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
 
+## Decisions (product owner, 2026-12-16)
+- Manual anonymization per order and per event (requirement 12).
+- WordPress privacy tools: personal data exporter and eraser by email.
+- Privacy policy suggestion text; anonymization recorded in the order
+  history without personal data.
+- To be recorded as ADR-0039.
+
+## Detailed Scope
+- **Anonymizer** (`Application\Privacy\Order_Anonymizer`): for one order,
+  in one transaction, replace buyer first/last name, email and phone with
+  placeholders, clear attendee names on its items, clear personal values
+  in its email queue rows, mark the order `anonymized_at`; the order link
+  of an anonymized order no longer shows the order. Keeps amounts, VS,
+  items, states, payments and history (financial records). Refused when
+  the order has a payment in Needs Review; idempotent.
+- **Admin** (`sd_manage_orders`): "Anonymize" on the order detail and
+  "Anonymize event" on the Overview, both POST + nonce, confirmed by
+  typing the VS / event name; the event run reports how many orders were
+  anonymized and which were skipped (unresolved payments).
+- **History**: a history line `anonymized` with operator and time.
+- **WordPress privacy tools**: the exporter returns the customer's orders
+  (VS, event, status, contact, attendee names) found by email, paged; the
+  eraser anonymizes them with the same rules and reports retained orders
+  with the reason.
+- **Privacy policy text** via `wp_add_privacy_policy_content`.
+- Migration for `anonymized_at` if needed.
+
+## Tests
+- Integration: per order (fields cleared, financial data kept, history
+  line, order page closed), refusal with Needs Review, event-wide run with
+  skips, capability and nonce, exporter and eraser through the WordPress
+  privacy API, Multisite isolation (another site's orders untouched).
+
+## Out of scope here
+Automatic retention; anonymizing bank statement rows (financial records).
+
 ## Implementation Rules
 - Follow the established architecture.
 - Keep business logic testable.

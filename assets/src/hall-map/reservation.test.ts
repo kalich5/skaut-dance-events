@@ -3,12 +3,15 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	HEADER,
 	attendeeSlots,
+	svgImage,
 	call,
 	failure,
 	formatPrice,
 	ownSeats,
 	readStored,
 	remaining,
+	rovingIndex,
+	ticketCount,
 	storageKey,
 	url,
 	type Reservation,
@@ -167,6 +170,14 @@ describe( 'attendeeSlots', () => {
 	} );
 } );
 
+describe( 'svgImage', () => {
+	it( 'turns server SVG into an image URL', () => {
+		expect( svgImage( '<svg a="1"/>' ) ).toBe(
+			'data:image/svg+xml;charset=utf-8,%3Csvg%20a%3D%221%22%2F%3E'
+		);
+	} );
+} );
+
 describe( 'url', () => {
 	it( 'joins pretty and plain permalinks', () => {
 		expect( url( 'https://a.cz/wp-json/sde/v1', '/events/3' ) ).toBe(
@@ -205,5 +216,24 @@ describe( 'formatting', () => {
 		expect( remaining( '2026-12-15T10:12:05Z', now ) ).toBe( '12:05' );
 		expect( remaining( '2026-12-15T10:00:00.400Z', now ) ).toBe( '0:01' );
 		expect( remaining( '2026-12-15T09:00:00Z', now ) ).toBe( '0:00' );
+	} );
+} );
+
+describe( 'rovingIndex', () => {
+	it( 'moves through the seats and stops at the ends', () => {
+		expect( rovingIndex( 'ArrowRight', 0, 3 ) ).toBe( 1 );
+		expect( rovingIndex( 'ArrowDown', 2, 3 ) ).toBe( 2 );
+		expect( rovingIndex( 'ArrowLeft', 0, 3 ) ).toBe( 0 );
+		expect( rovingIndex( 'ArrowUp', 2, 3 ) ).toBe( 1 );
+		expect( rovingIndex( 'Home', 2, 3 ) ).toBe( 0 );
+		expect( rovingIndex( 'End', 0, 3 ) ).toBe( 2 );
+		expect( rovingIndex( 'a', 0, 3 ) ).toBeNull();
+	} );
+} );
+
+describe( 'ticketCount', () => {
+	it( 'adds the quantities', () => {
+		expect( ticketCount( reservation.items ) ).toBe( 9 );
+		expect( ticketCount( [] ) ).toBe( 0 );
 	} );
 } );

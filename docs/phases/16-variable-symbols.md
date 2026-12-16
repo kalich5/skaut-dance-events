@@ -7,6 +7,8 @@ Implement concurrency-safe YYYY + 6 digit variable symbols.
 > the product owner and is done there (ADR-0024). Before starting this phase,
 > decide with the product owner whether anything remains (e.g. an admin view
 > of the sequence) or whether the phase is merged into phase 17.
+>
+> **Decision (2026-12-16):** merged into phase 17; this phase is closed.
 
 ## Required Context
 Read:

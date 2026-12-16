@@ -19,7 +19,21 @@ spl_autoload_register(
 			return;
 		}
 
-		$path = __DIR__ . '/src/' . str_replace( '\\', '/', substr( $class_name, strlen( $prefix ) ) ) . '.php';
+		// Bundled libraries, prefixed by bin/prefix-vendor.php.
+		$vendors = array(
+			'SkautDance\\Events\\Vendor\\chillerlan\\QRCode\\'   => '/vendor-prefixed/chillerlan/php-qrcode/src/',
+			'SkautDance\\Events\\Vendor\\chillerlan\\Settings\\' => '/vendor-prefixed/chillerlan/php-settings-container/src/',
+		);
+		$base    = '/src/';
+
+		foreach ( $vendors as $vendor => $directory ) {
+			if ( str_starts_with( $class_name, $vendor ) ) {
+				$prefix = $vendor;
+				$base   = $directory;
+			}
+		}
+
+		$path = __DIR__ . $base . str_replace( '\\', '/', substr( $class_name, strlen( $prefix ) ) ) . '.php';
 
 		if ( is_readable( $path ) ) {
 			require $path;

@@ -1,31 +1,21 @@
 ---
 name: "CI"
+# One run per push to main or a feature branch (a PR shows those checks; no
+# separate pull_request run). Docs-only changes skip CI; a newer push cancels
+# the older run.
 "on":
   push:
-    branches: "**"
-  pull_request:
+    branches: ["main", "feature/**"]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 env:
   cache-version: 1
 jobs:
-  platform:
-    name: "PHP 8.3 platform check"
-    runs-on: ubuntu-latest
-    steps:
-      - name: "Checkout"
-        uses: actions/checkout@v7
-
-      - name: "Setup PHP"
-        uses: shivammathur/setup-php@2.40.0
-        with:
-          php-version: "8.3"
-          coverage: none
-
-      - name: "Check platform requirements"
-        run: |
-          composer check-platform-reqs --no-dev
-
   lint:
     name: "Lint (PHPCS, PHPStan)"
     runs-on: ubuntu-latest
@@ -52,6 +42,10 @@ jobs:
       - name: "Install Composer dependencies"
         run: |
           composer install -n --prefer-dist
+
+      - name: "Check platform requirements (PHP 8.3)"
+        run: |
+          composer check-platform-reqs --no-dev
 
       - name: "PHPCS"
         run: |
@@ -191,21 +185,138 @@ jobs:
         env:
           WP_MULTISITE: ${{ matrix.versions.multisite || '0' }}
         run: |
-          vendor/bin/phpunit -c phpunit.xml.dist ${{ matrix.versions.multisite && '--fail-on-skipped' || '' }}
+          vendor/bin/phpunit -c phpunit.xml.dist --log-junit junit.xml ${{ matrix.versions.multisite && '--fail-on-skipped' || '' }}
 
-  plugin-check:
-    name: "Plugin Check"
+      # Logs need a GitHub sign-in; annotations do not.
+      - name: "Annotate failed tests"
+        if: failure()
+        run: |
+          php -r '$x = simplexml_load_file("junit.xml"); if (!$x) exit; foreach ($x->xpath("//testcase[failure or error]") as $c) { $m = (string) $c->failure . (string) $c->error; echo "::error title=", $c["class"], "::", $c["name"], ": ", str_replace(["%", "\r", "\n"], ["%25", "%0D", "%0A"], substr($m, 0, 3000)), "\n"; }'
+
+  load:
+    name: "Load (PHP 8.3, WordPress 7.0, parallel workers)"
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8
+        ports:
+          - 3306:3306
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        options: >-
+          --health-cmd="mysqladmin ping" --health-interval=10s
+          --health-timeout=5s --health-retries=5
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Install SVN"
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        with:
+          packages: subversion
+          version: ${{ env.cache-version }}
+
+      - name: "Setup PHP"
+        uses: shivammathur/setup-php@2.40.0
+        with:
+          php-version: "8.3"
+          coverage: none
+
+      - name: "Install Composer dependencies"
+        run: |
+          composer install -n --prefer-dist
+
+      - name: "Prepare WordPress"
+        run: |
+          ./bin/install-wp-tests.sh wordpress_test root '' 127.0.0.1 7.0
+          php /tmp/wordpress-tests-lib/includes/install.php /tmp/wordpress-tests-lib/wp-tests-config.php
+
+      # Annotations carry the results: logs need a GitHub sign-in.
+      - name: "Run load scenarios"
+        run: |
+          php tests/Load/run.php 20
+
+  package:
+    name: "Package (ZIP)"
     runs-on: ubuntu-latest
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
 
-      - name: "Build plugin package"
+      - name: "Setup Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+
+      - name: "Build the plugin ZIP"
         run: |
-          mkdir -p build/skaut-dance-events
-          git archive HEAD | tar -x -C build/skaut-dance-events
+          bin/package.sh
+
+      - name: "Upload the plugin ZIP"
+        uses: actions/upload-artifact@v7
+        with:
+          name: skaut-dance-events
+          path: dist/skaut-dance-events.zip
+          if-no-files-found: error
+
+  plugin-check:
+    name: "Plugin Check"
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Download the plugin ZIP"
+        uses: actions/download-artifact@v8
+        with:
+          name: skaut-dance-events
+
+      - name: "Unpack the plugin ZIP"
+        run: |
+          unzip -q skaut-dance-events.zip -d package
 
       - name: "Run Plugin Check"
         uses: wordpress/plugin-check-action@v1
         with:
-          build-dir: build/skaut-dance-events
+          build-dir: package/skaut-dance-events
+
+  smoke:
+    name: >-
+      Smoke (ZIP on WordPress ${{ matrix.wordpress }}${{ matrix.multisite &&
+      ', multisite' || '' }})
+    needs: package
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {wordpress: "7.0"}
+          - {wordpress: "7.0", multisite: "1"}
+    services:
+      mysql:
+        image: mysql:8
+        ports:
+          - 3306:3306
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        options: >-
+          --health-cmd="mysqladmin ping" --health-interval=10s
+          --health-timeout=5s --health-retries=5
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Setup PHP"
+        uses: shivammathur/setup-php@2.40.0
+        with:
+          php-version: "8.3"
+          coverage: none
+          tools: wp-cli
+
+      - name: "Download the plugin ZIP"
+        uses: actions/download-artifact@v8
+        with:
+          name: skaut-dance-events
+
+      - name: "Install the ZIP and check it"
+        run: |
+          tests/Smoke/smoke.sh skaut-dance-events.zip ${{ matrix.wordpress }} ${{ matrix.multisite }}

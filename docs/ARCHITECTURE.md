@@ -226,3 +226,105 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   reservation limits.
 - The checkout route lives in `Reservation_Controller`; the form in the hall
   map block (`cart.ts`).
+
+## Order lifecycle (ADR-0025)
+
+- `Application\Order\Order_Service`: admin transitions and `expire()`;
+  `Order_Repository::change` stores a status change, its history row and
+  releases seats of a cancelled order in one transaction with a version check.
+- `Infrastructure\WordPress\Order_Expiry`: the five-minute WP-Cron job.
+
+## Payments (ADR-0026)
+
+- `Domain\Payment\Bank_Account` (Czech account, IBAN) and `Spd_Payment`
+  (QR Platba string).
+- `Application\Payment\Payment_Provider` with `Bank_Transfer_Provider`,
+  reading `Payee_Settings` (`WordPress_Payee_Settings`: site options).
+- `Infrastructure\WordPress\Qr_Code` renders the QR (SVG, and PNG for emails) with the bundled,
+  namespace-prefixed library in `vendor-prefixed/` (`bin/prefix-vendor.php`).
+
+## Emails (ADR-0027)
+
+- `Application\Email\Email_Type`, `Queued_Email` (retry and reminder rules).
+- `Infrastructure\Persistence\Wpdb_Email_Queue`: the outbox, written by
+  `Wpdb_Order_Repository` in the order transaction.
+- `Infrastructure\WordPress\Email_Sender` (shutdown + five-minute cron) and
+  `Email_Templates`; `Admin\Email_Settings_Section` on the Settings screen.
+
+## Bank statement import (ADR-0028)
+
+- `Domain\Payment\Bank_Payment` (fingerprint), `Application\Payment\Statement_Parser`,
+  `Statement_Mapping`, `Parsed_Statement`.
+- `Infrastructure\Persistence\Wpdb_Payment_Repository` (batches, payments).
+- `Admin\Payments_Screen` and `Payment_Actions` (upload → preview → confirm, mapping).
+
+## Payment matching (ADR-0029)
+
+- `Application\Payment\Payment_Matcher` (automatic rules, pay/link/resolve) over the
+  `Payment_Ledger` interface, implemented by `Wpdb_Payment_Repository`.
+- `Order_Repository::change()` runs the payment updates in the order's transaction.
+
+## Order administration (ADR-0030)
+
+- `Admin\Orders_Screen` reads through `Infrastructure\Persistence\Wpdb_Order_Query`.
+- `Admin\Order_Actions` changes orders through `Order_Service` (incl. `update_details`)
+  and resends emails through `Wpdb_Email_Queue::resend()`.
+
+## Guest order page (ADR-0031)
+
+- `Application\Order\Order_Token` signs and verifies links; `Infrastructure\WordPress\Order_Link`
+  holds the site key, the page option and builds URLs (also `{order_link}` in emails).
+- `Frontend\Order_Block` (block `skaut-dance-events/order`, template `templates/order.php`)
+  reads through `Wpdb_Order_Query`, rate-limits wrong tokens with `Rate_Limiter`.
+- Payments: `Payment_Matcher::reopen()`, `Wpdb_Payment_Repository::batches()` and the
+  search/date filter of `page()`/`count()`.
+
+## Event overview (ADR-0032)
+
+- `Admin\Overview_Screen` (first menu entry) combines `Application\Report\Event_Overview`
+  (capacity, active holds, sales state) with the aggregate queries
+  `Wpdb_Order_Query::status_totals()` and `type_totals()`.
+- Reports (ADR-0033): `Wpdb_Order_Query::daily_totals()` and `payment_totals()` feed the
+  sales by day and the payment reconciliation on the Overview.
+
+## Exports (ADR-0034)
+
+- `Admin\Export_Actions` streams CSV through `Infrastructure\Csv\Csv_Writer` from the read
+  models (`Wpdb_Order_Query::export_*`, `customers`, `Wpdb_Payment_Repository::page`) and
+  records each export in `Infrastructure\WordPress\Export_Log`.
+
+## Check-in (ADR-0035)
+
+- `Application\Checkin\Checkin_Service` over `Checkin_Store`, implemented by
+  `Infrastructure\Persistence\Wpdb_Checkin_Store` (tables `checkins`, `checkin_log`), which also
+  serves the search, counts and the export.
+- `Admin\Checkin_Screen` and `Admin\Checkin_Actions` (`sd_manage_checkin`).
+
+## Accessibility (ADR-0036)
+
+- Hall map keyboard model (roving tabindex) in `assets/src/hall-map/cart.ts` with `rovingIndex()`.
+- axe-core checks in `assets/src/hall-map/a11y.test.ts` (jsdom).
+
+## Responsive UX (ADR-0037)
+
+- Cart bar in `assets/src/hall-map/cart.ts` (`showBar`, `ticketCount`); card layout in the block `style.css` files driven by `data-label`.
+
+## Security audit (ADR-0038)
+
+- Report in `docs/security/AUDIT-2026-12.md`; capability matrix test in `tests/Integration/Capability_Matrix_Test.php`.
+
+## Privacy (ADR-0039)
+
+- `Infrastructure\Persistence\Wpdb_Order_Anonymizer`; `Admin\Privacy_Actions` (forms on the order detail and Overview); `Admin\Privacy_Tools` (WordPress exporter, eraser, policy text).
+
+## Performance (ADR-0040)
+
+- `tests/Integration/Performance_Test.php` keeps query counts independent of event size; report in `docs/performance/AUDIT-2026-12.md`.
+
+## Load tests (ADR-0041)
+
+- `tests/Load/` runs parallel workers against MySQL in the CI job `load`; report in `docs/performance/LOAD-2026-12.md`.
+
+## Packaging and release (ADR-0042)
+
+- `bin/package.sh` builds `dist/skaut-dance-events.zip`; CI jobs `package`, `plugin-check` (on the ZIP) and `smoke` (`tests/Smoke/`, single site and multisite install); `release.yml` attaches the ZIP to a GitHub Release on `v*` tags.

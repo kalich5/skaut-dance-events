@@ -299,3 +299,86 @@
 	padding: var(--sde-gap);
 	border: 2px solid var(--sde-line);
 }
+
+:where(.sde-hall-map__payment) {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 0.25rem 1rem;
+	margin: var(--sde-gap) 0;
+}
+
+:where(.sde-hall-map__payment dd) {
+	margin: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+:where(.sde-hall-map__qr) {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	background: #fff;
+}
+
+/* Phones (ADR-0037): a bar with the selection while the cart is off screen. */
+:where(.sde-hall-map__cart:focus) {
+	outline: none;
+}
+
+:where(.sde-hall-map__bar) {
+	display: none;
+}
+
+@media (max-width: 781px) {
+	:where(.sde-hall-map__bar:not([hidden])) {
+		position: fixed;
+		inset: auto 0 0;
+		z-index: 100;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: calc(var(--sde-gap) / 2);
+		padding: calc(var(--sde-gap) / 2) var(--sde-gap) max(calc(var(--sde-gap) / 2), env(safe-area-inset-bottom));
+		border-top: 1px solid var(--sde-line);
+		background: var(--sde-surface);
+		color: var(--sde-text);
+	}
+}
+
+/* Narrow screens: table rows become cards; the header row stays for screen readers. */
+@media (max-width: 599px) {
+	:where(.sde-hall-map__summary) thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	:where(.sde-hall-map__summary) tr,
+	:where(.sde-hall-map__summary) th,
+	:where(.sde-hall-map__summary) td {
+		display: block;
+	}
+
+	:where(.sde-hall-map__summary) tr {
+		border-bottom: 1px solid var(--sde-line);
+		padding-bottom: 0.5em;
+	}
+
+	:where(.sde-hall-map__summary) td {
+		border: 0;
+		padding-block: 0.25em;
+	}
+
+	:where(.sde-hall-map__summary) td[data-label]::before {
+		content: attr(data-label) ": ";
+		font-weight: 600;
+	}
+
+	:where(.sde-hall-map__payment) {
+		grid-template-columns: 1fr;
+	}
+}

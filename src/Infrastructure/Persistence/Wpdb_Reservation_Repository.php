@@ -141,9 +141,7 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 				$this->check_limits( $reservation, $ticket_type_id, $quantity, $max_tickets, $capacity, $now );
 
 				if ( array() !== $seats ) {
-					// Lazy expiry: an expired hold must not block the seat, even before the cleanup runs.
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Only placeholders are interpolated.
-					$this->query( $this->wpdb->prepare( 'DELETE FROM %i WHERE event_id = %d AND expires_at <= %s AND seat_key IN (' . implode( ', ', array_fill( 0, count( $seats ), '%s' ) ) . ')', array_merge( array( $this->table( 'seat_holds' ), $reservation->event_id->value(), $this->utc( $now ) ), $seats ) ) );
+					$this->delete_expired_holds( $reservation, $seats, $now );
 				}
 
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table.
@@ -232,13 +230,19 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 	public function delete_expired( DateTimeImmutable $now ): int {
 		$time         = $this->utc( $now );
 		$reservations = $this->table( 'reservations' );
+		$deleted      = 0;
 
-		$this->query( $this->wpdb->prepare( 'DELETE FROM %i WHERE expires_at <= %s', $this->table( 'seat_holds' ), $time ) );
-		$this->query( $this->wpdb->prepare( 'DELETE i FROM %i i JOIN %i r ON r.id = i.reservation_id WHERE r.expires_at <= %s', $this->table( 'reservation_items' ), $reservations, $time ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
-		$deleted = $this->wpdb->query( (string) $this->wpdb->prepare( 'DELETE FROM %i WHERE expires_at <= %s', $reservations, $time ) );
+		// One transaction: a checkout must not see a reservation whose items are already gone (load test, ADR-0041).
+		$this->transaction->run(
+			function () use ( $time, $reservations, &$deleted ): void {
+				$this->query( $this->wpdb->prepare( 'DELETE FROM %i WHERE expires_at <= %s', $this->table( 'seat_holds' ), $time ) );
+				$this->query( $this->wpdb->prepare( 'DELETE i FROM %i i JOIN %i r ON r.id = i.reservation_id WHERE r.expires_at <= %s', $this->table( 'reservation_items' ), $reservations, $time ) );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+				$deleted = (int) $this->wpdb->query( (string) $this->wpdb->prepare( 'DELETE FROM %i WHERE expires_at <= %s', $reservations, $time ) );
+			}
+		);
 
-		return is_int( $deleted ) ? $deleted : 0;
+		return $deleted;
 	}
 
 	/**
@@ -394,6 +398,27 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 	}
 
 	/**
+	 * Lazy expiry: an expired hold must not block the seat, even before the cleanup runs. Only holds that exist and
+	 * are expired are deleted, by their key: a range delete would gap-lock free seats, and parallel holds of one free
+	 * seat would then deadlock on their inserts (load test, ADR-0041).
+	 *
+	 * @param Reservation       $reservation The reservation.
+	 * @param list<string>      $seats       The seats about to be held.
+	 * @param DateTimeImmutable $now         The current time.
+	 */
+	private function delete_expired_holds( Reservation $reservation, array $seats, DateTimeImmutable $now ): void {
+		$event = $reservation->event_id->value();
+		$time  = $this->utc( $now );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Custom table; only placeholders are interpolated.
+		$expired = $this->wpdb->get_col( $this->wpdb->prepare( 'SELECT seat_key FROM %i WHERE event_id = %d AND expires_at <= %s AND seat_key IN (' . implode( ', ', array_fill( 0, count( $seats ), '%s' ) ) . ')', array_merge( array( $this->table( 'seat_holds' ), $event, $time ), $seats ) ) );
+
+		if ( array() !== $expired ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Only placeholders are interpolated.
+			$this->query( $this->wpdb->prepare( 'DELETE FROM %i WHERE event_id = %d AND expires_at <= %s AND seat_key IN (' . implode( ', ', array_fill( 0, count( $expired ), '%s' ) ) . ')', array_merge( array( $this->table( 'seat_holds' ), $event, $time ), $expired ) ) );
+		}
+	}
+
+	/**
 	 * Refuses seats that are sold. Holds and sales have separate keys, so after holding, a locking read sees sales
 	 * committed meanwhile or waits for a checkout in progress (ADR-0024).
 	 *
@@ -427,6 +452,11 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 		foreach ( $seats as $seat ) {
 			array_push( $values, $reservation->event_id->value(), $seat, $reservation->id, $item_id, $this->utc( $reservation->expires_at ) );
 		}
+
+		// Parallel holds of overlapping seats (a table and its single seats) deadlock in INSERT IGNORE; locking the
+		// seats first, in key order, queues them instead (load test, ADR-0041).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Custom table; only placeholders are interpolated.
+		$this->wpdb->get_col( $this->wpdb->prepare( 'SELECT id FROM %i WHERE event_id = %d AND seat_key IN (' . implode( ', ', array_fill( 0, count( $seats ), '%s' ) ) . ') ORDER BY seat_key FOR UPDATE', array_merge( array( $this->table( 'event_seats' ), $reservation->event_id->value() ), $seats ) ) );
 
 		// INSERT IGNORE skips seats that are held; the count tells whether all of them were stored.
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Only placeholders are interpolated; one value per placeholder.

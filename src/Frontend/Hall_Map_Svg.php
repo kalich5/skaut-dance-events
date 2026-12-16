@@ -47,7 +47,7 @@ final class Hall_Map_Svg {
 					/* translators: %d: number of seats */
 					_n( '%d seat is available now. The table lists the ticket types and prices.', '%d seats are available now. The table lists the ticket types and prices.', $available, 'skaut-dance-events' ),
 					$available
-				)
+				) . ( Sales_State::Open === $map->sales ? ' ' . __( 'Move between seats with the arrow keys and select with Enter or Space.', 'skaut-dance-events' ) : '' )
 			),
 			Sales_State::Open === $map->sales ? 'group' : 'img'
 		);

@@ -9,10 +9,18 @@ declare( strict_types = 1 );
 
 namespace SkautDance\Events\Lifecycle;
 
+use SkautDance\Events\Admin\Payment_Actions;
+use SkautDance\Events\Application\Email\Email_Type;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Database\Table_Names;
+use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
+use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
+use SkautDance\Events\Infrastructure\WordPress\Export_Log;
+use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
+use SkautDance\Events\Infrastructure\WordPress\Order_Link;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
+use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 
 /**
  * Removes the plugin's roles and options, and its tables only on an explicit per-site setting (ADR-0011, ADR-0013).
@@ -65,6 +73,8 @@ final class Uninstaller {
 	 */
 	private function uninstall_site(): void {
 		Reservation_Cleanup::unschedule();
+		Order_Expiry::unschedule();
+		Email_Sender::unschedule();
 		delete_option( Migrator::LOCK_OPTION );
 		delete_option( Migrator::ERROR_OPTION );
 		$this->role_installer->uninstall();
@@ -85,5 +95,17 @@ final class Uninstaller {
 
 		delete_option( Migrator::VERSION_OPTION );
 		delete_option( self::DELETE_DATA_OPTION );
+		delete_option( WordPress_Payee_Settings::ACCOUNT_OPTION );
+		delete_option( WordPress_Payee_Settings::HOLDER_OPTION );
+		delete_option( Payment_Actions::MAPPING_OPTION );
+		delete_option( Order_Link::PAGE_OPTION );
+		delete_option( Export_Log::OPTION );
+		delete_option( Email_Templates::SENDER_NAME_OPTION );
+		delete_option( Email_Templates::SENDER_EMAIL_OPTION );
+
+		foreach ( Email_Type::cases() as $type ) {
+			delete_option( Email_Templates::option( $type, 'subject' ) );
+			delete_option( Email_Templates::option( $type, 'body' ) );
+		}
 	}
 }

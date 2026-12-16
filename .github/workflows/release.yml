@@ -1,0 +1,48 @@
+---
+name: "Release"
+# A version tag (v1.2.3) builds the plugin ZIP and attaches it to a GitHub
+# Release. The tag must match the plugin header and readme.txt (ADR-0042).
+# CI runs on the commit before it is tagged; no WordPress.org deploy.
+"on":
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  release:
+    name: "Release"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Check the version"
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          header="$(sed -n 's/^ \* Version: *//p' skaut-dance-events.php)"
+          stable="$(sed -n 's/^Stable tag: *//p' readme.txt)"
+          echo "tag=$tag header=$header readme=$stable"
+          if [ "$tag" != "$header" ] || [ "$tag" != "$stable" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Version $header and Stable tag $stable."
+            exit 1
+          fi
+
+      - name: "Setup Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+
+      - name: "Build the plugin ZIP"
+        run: |
+          bin/package.sh
+
+      - name: "Create the GitHub Release"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/skaut-dance-events.zip \
+            --title "Skaut Dance Events ${GITHUB_REF_NAME#v}" --generate-notes \
+            --verify-tag
