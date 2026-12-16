@@ -27,6 +27,7 @@ final class Admin_Hooks {
 	 * @param Event_Hall_Actions     $event_halls The event hall handlers.
 	 * @param Ticket_Type_Actions    $tickets  The ticket type handlers.
 	 * @param Hall_Editor_Assets     $editor   The hall editor scripts.
+	 * @param Payment_Actions        $payments The statement import handlers.
 	 */
 	public function __construct(
 		private readonly Menu $menu,
@@ -36,7 +37,8 @@ final class Admin_Hooks {
 		private readonly Hall_Template_Actions $halls,
 		private readonly Event_Hall_Actions $event_halls,
 		private readonly Ticket_Type_Actions $tickets,
-		private readonly Hall_Editor_Assets $editor
+		private readonly Hall_Editor_Assets $editor,
+		private readonly Payment_Actions $payments
 	) {}
 
 	/**
@@ -62,6 +64,9 @@ final class Admin_Hooks {
 		$hooks->add_action( 'admin_post_' . Ticket_Type_Actions::SAVE, array( $this->tickets, 'handle_save' ) );
 		$hooks->add_action( 'admin_post_' . Ticket_Type_Actions::DELETE, array( $this->tickets, 'handle_delete' ) );
 		$hooks->add_action( 'admin_post_' . Ticket_Type_Actions::ASSIGN, array( $this->tickets, 'handle_assign' ) );
+		$hooks->add_action( 'admin_post_' . Payment_Actions::UPLOAD, array( $this->payments, 'handle_upload' ) );
+		$hooks->add_action( 'admin_post_' . Payment_Actions::CONFIRM, array( $this->payments, 'handle_confirm' ) );
+		$hooks->add_action( 'admin_post_' . Payment_Actions::MAPPING, array( $this->payments, 'handle_mapping' ) );
 		$hooks->add_action( 'admin_enqueue_scripts', array( $this->editor, 'enqueue' ) );
 	}
 }

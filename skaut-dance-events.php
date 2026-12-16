@@ -24,6 +24,8 @@ use SkautDance\Events\Admin\Hall_Template_Actions;
 use SkautDance\Events\Admin\Halls_Screen;
 use SkautDance\Events\Admin\Menu;
 use SkautDance\Events\Admin\Migration_Error_Notice;
+use SkautDance\Events\Admin\Payment_Actions;
+use SkautDance\Events\Admin\Payments_Screen;
 use SkautDance\Events\Admin\Settings_Screen;
 use SkautDance\Events\Admin\Ticket_Type_Actions;
 use SkautDance\Events\Admin\Ticket_Types_Section;
@@ -34,6 +36,7 @@ use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Order\Checkout_Service;
 use SkautDance\Events\Application\Order\Order_Service;
 use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
+use SkautDance\Events\Application\Payment\Statement_Parser;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Frontend\Hall_Map_Block;
@@ -45,6 +48,7 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
@@ -92,6 +96,7 @@ require_once __DIR__ . '/autoload.php';
 	$orders       = new Wpdb_Order_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ), $emails );
 	$payments     = new Bank_Transfer_Provider( new WordPress_Payee_Settings() );
 	$checkout     = new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock, $payments );
+	$bank         = new Wpdb_Payment_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
 
 	( new Plugin(
 		__FILE__,
@@ -102,14 +107,15 @@ require_once __DIR__ . '/autoload.php';
 		new Site_Tables( $migrations ),
 		$roles,
 		new Admin_Hooks(
-			new Menu( new Events_Screen( $events, $event_halls, $halls, new Ticket_Types_Section( $tickets, $event_halls ) ), new Halls_Screen( $halls ), $settings ),
+			new Menu( new Events_Screen( $events, $event_halls, $halls, new Ticket_Types_Section( $tickets, $event_halls ) ), new Halls_Screen( $halls ), new Payments_Screen( $bank ), $settings ),
 			$settings,
 			new Migration_Error_Notice(),
 			new Event_Actions( new Event_Service( $events, $clock ) ),
 			new Hall_Template_Actions( $hall_service ),
 			new Event_Hall_Actions( new Event_Hall_Service( $events, $halls, $event_halls, $clock ) ),
 			new Ticket_Type_Actions( new Ticket_Type_Service( $events, $tickets, $event_halls, $clock ) ),
-			new Hall_Editor_Assets( __FILE__ )
+			new Hall_Editor_Assets( __FILE__ ),
+			new Payment_Actions( new Statement_Parser(), $bank, $clock )
 		),
 		new Hall_Layout_Controller( $hall_service ),
 		new Hall_Map_Block( __FILE__, $public_map, $events ),

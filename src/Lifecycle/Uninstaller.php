@@ -9,6 +9,7 @@ declare( strict_types = 1 );
 
 namespace SkautDance\Events\Lifecycle;
 
+use SkautDance\Events\Admin\Payment_Actions;
 use SkautDance\Events\Application\Email\Email_Type;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
@@ -94,6 +95,7 @@ final class Uninstaller {
 		delete_option( self::DELETE_DATA_OPTION );
 		delete_option( WordPress_Payee_Settings::ACCOUNT_OPTION );
 		delete_option( WordPress_Payee_Settings::HOLDER_OPTION );
+		delete_option( Payment_Actions::MAPPING_OPTION );
 		delete_option( Email_Templates::SENDER_NAME_OPTION );
 		delete_option( Email_Templates::SENDER_EMAIL_OPTION );
 

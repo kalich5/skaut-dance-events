@@ -58,6 +58,7 @@ final class Migrations {
 				new Migration_0006_Orders(),
 				new Migration_0007_Order_History(),
 				new Migration_0008_Emails(),
+				new Migration_0009_Payments(),
 			)
 		);
 	}
