@@ -13,6 +13,7 @@ use ArrayObject;
 use DateTimeImmutable;
 use SkautDance\Events\Admin\Order_Actions;
 use SkautDance\Events\Admin\Orders_Screen;
+use SkautDance\Events\Admin\Overview_Screen;
 use SkautDance\Events\Admin\Payment_Actions;
 use SkautDance\Events\Application\Concurrent_Modification;
 use SkautDance\Events\Application\Email\Email_Type;
@@ -27,6 +28,7 @@ use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
 use SkautDance\Events\Application\Payment\Payment_Matcher;
 use SkautDance\Events\Application\Payment\Statement_Mapping;
 use SkautDance\Events\Application\Payment\Statement_Parser;
+use SkautDance\Events\Application\Report\Event_Overview;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Reservation\Seat_Taken;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
@@ -91,6 +93,8 @@ use WPDieException;
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository
  * @covers \SkautDance\Events\Admin\Payment_Actions
  * @covers \SkautDance\Events\Admin\Order_Actions
+ * @covers \SkautDance\Events\Admin\Overview_Screen
+ * @covers \SkautDance\Events\Application\Report\Event_Overview
  * @covers \SkautDance\Events\Frontend\Order_Block
  * @covers \SkautDance\Events\Infrastructure\WordPress\Order_Link
  * @covers \SkautDance\Events\Admin\Orders_Screen
@@ -823,6 +827,69 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( (string) $order->variable_symbol, $late->render(), 'The link expires after the event.' );
 		$_GET                               = array();
 		WP_Block_Supports::$block_to_render = null;
+	}
+
+	/**
+	 * Tests the overview: orders by status, tickets by type, capacity, active holds and the screen's capability.
+	 */
+	public function test_overview(): void {
+		global $wpdb;
+
+		$orders  = new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction(), $this->emails );
+		$service = new Order_Service( $orders, $this->clock );
+		$query   = new Wpdb_Order_Query( $wpdb );
+		$placed  = array();
+
+		foreach ( array( 't2:1', 't2:2', 't2:3', 't2:4' ) as $seat ) {
+			$token = $this->new_token();
+			$this->service->add_seat( $token, $seat );
+			$placed[] = $this->checkout->checkout( $token, $this->customer(), array(), true )->id;
+		}
+
+		$service->mark_paid( $placed[0], 1, 1 );
+		$service->cancel( $placed[1], 1, 1 );
+		$this->clock->now = new DateTimeImmutable( '2026-12-14 10:00:01 UTC' );
+		$service->expire();
+		$service->extend( $placed[2], 2, 1, new DateTimeImmutable( '2026-12-20 10:00:00 UTC' ) );
+		$this->service->add_seat( $this->new_token(), 't2:5' );
+
+		$counts = array();
+
+		foreach ( $query->status_totals( $this->event->value() ) as $row ) {
+			$counts[ $row['status'] ] = $row['orders'] . '/' . $row['tickets'];
+		}
+
+		ksort( $counts );
+		$this->assertSame(
+			array(
+				'cancelled'       => '1/1',
+				'overdue'         => '1/1',
+				'paid'            => '1/1',
+				'pending_payment' => '1/1',
+			),
+			$counts
+		);
+		$types = $query->type_totals( $this->event->value() );
+		$this->assertSame( array( '3', '1' ), array( $types[0]['tickets'], $types[0]['paid_tickets'] ), 'Cancelled tickets are not sold.' );
+
+		$overview = new Event_Overview( new Wpdb_Event_Hall_Repository( $wpdb, new Savepoint_Transaction() ), new Wpdb_Ticket_Type_Repository( $wpdb, new Savepoint_Transaction() ), $this->reservations, $this->clock );
+		$event    = $this->events->find( $this->event );
+		$this->assertNotNull( $event );
+		$live = $overview->of( $event );
+		$this->assertSame( array( 17, 1 ), array( $live['capacity'], $live['held'] ), '14 seats with a type and 3 standing; one seat held.' );
+
+		( new Role_Installer() )->provision();
+		$screen = new Overview_Screen( $this->events, $overview, $query, $this->clock );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_viewer' ) ) );
+		ob_start();
+		$screen->render();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( '3 / 17', $html );
+		$this->assertStringContainsString( '17.6 %', $html );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->expectException( WPDieException::class );
+		$screen->render();
 	}
 
 	/**

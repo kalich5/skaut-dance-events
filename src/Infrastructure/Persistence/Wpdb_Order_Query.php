@@ -107,6 +107,44 @@ final class Wpdb_Order_Query {
 	}
 
 	/**
+	 * Orders and their totals by status and currency.
+	 *
+	 * @param int $event_id The event.
+	 *
+	 * @return list<array{status: string, currency: string, orders: string, tickets: string, amount: string}>
+	 */
+	public function status_totals( int $event_id ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		$rows = $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT o.status, o.currency, COUNT(*) AS orders, SUM((SELECT COUNT(*) FROM %i i WHERE i.order_id = o.id)) AS tickets, SUM(o.total_amount) AS amount FROM %i o WHERE o.event_id = %d GROUP BY o.status, o.currency', $this->table( 'order_items' ), $this->table( 'orders' ), $event_id ) ?? '', ARRAY_A );
+
+		/**
+		 * The rows as selected.
+		 *
+		 * @var list<array{status: string, currency: string, orders: string, tickets: string, amount: string}>
+		 */
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Tickets of orders that are not cancelled, by ticket type: how many and how much is paid.
+	 *
+	 * @param int $event_id The event.
+	 *
+	 * @return list<array{type_name: string, currency: string, tickets: string, paid_tickets: string, paid_amount: string}>
+	 */
+	public function type_totals( int $event_id ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		$rows = $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT MAX(i.type_name) AS type_name, i.currency, COUNT(*) AS tickets, SUM(o.status = %s) AS paid_tickets, SUM(IF(o.status = %s, i.unit_amount, 0)) AS paid_amount FROM %i i JOIN %i o ON o.id = i.order_id WHERE i.event_id = %d AND o.status <> %s GROUP BY i.ticket_type_id, i.currency ORDER BY type_name', 'paid', 'paid', $this->table( 'order_items' ), $this->table( 'orders' ), $event_id, 'cancelled' ) ?? '', ARRAY_A );
+
+		/**
+		 * The rows as selected.
+		 *
+		 * @var list<array{type_name: string, currency: string, tickets: string, paid_tickets: string, paid_amount: string}>
+		 */
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
 	 * The values of the filter condition, in placeholder order.
 	 *
 	 * @param int    $event_id The event, 0 for all.

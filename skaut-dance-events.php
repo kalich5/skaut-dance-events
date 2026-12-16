@@ -26,6 +26,7 @@ use SkautDance\Events\Admin\Menu;
 use SkautDance\Events\Admin\Migration_Error_Notice;
 use SkautDance\Events\Admin\Order_Actions;
 use SkautDance\Events\Admin\Orders_Screen;
+use SkautDance\Events\Admin\Overview_Screen;
 use SkautDance\Events\Admin\Payment_Actions;
 use SkautDance\Events\Admin\Payments_Screen;
 use SkautDance\Events\Admin\Settings_Screen;
@@ -40,6 +41,7 @@ use SkautDance\Events\Application\Order\Order_Service;
 use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
 use SkautDance\Events\Application\Payment\Payment_Matcher;
 use SkautDance\Events\Application\Payment\Statement_Parser;
+use SkautDance\Events\Application\Report\Event_Overview;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Frontend\Hall_Map_Block;
@@ -112,7 +114,7 @@ require_once __DIR__ . '/autoload.php';
 		new Site_Tables( $migrations ),
 		$roles,
 		new Admin_Hooks(
-			new Menu( new Events_Screen( $events, $event_halls, $halls, new Ticket_Types_Section( $tickets, $event_halls ) ), new Halls_Screen( $halls ), new Orders_Screen( new Wpdb_Order_Query( $GLOBALS['wpdb'] ) ), new Payments_Screen( $bank ), $settings ),
+			new Menu( new Overview_Screen( $events, new Event_Overview( $event_halls, $tickets, $reservations, $clock ), new Wpdb_Order_Query( $GLOBALS['wpdb'] ), $clock ), new Events_Screen( $events, $event_halls, $halls, new Ticket_Types_Section( $tickets, $event_halls ) ), new Halls_Screen( $halls ), new Orders_Screen( new Wpdb_Order_Query( $GLOBALS['wpdb'] ) ), new Payments_Screen( $bank ), $settings ),
 			$settings,
 			new Migration_Error_Notice(),
 			new Event_Actions( new Event_Service( $events, $clock ) ),
