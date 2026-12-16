@@ -224,7 +224,7 @@ final class Orders_Screen implements Screen {
 				__( 'Status', 'skaut-dance-events' ) => self::status_label( (string) $order['status'] ),
 				__( 'Total', 'skaut-dance-events' )  => self::money( $order['total_amount'], $order['currency'] ),
 				__( 'Due', 'skaut-dance-events' )    => self::time( $order['due_at'] ),
-				__( 'Buyer', 'skaut-dance-events' )  => $order['first_name'] . ' ' . $order['last_name'] . ', ' . $order['email'] . ', ' . $order['phone'],
+				__( 'Buyer', 'skaut-dance-events' )  => null === ( $order['anonymized_at'] ?? null ) ? $order['first_name'] . ' ' . $order['last_name'] . ', ' . $order['email'] . ', ' . $order['phone'] : sprintf( /* translators: %s: date and time */ __( 'Anonymized on %s', 'skaut-dance-events' ), self::time( $order['anonymized_at'] ) ),
 			) as $label => $value
 		) {
 			printf( '<tr><th scope="row">%s</th><td>%s</td></tr>', esc_html( $label ), esc_html( $value ) );
@@ -284,6 +284,12 @@ final class Orders_Screen implements Screen {
 
 		printf( '<h2>%s</h2>', esc_html__( 'Actions', 'skaut-dance-events' ) );
 
+		if ( null !== ( $order['anonymized_at'] ?? null ) ) {
+			printf( '<p>%s</p>', esc_html__( 'The personal data of this order were removed; it can no longer be changed.', 'skaut-dance-events' ) );
+
+			return;
+		}
+
 		if ( $unpaid ) {
 			$due = ( new DateTimeImmutable( (string) $order['due_at'], new DateTimeZone( 'UTC' ) ) )->setTimezone( wp_timezone() )->modify( '+3 days' );
 			$this->form( $order, 'extend', __( 'Extend deadline', 'skaut-dance-events' ), sprintf( '<label>%s <input type="datetime-local" name="due_at" value="%s" required></label>', esc_html__( 'New deadline', 'skaut-dance-events' ), esc_attr( $due->format( 'Y-m-d\TH:i' ) ) ) );
@@ -296,6 +302,8 @@ final class Orders_Screen implements Screen {
 		}
 
 		$this->form( $order, 'details', __( 'Save contact and attendees', 'skaut-dance-events' ), $this->details_fields( $order ) );
+		printf( '<h2>%s</h2>', esc_html__( 'Personal data', 'skaut-dance-events' ) );
+		Privacy_Actions::form( 'order', $id, (string) $order['variable_symbol'] );
 	}
 
 	/**
@@ -381,6 +389,8 @@ final class Orders_Screen implements Screen {
 				'state'    => __( 'This action is not possible in the order\'s current state.', 'skaut-dance-events' ),
 				'required' => __( 'A required field is empty.', 'skaut-dance-events' ),
 				'too_long' => __( 'A field is too long.', 'skaut-dance-events' ),
+				'confirm'    => __( 'The confirmation did not match. Nothing was changed.', 'skaut-dance-events' ),
+				'unresolved' => __( 'A payment of this order waits for review. Resolve it first, then anonymize.', 'skaut-dance-events' ),
 				default    => __( 'A field has an invalid value.', 'skaut-dance-events' ),
 			};
 			printf( '<div class="notice notice-error" role="alert"><p>%s</p></div>', esc_html( $text ) );
@@ -394,6 +404,7 @@ final class Orders_Screen implements Screen {
 			'pay'     => __( 'Order marked paid.', 'skaut-dance-events' ),
 			'details' => __( 'Contact and attendees saved.', 'skaut-dance-events' ),
 			'resend'  => __( 'The order email will be sent again.', 'skaut-dance-events' ),
+			'anonymized' => __( 'The personal data of the order were removed.', 'skaut-dance-events' ),
 			default   => '',
 		};
 

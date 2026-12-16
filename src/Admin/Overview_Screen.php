@@ -99,6 +99,7 @@ final class Overview_Screen implements Screen {
 		$this->render_days( $event->id->value() );
 		$this->render_reconciliation( $event->id->value() );
 		$this->render_exports( $event->id->value() );
+		$this->render_privacy( $event );
 		echo '</div>';
 	}
 
@@ -341,6 +342,37 @@ final class Overview_Screen implements Screen {
 
 		echo '</tbody></table>';
 		printf( '<p class="description">%s</p>', esc_html__( 'A difference comes from orders marked paid without a bank payment, partial payments or overpayments.', 'skaut-dance-events' ) );
+	}
+
+	/**
+	 * Renders the anonymization of the event and the result of the last run (ADR-0039).
+	 *
+	 * @param Event $event The event.
+	 */
+	private function render_privacy( Event $event ): void {
+		if ( ! current_user_can( Capability::Manage_Orders->value ) ) {
+			return;
+		}
+
+		printf( '<h2>%s</h2>', esc_html__( 'Personal data', 'skaut-dance-events' ) );
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only result of the last run.
+		if ( isset( $_GET['anonymize_error'] ) ) {
+			printf( '<div class="notice notice-error inline" role="alert"><p>%s</p></div>', esc_html__( 'The confirmation did not match. Nothing was changed.', 'skaut-dance-events' ) );
+		} elseif ( isset( $_GET['anonymized'] ) && is_string( $_GET['anonymized'] ) ) {
+			$skipped = isset( $_GET['skipped'] ) && is_string( $_GET['skipped'] ) ? array_filter( explode( ',', sanitize_text_field( wp_unslash( $_GET['skipped'] ) ) ) ) : array();
+			/* translators: %d: number of orders */
+			$text = sprintf( _n( '%d order anonymized.', '%d orders anonymized.', absint( $_GET['anonymized'] ), 'skaut-dance-events' ), absint( $_GET['anonymized'] ) );
+
+			if ( array() !== $skipped ) {
+				/* translators: %s: variable symbols */
+				$text .= ' ' . sprintf( __( 'Skipped because a payment waits for review: %s', 'skaut-dance-events' ), implode( ', ', $skipped ) );
+			}
+
+			printf( '<div class="notice notice-success inline" role="status"><p>%s</p></div>', esc_html( $text ) );
+		}
+		// phpcs:enable
+
+		Privacy_Actions::form( 'event', (int) $event->id?->value(), trim( $event->data->name ) );
 	}
 
 	/**

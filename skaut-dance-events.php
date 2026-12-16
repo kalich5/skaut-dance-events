@@ -32,6 +32,8 @@ use SkautDance\Events\Admin\Orders_Screen;
 use SkautDance\Events\Admin\Overview_Screen;
 use SkautDance\Events\Admin\Payment_Actions;
 use SkautDance\Events\Admin\Payments_Screen;
+use SkautDance\Events\Admin\Privacy_Actions;
+use SkautDance\Events\Admin\Privacy_Tools;
 use SkautDance\Events\Admin\Settings_Screen;
 use SkautDance\Events\Admin\Ticket_Type_Actions;
 use SkautDance\Events\Admin\Ticket_Types_Section;
@@ -58,6 +60,7 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Anonymizer;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
@@ -110,6 +113,7 @@ require_once __DIR__ . '/autoload.php';
 	$checkout     = new Checkout_Service( $reserve, $public_map, $tickets, $orders, $clock, $payments );
 	$bank         = new Wpdb_Payment_Repository( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
 	$door         = new Wpdb_Checkin_Store( $GLOBALS['wpdb'] );
+	$anonymizer   = new Wpdb_Order_Anonymizer( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ) );
 
 	( new Plugin(
 		__FILE__,
@@ -131,7 +135,9 @@ require_once __DIR__ . '/autoload.php';
 			new Payment_Actions( new Statement_Parser(), $bank, $clock, new Payment_Matcher( $bank, $orders, $clock ) ),
 			new Order_Actions( new Order_Service( $orders, $clock ), $emails, $clock ),
 			new Export_Actions( $events, new Wpdb_Order_Query( $GLOBALS['wpdb'] ), $bank, $door, $clock ),
-			new Checkin_Actions( new Checkin_Service( $door, $clock ) )
+			new Checkin_Actions( new Checkin_Service( $door, $clock ) ),
+			new Privacy_Actions( $anonymizer, new Wpdb_Order_Query( $GLOBALS['wpdb'] ), $events, $clock ),
+			new Privacy_Tools( $anonymizer, $clock )
 		),
 		new Hall_Layout_Controller( $hall_service ),
 		new Hall_Map_Block( __FILE__, $public_map, $events ),

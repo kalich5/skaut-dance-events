@@ -171,7 +171,8 @@ final class Order_Block {
 		$id    = Order_Token::order_id( $token );
 		$order = $id > 0 ? $this->orders->find( $id ) : null;
 
-		if ( null === $order || ! Order_Link::tokens()->verify( $token, get_current_blog_id(), $id, (string) $order['variable_symbol'] ) ) {
+		// An anonymized order has nothing left to show (ADR-0039).
+		if ( null === $order || null !== ( $order['anonymized_at'] ?? null ) || ! Order_Link::tokens()->verify( $token, get_current_blog_id(), $id, (string) $order['variable_symbol'] ) ) {
 			return null;
 		}
 

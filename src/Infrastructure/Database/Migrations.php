@@ -61,6 +61,7 @@ final class Migrations {
 				new Migration_0009_Payments(),
 				new Migration_0010_Payment_Review(),
 				new Migration_0011_Checkins(),
+				new Migration_0012_Anonymization(),
 			)
 		);
 	}

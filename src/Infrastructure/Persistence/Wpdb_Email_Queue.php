@@ -93,7 +93,7 @@ final class Wpdb_Email_Queue {
 	 */
 	public function queue_reminders( DateTimeImmutable $now, DateTimeImmutable $until ): int {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
-		$queued = (int) $this->wpdb->query( $this->wpdb->prepare( 'INSERT IGNORE INTO %i (order_id, type, status, attempts, next_attempt_at, created_at) SELECT id, %s, %s, 0, %s, %s FROM %i WHERE status = %s AND due_at > %s AND due_at <= %s', $this->table( 'email_queue' ), Email_Type::Payment_Reminder->value, 'pending', $this->utc( $now ), $this->utc( $now ), $this->table( 'orders' ), Order_Status::Pending_Payment->value, $this->utc( $now ), $this->utc( $until ) ) ?? '' );
+		$queued = (int) $this->wpdb->query( $this->wpdb->prepare( 'INSERT IGNORE INTO %i (order_id, type, status, attempts, next_attempt_at, created_at) SELECT id, %s, %s, 0, %s, %s FROM %i WHERE status = %s AND due_at > %s AND due_at <= %s AND anonymized_at IS NULL', $this->table( 'email_queue' ), Email_Type::Payment_Reminder->value, 'pending', $this->utc( $now ), $this->utc( $now ), $this->table( 'orders' ), Order_Status::Pending_Payment->value, $this->utc( $now ), $this->utc( $until ) ) ?? '' );
 
 		$this->queued = $this->queued || $queued > 0;
 

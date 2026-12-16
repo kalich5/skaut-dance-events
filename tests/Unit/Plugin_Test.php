@@ -28,6 +28,8 @@ use SkautDance\Events\Admin\Orders_Screen;
 use SkautDance\Events\Admin\Overview_Screen;
 use SkautDance\Events\Admin\Payment_Actions;
 use SkautDance\Events\Admin\Payments_Screen;
+use SkautDance\Events\Admin\Privacy_Actions;
+use SkautDance\Events\Admin\Privacy_Tools;
 use SkautDance\Events\Admin\Settings_Screen;
 use SkautDance\Events\Admin\Ticket_Type_Actions;
 use SkautDance\Events\Admin\Ticket_Types_Section;
@@ -110,7 +112,7 @@ final class Plugin_Test extends TestCase {
 		$event_hall   = new Event_Hall_Actions( new Event_Hall_Service( $events, $halls, $event_halls, $clock ) );
 		$ticket_types = new Ticket_Type_Actions( new Ticket_Type_Service( $events, $tickets, $event_halls, $clock ) );
 		$editor       = new Hall_Editor_Assets( self::FILE );
-		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions, $event_hall, $ticket_types, $editor, new Payment_Actions( new Statement_Parser(), $bank, $clock, new Payment_Matcher( $bank, new In_Memory_Order_Repository(), $clock ) ), new Order_Actions( new Order_Service( new In_Memory_Order_Repository(), $clock ), ( new ReflectionClass( Wpdb_Email_Queue::class ) )->newInstanceWithoutConstructor(), $clock ), new Export_Actions( $events, ( new ReflectionClass( Wpdb_Order_Query::class ) )->newInstanceWithoutConstructor(), $bank, ( new ReflectionClass( Wpdb_Checkin_Store::class ) )->newInstanceWithoutConstructor(), $clock ), new Checkin_Actions( new Checkin_Service( ( new ReflectionClass( Wpdb_Checkin_Store::class ) )->newInstanceWithoutConstructor(), $clock ) ) );
+		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions, $event_hall, $ticket_types, $editor, new Payment_Actions( new Statement_Parser(), $bank, $clock, new Payment_Matcher( $bank, new In_Memory_Order_Repository(), $clock ) ), new Order_Actions( new Order_Service( new In_Memory_Order_Repository(), $clock ), ( new ReflectionClass( Wpdb_Email_Queue::class ) )->newInstanceWithoutConstructor(), $clock ), new Export_Actions( $events, ( new ReflectionClass( Wpdb_Order_Query::class ) )->newInstanceWithoutConstructor(), $bank, ( new ReflectionClass( Wpdb_Checkin_Store::class ) )->newInstanceWithoutConstructor(), $clock ), new Checkin_Actions( new Checkin_Service( ( new ReflectionClass( Wpdb_Checkin_Store::class ) )->newInstanceWithoutConstructor(), $clock ) ), ( new ReflectionClass( Privacy_Actions::class ) )->newInstanceWithoutConstructor(), ( new ReflectionClass( Privacy_Tools::class ) )->newInstanceWithoutConstructor() );
 		$rest         = new Hall_Layout_Controller( $hall_service );
 		$reservations = new Fake_Reservation_Repository();
 		$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock, $reservations );
@@ -255,6 +257,6 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $ticket_types, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::ASSIGN ][0]['callback'] );
 
 		$this->assertSame( array( $order_page, 'protect' ), $hooks->actions['template_redirect'][0]['callback'] );
-		$this->assertCount( 38, $hooks->actions, 'No other hooks are registered.' );
+		$this->assertCount( 41, $hooks->actions, 'No other hooks are registered.' );
 	}
 }
