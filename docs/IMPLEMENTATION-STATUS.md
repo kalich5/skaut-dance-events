@@ -25,8 +25,8 @@
 | 20 | DONE | unit + integration (single site, multisite) in CI | Payment matching after import and on demand, partial payments add up, Needs Review reasons, manual pay/link/resolve with notes (migration 10, ADR-0029) |
 | 21 | DONE | unit + integration (single site, multisite) in CI | Orders screen: filtered list, detail with items, payments, history and emails; cancel, extend, mark paid, edit contact and attendees, resend (ADR-0030). Next: guest order page |
 | 22 | DONE | unit + integration (single site, multisite) in CI | Guest order page (Order block, signed link valid until event end + 30 days, `{order_link}` in emails); payments: import history, return to review, search and date filter (ADR-0031) |
-| 23 | READY | — | Needs detailing and approval |
-| 24 | BLOCKED | — | — |
+| 23 | DONE | unit + integration in CI | Overview screen: sold/capacity, occupancy, orders by status, revenue, tickets by type, active reservations, sales state (ADR-0032) |
+| 24 | READY | — | Needs detailing and approval |
 | 25 | BLOCKED | — | — |
 | 26 | BLOCKED | — | — |
 | 27 | BLOCKED | — | — |

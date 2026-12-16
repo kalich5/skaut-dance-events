@@ -278,3 +278,9 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   reads through `Wpdb_Order_Query`, rate-limits wrong tokens with `Rate_Limiter`.
 - Payments: `Payment_Matcher::reopen()`, `Wpdb_Payment_Repository::batches()` and the
   search/date filter of `page()`/`count()`.
+
+## Event overview (ADR-0032)
+
+- `Admin\Overview_Screen` (first menu entry) combines `Application\Report\Event_Overview`
+  (capacity, active holds, sales state) with the aggregate queries
+  `Wpdb_Order_Query::status_totals()` and `type_totals()`.
