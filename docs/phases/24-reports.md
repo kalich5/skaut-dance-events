@@ -18,6 +18,34 @@ Also inspect relevant source code, tests and ADRs.
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
 
+## Decisions (product owner, 2026-12-16)
+- No new screen: the Overview (ADR-0032) gets the missing reports.
+- Sales over time as a table by day, no chart, no JS.
+- Payment reconciliation per event.
+- To be recorded as ADR-0033.
+
+## Detailed Scope
+Added to the Overview of the selected event:
+- **Average order value**: paid orders' total / their count (integer minor
+  units, rounded half up), per currency.
+- **Sales over time**: one row per day (site timezone) with orders created,
+  tickets, amount, and running totals; orders that were cancelled later stay
+  in the day they were created and are shown in a separate column.
+- **Payment reconciliation** of the event's orders: incoming payments linked
+  to them by status (matched, needs review, resolved) with count and amount;
+  paid orders total vs matched payments total and the difference (e.g.
+  orders marked paid manually or overpayments).
+- Aggregate SQL in `Wpdb_Order_Query` (orders) and `Wpdb_Payment_Repository`
+  (payments); the day grouping uses the site's UTC offset at query time.
+
+## Tests
+- Integration: average, days with running totals across two days, cancelled
+  column, reconciliation with a manual payment and a matched one;
+  capability as in phase 23.
+
+## Out of scope here
+CSV exports (phase 25), charts, date range filters.
+
 ## Implementation Rules
 - Follow the established architecture.
 - Keep business logic testable.
