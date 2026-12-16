@@ -28,8 +28,8 @@
 | 23 | DONE | unit + integration in CI | Overview screen: sold/capacity, occupancy, orders by status, revenue, tickets by type, active reservations, sales state (ADR-0032) |
 | 24 | DONE | unit + integration in CI | Overview reports: average paid order, sales by day with running totals, payment reconciliation per event (ADR-0033) |
 | 25 | DONE | unit + integration in CI | CSV exports of orders, tickets, customers (Overview) and payments (Payments filter); Excel CSV with formula guard; export log (ADR-0034) |
-| 26 | READY | — | Needs detailing and approval |
-| 27 | BLOCKED | — | — |
+| 26 | DONE | unit + integration in CI | Check-in screen for phones: search, check in paid tickets once, undo with log, check-in export, Overview count (ADR-0035) |
+| 27 | READY | — | Needs detailing and approval |
 | 28 | BLOCKED | — | — |
 | 29 | BLOCKED | — | — |
 | 30 | BLOCKED | — | — |

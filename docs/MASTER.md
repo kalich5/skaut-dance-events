@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 26 — Check-in**
+**Phase 27 — Accessibility**
 Status: READY (needs detailing and approval)
-File: `docs/phases/26-check-in.md`
+File: `docs/phases/27-accessibility.md`
 
 ## Supported Platform and Compatibility
 

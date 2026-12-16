@@ -292,3 +292,10 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 - `Admin\Export_Actions` streams CSV through `Infrastructure\Csv\Csv_Writer` from the read
   models (`Wpdb_Order_Query::export_*`, `customers`, `Wpdb_Payment_Repository::page`) and
   records each export in `Infrastructure\WordPress\Export_Log`.
+
+## Check-in (ADR-0035)
+
+- `Application\Checkin\Checkin_Service` over `Checkin_Store`, implemented by
+  `Infrastructure\Persistence\Wpdb_Checkin_Store` (tables `checkins`, `checkin_log`), which also
+  serves the search, counts and the export.
+- `Admin\Checkin_Screen` and `Admin\Checkin_Actions` (`sd_manage_checkin`).
