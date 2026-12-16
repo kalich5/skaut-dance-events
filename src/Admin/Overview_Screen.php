@@ -22,6 +22,7 @@ use SkautDance\Events\Domain\Money\Currency;
 use SkautDance\Events\Domain\Money\Money;
 use SkautDance\Events\Domain\Order\Order_Status;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query;
+use SkautDance\Events\Infrastructure\WordPress\Export_Log;
 use SkautDance\Events\Infrastructure\WordPress\Money_Formatter;
 
 /**
@@ -94,6 +95,7 @@ final class Overview_Screen implements Screen {
 		$this->render_types( $event->id->value() );
 		$this->render_days( $event->id->value() );
 		$this->render_reconciliation( $event->id->value() );
+		$this->render_exports( $event->id->value() );
 		echo '</div>';
 	}
 
@@ -327,6 +329,61 @@ final class Overview_Screen implements Screen {
 
 		echo '</tbody></table>';
 		printf( '<p class="description">%s</p>', esc_html__( 'A difference comes from orders marked paid without a bank payment, partial payments or overpayments.', 'skaut-dance-events' ) );
+	}
+
+	/**
+	 * Renders the export links and the latest exports, for users who may export.
+	 *
+	 * @param int $event_id The event.
+	 */
+	private function render_exports( int $event_id ): void {
+		if ( ! current_user_can( Capability::Export_Data->value ) ) {
+			return;
+		}
+
+		printf( '<h2>%s</h2><p>', esc_html__( 'Exports', 'skaut-dance-events' ) );
+
+		foreach ( self::export_labels() as $type => $label ) {
+			if ( 'payments' !== $type ) {
+				printf( '<a class="button" href="%s">%s</a> ', esc_url( Export_Actions::url( $type, $event_id ) ), esc_html( $label ) );
+			}
+		}
+
+		printf( '</p><p class="description">%s</p>', esc_html__( 'CSV for Excel (UTF-8, semicolon). The files contain personal data: keep them safe and delete them when no longer needed.', 'skaut-dance-events' ) );
+		$entries = Export_Log::entries();
+
+		if ( array() === $entries ) {
+			return;
+		}
+
+		printf( '<h3>%s</h3><table class="widefat striped" style="max-width:40em"><tbody>', esc_html__( 'Latest exports', 'skaut-dance-events' ) );
+
+		foreach ( $entries as $entry ) {
+			$user = get_userdata( $entry['user'] );
+			printf(
+				'<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+				esc_html( (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $entry['at'] ) ),
+				esc_html( false === $user ? '–' : $user->display_name ),
+				esc_html( self::export_labels()[ $entry['type'] ] ?? $entry['type'] ),
+				esc_html( sprintf( /* translators: %d: number of rows */ _n( '%d row', '%d rows', $entry['rows'], 'skaut-dance-events' ), $entry['rows'] ) )
+			);
+		}
+
+		echo '</tbody></table>';
+	}
+
+	/**
+	 * The names of the exports.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function export_labels(): array {
+		return array(
+			'orders'    => __( 'Orders', 'skaut-dance-events' ),
+			'tickets'   => __( 'Tickets', 'skaut-dance-events' ),
+			'customers' => __( 'Customers', 'skaut-dance-events' ),
+			'payments'  => __( 'Payments', 'skaut-dance-events' ),
+		);
 	}
 
 	/**

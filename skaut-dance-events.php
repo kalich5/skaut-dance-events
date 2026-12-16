@@ -19,6 +19,7 @@ use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Admin\Event_Actions;
 use SkautDance\Events\Admin\Event_Hall_Actions;
 use SkautDance\Events\Admin\Events_Screen;
+use SkautDance\Events\Admin\Export_Actions;
 use SkautDance\Events\Admin\Hall_Editor_Assets;
 use SkautDance\Events\Admin\Hall_Template_Actions;
 use SkautDance\Events\Admin\Halls_Screen;
@@ -123,7 +124,8 @@ require_once __DIR__ . '/autoload.php';
 			new Ticket_Type_Actions( new Ticket_Type_Service( $events, $tickets, $event_halls, $clock ) ),
 			new Hall_Editor_Assets( __FILE__ ),
 			new Payment_Actions( new Statement_Parser(), $bank, $clock, new Payment_Matcher( $bank, $orders, $clock ) ),
-			new Order_Actions( new Order_Service( $orders, $clock ), $emails, $clock )
+			new Order_Actions( new Order_Service( $orders, $clock ), $emails, $clock ),
+			new Export_Actions( $events, new Wpdb_Order_Query( $GLOBALS['wpdb'] ), $bank, $clock )
 		),
 		new Hall_Layout_Controller( $hall_service ),
 		new Hall_Map_Block( __FILE__, $public_map, $events ),

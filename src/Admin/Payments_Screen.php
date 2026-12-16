@@ -267,6 +267,28 @@ final class Payments_Screen implements Screen {
 			esc_attr( $to )
 		);
 		submit_button( __( 'Filter', 'skaut-dance-events' ), 'secondary', '', false );
+
+		if ( current_user_can( Capability::Export_Data->value ) ) {
+			printf(
+				' <a class="button" href="%s">%s</a>',
+				esc_url(
+					Export_Actions::url(
+						'payments',
+						0,
+						array_filter(
+							array(
+								'status' => $review ? 'needs_review' : '',
+								's'      => $search,
+								'from'   => $from,
+								'to'     => $to,
+							)
+						)
+					)
+				),
+				esc_html__( 'Export CSV', 'skaut-dance-events' )
+			);
+		}
+
 		echo '</p></form>';
 	}
 

@@ -29,6 +29,7 @@ final class Admin_Hooks {
 	 * @param Hall_Editor_Assets     $editor   The hall editor scripts.
 	 * @param Payment_Actions        $payments The statement import handlers.
 	 * @param Order_Actions          $orders   The order handlers.
+	 * @param Export_Actions         $exports  The CSV exports.
 	 */
 	public function __construct(
 		private readonly Menu $menu,
@@ -40,7 +41,8 @@ final class Admin_Hooks {
 		private readonly Ticket_Type_Actions $tickets,
 		private readonly Hall_Editor_Assets $editor,
 		private readonly Payment_Actions $payments,
-		private readonly Order_Actions $orders
+		private readonly Order_Actions $orders,
+		private readonly Export_Actions $exports
 	) {}
 
 	/**
@@ -72,6 +74,7 @@ final class Admin_Hooks {
 		$hooks->add_action( 'admin_post_' . Payment_Actions::MATCH, array( $this->payments, 'handle_match' ) );
 		$hooks->add_action( 'admin_post_' . Payment_Actions::REVIEW, array( $this->payments, 'handle_review' ) );
 		$hooks->add_action( 'admin_post_' . Order_Actions::ACTION, array( $this->orders, 'handle' ) );
+		$hooks->add_action( 'admin_post_' . Export_Actions::ACTION, array( $this->exports, 'handle' ) );
 		$hooks->add_action( 'admin_enqueue_scripts', array( $this->editor, 'enqueue' ) );
 	}
 }

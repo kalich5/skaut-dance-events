@@ -185,6 +185,46 @@ final class Wpdb_Order_Query {
 	}
 
 	/**
+	 * A batch of the event's orders for export, by ID.
+	 *
+	 * @param int $event_id The event.
+	 * @param int $after    The last exported ID.
+	 * @param int $limit    The batch size.
+	 *
+	 * @return list<array<string, string|null>>
+	 */
+	public function export_orders( int $event_id, int $after, int $limit ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		return self::rows( $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT o.id, o.variable_symbol, o.status, o.first_name, o.last_name, o.email, o.phone, o.total_amount, o.currency, o.due_at, o.created_at, (SELECT COUNT(*) FROM %i i WHERE i.order_id = o.id) AS tickets, (SELECT MAX(h.created_at) FROM %i h WHERE h.order_id = o.id AND h.to_status = o.status) AS status_at FROM %i o WHERE o.event_id = %d AND o.id > %d ORDER BY o.id LIMIT %d', $this->table( 'order_items' ), $this->table( 'order_history' ), $this->table( 'orders' ), $event_id, $after, $limit ) ?? '', ARRAY_A ) );
+	}
+
+	/**
+	 * A batch of the event's tickets for export, by ID.
+	 *
+	 * @param int $event_id The event.
+	 * @param int $after    The last exported ID.
+	 * @param int $limit    The batch size.
+	 *
+	 * @return list<array<string, string|null>>
+	 */
+	public function export_tickets( int $event_id, int $after, int $limit ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		return self::rows( $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT i.id, o.variable_symbol, o.status, i.type_name, i.seat_key, i.table_id, i.attendee_name, i.unit_amount, i.currency FROM %i i JOIN %i o ON o.id = i.order_id WHERE i.event_id = %d AND i.id > %d ORDER BY i.id LIMIT %d', $this->table( 'order_items' ), $this->table( 'orders' ), $event_id, $after, $limit ) ?? '', ARRAY_A ) );
+	}
+
+	/**
+	 * The event's buyers grouped by email, with their orders that are not cancelled.
+	 *
+	 * @param int $event_id The event.
+	 *
+	 * @return list<array<string, string|null>>
+	 */
+	public function customers( int $event_id ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		return self::rows( $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT MAX(o.first_name) AS first_name, MAX(o.last_name) AS last_name, o.email, MAX(o.phone) AS phone, o.currency, COUNT(*) AS orders, SUM((SELECT COUNT(*) FROM %i i WHERE i.order_id = o.id)) AS tickets, SUM(o.total_amount) AS amount FROM %i o WHERE o.event_id = %d AND o.status <> %s GROUP BY o.email, o.currency ORDER BY MAX(o.last_name), o.email', $this->table( 'order_items' ), $this->table( 'orders' ), $event_id, 'cancelled' ) ?? '', ARRAY_A ) );
+	}
+
+	/**
 	 * The values of the filter condition, in placeholder order.
 	 *
 	 * @param int    $event_id The event, 0 for all.

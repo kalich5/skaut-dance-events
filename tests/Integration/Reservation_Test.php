@@ -11,6 +11,7 @@ namespace SkautDance\Events\Tests\Integration;
 
 use ArrayObject;
 use DateTimeImmutable;
+use SkautDance\Events\Admin\Export_Actions;
 use SkautDance\Events\Admin\Order_Actions;
 use SkautDance\Events\Admin\Orders_Screen;
 use SkautDance\Events\Admin\Overview_Screen;
@@ -43,6 +44,7 @@ use SkautDance\Events\Domain\Reservation\Invalid_Reservation;
 use SkautDance\Events\Domain\Ticket\Ticket_Kind;
 use SkautDance\Events\Domain\Ticket\Ticket_Visibility;
 use SkautDance\Events\Frontend\Order_Block;
+use SkautDance\Events\Infrastructure\Csv\Csv_Writer;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
@@ -57,6 +59,7 @@ use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rest_Api;
 use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
 use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
+use SkautDance\Events\Infrastructure\WordPress\Export_Log;
 use SkautDance\Events\Infrastructure\WordPress\Order_Link;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
@@ -93,6 +96,8 @@ use WPDieException;
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository
  * @covers \SkautDance\Events\Admin\Payment_Actions
  * @covers \SkautDance\Events\Admin\Order_Actions
+ * @covers \SkautDance\Events\Admin\Export_Actions
+ * @covers \SkautDance\Events\Infrastructure\WordPress\Export_Log
  * @covers \SkautDance\Events\Admin\Overview_Screen
  * @covers \SkautDance\Events\Application\Report\Event_Overview
  * @covers \SkautDance\Events\Frontend\Order_Block
@@ -902,6 +907,69 @@ final class Reservation_Test extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$this->expectException( WPDieException::class );
 		$screen->render();
+	}
+
+	/**
+	 * Tests the CSV exports: content, formula guard, payments filter, the log, capability and nonce.
+	 */
+	public function test_exports(): void {
+		global $wpdb;
+
+		$token = $this->new_token();
+		$this->service->add_seat( $token, 't2:1' );
+		$order    = $this->checkout->checkout( $token, $this->customer(), array( 't2:1' => '=1+1' ), true );
+		$payments = new Wpdb_Payment_Repository( $wpdb, new Savepoint_Transaction() );
+		$payments->import( 'x.csv', 'fio', 1, ( new Statement_Parser() )->parse( "Datum;Objem;VS;ID pohybu\n11.12.2026;1;{$order->variable_symbol};a\n11.12.2026;2;999;b\n", Statement_Mapping::fio() ), $this->clock->now() );
+		$actions = new Export_Actions( $this->events, new Wpdb_Order_Query( $wpdb ), $payments, $this->clock );
+		$event   = $this->event->value();
+		$export  = function ( string $type, int $event_id, array $filter = array() ) use ( $actions ): string {
+			$job    = $actions->prepare(
+				array_merge(
+					$filter,
+					array(
+						'type'     => $type,
+						'event'    => (string) $event_id,
+						'_wpnonce' => wp_create_nonce( Export_Actions::nonce_action( $type, $event_id ) ),
+					)
+				)
+			);
+			$stream = fopen( 'php://memory', 'w+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- An in-memory stream.
+			$this->assertIsResource( $stream );
+			$actions->write( $job, $stream );
+			rewind( $stream );
+
+			return $job['file'] . "\n" . stream_get_contents( $stream );
+		};
+
+		( new Role_Installer() )->provision();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_payment_manager' ) ) );
+
+		$orders = $export( 'orders', $event );
+		$this->assertStringStartsWith( 'spring-ball-orders-2026-12-11.csv' . "\n" . Csv_Writer::BOM . 'Variable symbol;Status;', $orders );
+		$this->assertStringContainsString( $order->variable_symbol . ';Pending payment;Jana;Nováková;jana@example.org;' . "'+420", $orders, 'The phone starts with + and is written as text.' );
+		$this->assertStringContainsString( ";'=1+1;", $export( 'tickets', $event ), 'A formula is written as text.' );
+		$this->assertMatchesRegularExpression( "/jana@example\\.org;'\\+420[^;]*;1;1;/", $export( 'customers', $event ) );
+		$all = $export( 'payments', 0 );
+		$this->assertStringContainsString( ';999;', $all );
+		$this->assertStringNotContainsString( ';999;', $export( 'payments', 0, array( 's' => (string) $order->variable_symbol ) ) );
+		$this->assertSame( array( 'payments', 'payments', 'customers', 'tickets', 'orders' ), array_column( Export_Log::entries(), 'type' ) );
+		$this->assertSame( 2, Export_Log::entries()[1]['rows'] );
+
+		$this->expect_throw(
+			WPDieException::class,
+			fn() => $actions->prepare(
+				array(
+					'type'     => 'orders',
+					'event'    => (string) $event,
+					'_wpnonce' => wp_create_nonce( Export_Actions::nonce_action( 'orders', $event + 1 ) ),
+				)
+			),
+			'A nonce of another event.'
+		);
+		$this->expect_throw( WPDieException::class, fn() => $export( 'orders', $event + 1000 ), 'An unknown event.' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_viewer' ) ) );
+		$this->expectException( WPDieException::class );
+		$export( 'orders', $event );
 	}
 
 	/**
