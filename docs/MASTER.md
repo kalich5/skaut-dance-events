@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 31 — Performance Audit**
+**Phase 32 — Load Testing**
 Status: READY (needs detailing and approval)
-File: `docs/phases/31-performance-audit.md`
+File: `docs/phases/32-load-testing.md`
 
 ## Supported Platform and Compatibility
 

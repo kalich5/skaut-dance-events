@@ -316,3 +316,7 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 ## Privacy (ADR-0039)
 
 - `Infrastructure\Persistence\Wpdb_Order_Anonymizer`; `Admin\Privacy_Actions` (forms on the order detail and Overview); `Admin\Privacy_Tools` (WordPress exporter, eraser, policy text).
+
+## Performance (ADR-0040)
+
+- `tests/Integration/Performance_Test.php` keeps query counts independent of event size; report in `docs/performance/AUDIT-2026-12.md`.

@@ -33,8 +33,8 @@
 | 28 | DONE | JS (jsdom) + integration in CI, manual check at 375 px | Cart bar on phones, ticket tables as cards on narrow screens, stacked payment details (ADR-0037) |
 | 29 | DONE | integration (capability matrix, hostile input) in CI | Security audit: no critical/high; fixed standing oversell race, links in emails, POST-only actions, ticket type capability; open items in `docs/security/AUDIT-2026-12.md` (ADR-0038) |
 | 30 | DONE | integration in CI | Anonymization per order and event (typed confirmation, refused with a payment in review), WordPress personal data exporter and eraser, privacy policy text (ADR-0039) |
-| 31 | READY | — | Needs detailing and approval |
-| 32 | BLOCKED | — | — |
+| 31 | DONE | integration in CI | Query counts do not grow with the event (30 vs 300 seats), map JSON under 150 kB, index orders (status, due_at) (ADR-0040) |
+| 32 | READY | — | Needs detailing and approval |
 | 33 | BLOCKED | — | — |
 | 34 | BLOCKED | — | — |
 | 35 | BLOCKED | — | — |
