@@ -14,8 +14,12 @@ The project is intentionally implemented phase-by-phase.
 Architecture: `docs/ARCHITECTURE.md`. Tests and CI: `docs/TESTING.md`.
 
 The admin hall editor and the public blocks are TypeScript built with
-`@wordpress/scripts`: `npm ci && npm run build` (output in `build/`, which a
-release package must include).
+`@wordpress/scripts`: `npm ci && npm run build` (output in `build/`).
+
+Installable ZIP: `bin/package.sh` (needs `zip`) writes
+`dist/skaut-dance-events.zip`. A release: bump `Version` in
+`skaut-dance-events.php` and `Stable tag` in `readme.txt`, then push a tag
+`vX.Y.Z`; the Release workflow attaches the ZIP to a GitHub Release.
 
 ## Public blocks
 - **Hall map** (`skaut-dance-events/hall-map`): choose the event in the block

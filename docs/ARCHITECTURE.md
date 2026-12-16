@@ -324,3 +324,7 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 ## Load tests (ADR-0041)
 
 - `tests/Load/` runs parallel workers against MySQL in the CI job `load`; report in `docs/performance/LOAD-2026-12.md`.
+
+## Packaging and release (ADR-0042)
+
+- `bin/package.sh` builds `dist/skaut-dance-events.zip`; CI jobs `package`, `plugin-check` (on the ZIP) and `smoke` (`tests/Smoke/`, single site and multisite install); `release.yml` attaches the ZIP to a GitHub Release on `v*` tags.

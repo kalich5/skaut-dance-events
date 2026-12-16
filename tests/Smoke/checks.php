@@ -13,7 +13,7 @@ use SkautDance\Events\Infrastructure\Rest\Rest_Api;
 
 $skaut_dance_events_failures = array();
 $skaut_dance_events_check    = static function ( bool $ok, string $label ) use ( &$skaut_dance_events_failures ): void {
-	echo ( $ok ? 'ok   ' : 'FAIL ' ), $label, "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CLI output.
+	echo ( $ok ? 'ok   ' : '::error title=Smoke check::FAIL ' ), $label, "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CLI output.
 
 	if ( ! $ok ) {
 		$skaut_dance_events_failures[] = $label;

@@ -3,6 +3,8 @@
 # Usage: tests/Smoke/smoke.sh <zip> <wordpress-version> [multisite]
 # Needs: wp (WP-CLI) on PATH, MySQL on 127.0.0.1 with user root and no password.
 set -euo pipefail
+# Logs need a GitHub sign-in; annotations do not.
+trap 'echo "::error title=Smoke::line $LINENO failed: $BASH_COMMAND"' ERR
 
 zip="$(realpath "$1")"
 version="$2"
@@ -38,8 +40,8 @@ fi
 
 wp plugin uninstall skaut-dance-events
 
-if [ -f debug.log ] && grep -i "skaut-dance-events" debug.log; then
-	echo "PHP notices from the plugin, see above." >&2
+if [ -f debug.log ] && grep -qi "skaut-dance-events" debug.log; then
+	grep -i "skaut-dance-events" debug.log | head -5 | sed 's/^/::error title=Smoke debug log::/'
 	exit 1
 fi
 
