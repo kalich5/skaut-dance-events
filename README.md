@@ -36,6 +36,7 @@ release package must include).
 - Check-in at the door on a phone, one check-in per paid ticket (ADR-0035).
 - Accessible public map and checkout: keyboard, screen readers, WCAG 2.2 AA (ADR-0036).
 - Phone friendly: cart bar and card layout of tables on small screens (ADR-0037). There are no shortcodes.
+- GDPR: anonymize an order or a whole event, WordPress personal data export and erasure (ADR-0039).
 - Templates can be overridden by copying `templates/<name>.php` to
   `<your theme>/skaut-dance-events/<name>.php`; the variables are listed in
   each template. Colours follow the theme (`--sde-*` custom properties on

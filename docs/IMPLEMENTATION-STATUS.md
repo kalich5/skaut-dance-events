@@ -32,8 +32,8 @@
 | 27 | DONE | JS (axe-core) + integration in CI | WCAG 2.2 AA for the public part and check-in: roving tabindex map, first-error focus, expiry announcement, named check-in buttons (ADR-0036) |
 | 28 | DONE | JS (jsdom) + integration in CI, manual check at 375 px | Cart bar on phones, ticket tables as cards on narrow screens, stacked payment details (ADR-0037) |
 | 29 | DONE | integration (capability matrix, hostile input) in CI | Security audit: no critical/high; fixed standing oversell race, links in emails, POST-only actions, ticket type capability; open items in `docs/security/AUDIT-2026-12.md` (ADR-0038) |
-| 30 | READY | — | Needs detailing and approval |
-| 31 | BLOCKED | — | — |
+| 30 | DONE | integration in CI | Anonymization per order and event (typed confirmation, refused with a payment in review), WordPress personal data exporter and eraser, privacy policy text (ADR-0039) |
+| 31 | READY | — | Needs detailing and approval |
 | 32 | BLOCKED | — | — |
 | 33 | BLOCKED | — | — |
 | 34 | BLOCKED | — | — |

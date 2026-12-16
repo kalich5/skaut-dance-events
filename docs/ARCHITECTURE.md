@@ -312,3 +312,7 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 ## Security audit (ADR-0038)
 
 - Report in `docs/security/AUDIT-2026-12.md`; capability matrix test in `tests/Integration/Capability_Matrix_Test.php`.
+
+## Privacy (ADR-0039)
+
+- `Infrastructure\Persistence\Wpdb_Order_Anonymizer`; `Admin\Privacy_Actions` (forms on the order detail and Overview); `Admin\Privacy_Tools` (WordPress exporter, eraser, policy text).
