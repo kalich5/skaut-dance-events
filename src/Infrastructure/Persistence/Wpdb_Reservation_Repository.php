@@ -230,13 +230,19 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 	public function delete_expired( DateTimeImmutable $now ): int {
 		$time         = $this->utc( $now );
 		$reservations = $this->table( 'reservations' );
+		$deleted      = 0;
 
-		$this->query( $this->wpdb->prepare( 'DELETE FROM %i WHERE expires_at <= %s', $this->table( 'seat_holds' ), $time ) );
-		$this->query( $this->wpdb->prepare( 'DELETE i FROM %i i JOIN %i r ON r.id = i.reservation_id WHERE r.expires_at <= %s', $this->table( 'reservation_items' ), $reservations, $time ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
-		$deleted = $this->wpdb->query( (string) $this->wpdb->prepare( 'DELETE FROM %i WHERE expires_at <= %s', $reservations, $time ) );
+		// One transaction: a checkout must not see a reservation whose items are already gone (load test, ADR-0041).
+		$this->transaction->run(
+			function () use ( $time, $reservations, &$deleted ): void {
+				$this->query( $this->wpdb->prepare( 'DELETE FROM %i WHERE expires_at <= %s', $this->table( 'seat_holds' ), $time ) );
+				$this->query( $this->wpdb->prepare( 'DELETE i FROM %i i JOIN %i r ON r.id = i.reservation_id WHERE r.expires_at <= %s', $this->table( 'reservation_items' ), $reservations, $time ) );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+				$deleted = (int) $this->wpdb->query( (string) $this->wpdb->prepare( 'DELETE FROM %i WHERE expires_at <= %s', $reservations, $time ) );
+			}
+		);
 
-		return is_int( $deleted ) ? $deleted : 0;
+		return $deleted;
 	}
 
 	/**

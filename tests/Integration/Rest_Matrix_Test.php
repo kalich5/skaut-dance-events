@@ -99,6 +99,10 @@ final class Rest_Matrix_Test extends WP_UnitTestCase {
 					$request->set_param( 'customer', array() );
 				}
 
+				if ( str_ends_with( $path, '/items' ) ) {
+					$request->set_param( 'seat', 't1:1' );
+				}
+
 				$this->assertSame( 404, rest_get_server()->dispatch( $request )->get_status(), $key . ( '' === $token ? ' without a token' : ' with an unknown token' ) );
 			}
 		}
