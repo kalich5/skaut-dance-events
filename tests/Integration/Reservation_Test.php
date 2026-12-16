@@ -64,6 +64,7 @@ use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
 use SkautDance\Events\Tests\Unit\Hall\Hall_Layout_Test;
 use SkautDance\Events\Tests\Unit\Ticket\Ticket_Type_Test;
 use Throwable;
+use WP_Block_Supports;
 use WP_REST_Request;
 use WP_UnitTestCase;
 use WPDieException;
@@ -763,7 +764,13 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$this->service->add_seat( $token, 't2:1' );
 		$order = $this->checkout->checkout( $token, new Customer( 'Jana', 'Nováková', 'jana@example.org', '+420 777 123 456' ), array( 't2:1' => '<b>Eva</b>' ), true );
 		$link  = Order_Link::tokens()->create( get_current_blog_id(), $order->id, (string) $order->variable_symbol );
-		$show  = function ( string $value ) use ( $block ): string {
+		$addr  = $_SERVER['REMOTE_ADDR'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Restored as is.
+		// The block supports read the block being rendered.
+		WP_Block_Supports::$block_to_render = array(
+			'blockName' => 'skaut-dance-events/order',
+			'attrs'     => array(),
+		);
+		$show                               = function ( string $value ) use ( $block ): string {
 			$_GET[ Order_Link::PARAM ] = $value; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Test request.
 			$html                      = $block->render();
 			$_GET                      = array();
@@ -809,12 +816,13 @@ final class Reservation_Test extends WP_UnitTestCase {
 		}
 
 		$this->assertStringNotContainsString( (string) $order->variable_symbol, $show( $link ), 'Blocked after too many wrong links.' );
-		unset( $_SERVER['REMOTE_ADDR'] );
+		$_SERVER['REMOTE_ADDR'] = $addr;
 
 		$late = new Order_Block( dirname( __DIR__, 2 ) . '/skaut-dance-events.php', $query, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), new Fixed_Clock( new DateTimeImmutable( '2030-01-01 00:00 UTC' ) ) );
 		$_GET = array( Order_Link::PARAM => $link ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Test request.
 		$this->assertStringNotContainsString( (string) $order->variable_symbol, $late->render(), 'The link expires after the event.' );
-		$_GET = array();
+		$_GET                               = array();
+		WP_Block_Supports::$block_to_render = null;
 	}
 
 	/**
