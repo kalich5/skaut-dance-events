@@ -107,16 +107,17 @@ final class Wpdb_Order_Repository implements Order_Repository {
 	/**
 	 * Saves a status change with its history row in one transaction; a cancelled order releases its seats.
 	 *
-	 * @param Order             $order  The order as loaded.
-	 * @param Order_Change      $change The change.
-	 * @param DateTimeImmutable $now    The current time.
+	 * @param Order                   $order  The order as loaded.
+	 * @param Order_Change            $change The change.
+	 * @param DateTimeImmutable       $now    The current time.
+	 * @param (callable(): void)|null $within More statements in the same transaction.
 	 *
 	 * The helpers throw Concurrent_Modification when the version is stale and RuntimeException when a
 	 * statement fails; the transaction rolls everything back.
 	 */
-	public function change( Order $order, Order_Change $change, DateTimeImmutable $now ): void {
+	public function change( Order $order, Order_Change $change, DateTimeImmutable $now, ?callable $within = null ): void {
 		$this->transaction->run(
-			function () use ( $order, $change, $now ): void {
+			function () use ( $order, $change, $now, $within ): void {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
 				$updated = $this->wpdb->query( $this->wpdb->prepare( 'UPDATE %i SET status = %s, due_at = %s, version = version + 1 WHERE id = %d AND version = %d', $this->table( 'orders' ), $change->target->value, $this->utc( $change->due_at ), $order->id, $order->version ) ?? '' );
 
@@ -137,6 +138,10 @@ final class Wpdb_Order_Repository implements Order_Repository {
 					if ( false === $this->wpdb->delete( $this->table( 'sold_seats' ), array( 'order_id' => $order->id ), array( '%d' ) ) ) {
 						throw new RuntimeException( 'The seats could not be released.' );
 					}
+				}
+
+				if ( null !== $within ) {
+					$within();
 				}
 			}
 		);

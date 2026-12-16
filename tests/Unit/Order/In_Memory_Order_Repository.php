@@ -87,19 +87,24 @@ final class In_Memory_Order_Repository implements Order_Repository {
 	/**
 	 * Saves a change.
 	 *
-	 * @param Order             $order  The order.
-	 * @param Order_Change      $change The change.
-	 * @param DateTimeImmutable $now    The time.
+	 * @param Order                   $order  The order.
+	 * @param Order_Change            $change The change.
+	 * @param DateTimeImmutable       $now    The time.
+	 * @param (callable(): void)|null $within More statements in the same transaction.
 	 *
 	 * @throws Concurrent_Modification If the version is stale.
 	 */
-	public function change( Order $order, Order_Change $change, DateTimeImmutable $now ): void {
+	public function change( Order $order, Order_Change $change, DateTimeImmutable $now, ?callable $within = null ): void {
 		if ( ( $this->orders[ $order->id ] ?? null )?->version !== $order->version ) {
 			throw new Concurrent_Modification( 'Stale.' );
 		}
 
 		$this->orders[ $order->id ]    = new Order( $order->id, $order->event_id, $change->target, $change->due_at, $order->version + 1 );
 		$this->history[ $order->id ][] = $change;
+
+		if ( null !== $within ) {
+			$within();
+		}
 	}
 
 	/**

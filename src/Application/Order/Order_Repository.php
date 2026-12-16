@@ -48,13 +48,14 @@ interface Order_Repository {
 	/**
 	 * Saves a status change with its history row in one transaction; a cancelled order releases its seats.
 	 *
-	 * @param Order             $order  The order as loaded; its version must still be current.
-	 * @param Order_Change      $change The change.
-	 * @param DateTimeImmutable $now    The current time.
+	 * @param Order                   $order  The order as loaded; its version must still be current.
+	 * @param Order_Change            $change The change.
+	 * @param DateTimeImmutable       $now    The current time.
+	 * @param (callable(): void)|null $within More plain statements in the same transaction, e.g. linking payments.
 	 *
 	 * @throws Concurrent_Modification If the order changed since it was loaded.
 	 */
-	public function change( Order $order, Order_Change $change, DateTimeImmutable $now ): void;
+	public function change( Order $order, Order_Change $change, DateTimeImmutable $now, ?callable $within = null ): void;
 
 	/**
 	 * Unpaid orders the expiry job must move: Pending Payment past the deadline, and Overdue past the grace

@@ -59,6 +59,7 @@ final class Migrations {
 				new Migration_0007_Order_History(),
 				new Migration_0008_Emails(),
 				new Migration_0009_Payments(),
+				new Migration_0010_Payment_Review(),
 			)
 		);
 	}

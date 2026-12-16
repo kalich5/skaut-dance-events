@@ -32,6 +32,7 @@ use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Order\Checkout_Service;
 use SkautDance\Events\Application\Order\Order_Service;
 use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
+use SkautDance\Events\Application\Payment\Payment_Matcher;
 use SkautDance\Events\Application\Payment\Statement_Parser;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
@@ -98,7 +99,7 @@ final class Plugin_Test extends TestCase {
 		$event_hall   = new Event_Hall_Actions( new Event_Hall_Service( $events, $halls, $event_halls, $clock ) );
 		$ticket_types = new Ticket_Type_Actions( new Ticket_Type_Service( $events, $tickets, $event_halls, $clock ) );
 		$editor       = new Hall_Editor_Assets( self::FILE );
-		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions, $event_hall, $ticket_types, $editor, new Payment_Actions( new Statement_Parser(), $bank, $clock ) );
+		$admin        = new Admin_Hooks( $menu, $settings, $notice, $actions, $hall_actions, $event_hall, $ticket_types, $editor, new Payment_Actions( new Statement_Parser(), $bank, $clock, new Payment_Matcher( $bank, new In_Memory_Order_Repository(), $clock ) ) );
 		$rest         = new Hall_Layout_Controller( $hall_service );
 		$reservations = new Fake_Reservation_Repository();
 		$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock, $reservations );
@@ -236,6 +237,6 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $ticket_types, 'handle_delete' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::DELETE ][0]['callback'] );
 		$this->assertSame( array( $ticket_types, 'handle_assign' ), $hooks->actions[ 'admin_post_' . Ticket_Type_Actions::ASSIGN ][0]['callback'] );
 
-		$this->assertCount( 32, $hooks->actions, 'No other hooks are registered.' );
+		$this->assertCount( 34, $hooks->actions, 'No other hooks are registered.' );
 	}
 }

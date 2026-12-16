@@ -36,6 +36,7 @@ use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Order\Checkout_Service;
 use SkautDance\Events\Application\Order\Order_Service;
 use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
+use SkautDance\Events\Application\Payment\Payment_Matcher;
 use SkautDance\Events\Application\Payment\Statement_Parser;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
@@ -115,7 +116,7 @@ require_once __DIR__ . '/autoload.php';
 			new Event_Hall_Actions( new Event_Hall_Service( $events, $halls, $event_halls, $clock ) ),
 			new Ticket_Type_Actions( new Ticket_Type_Service( $events, $tickets, $event_halls, $clock ) ),
 			new Hall_Editor_Assets( __FILE__ ),
-			new Payment_Actions( new Statement_Parser(), $bank, $clock )
+			new Payment_Actions( new Statement_Parser(), $bank, $clock, new Payment_Matcher( $bank, $orders, $clock ) )
 		),
 		new Hall_Layout_Controller( $hall_service ),
 		new Hall_Map_Block( __FILE__, $public_map, $events ),

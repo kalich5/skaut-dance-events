@@ -11,6 +11,7 @@ namespace SkautDance\Events\Tests\Integration;
 
 use ArrayObject;
 use DateTimeImmutable;
+use SkautDance\Events\Admin\Payment_Actions;
 use SkautDance\Events\Application\Concurrent_Modification;
 use SkautDance\Events\Application\Email\Email_Type;
 use SkautDance\Events\Application\Event\Event_Service;
@@ -21,12 +22,17 @@ use SkautDance\Events\Application\Not_Found;
 use SkautDance\Events\Application\Order\Checkout_Service;
 use SkautDance\Events\Application\Order\Order_Service;
 use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
+use SkautDance\Events\Application\Payment\Payment_Matcher;
+use SkautDance\Events\Application\Payment\Statement_Mapping;
+use SkautDance\Events\Application\Payment\Statement_Parser;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Reservation\Seat_Taken;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
 use SkautDance\Events\Domain\Event\Event_Id;
 use SkautDance\Events\Domain\Event\Event_Status;
 use SkautDance\Events\Domain\Hall\Hall_Layout;
+use SkautDance\Events\Domain\Money\Currency;
+use SkautDance\Events\Domain\Money\Money;
 use SkautDance\Events\Domain\Order\Customer;
 use SkautDance\Events\Domain\Order\Invalid_Order;
 use SkautDance\Events\Domain\Reservation\Invalid_Reservation;
@@ -37,6 +43,7 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Hall_Template_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Repository;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
@@ -46,6 +53,7 @@ use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
 use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
+use SkautDance\Events\Lifecycle\Role_Installer;
 use SkautDance\Events\Tests\Unit\Event\Event_Test;
 use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
 use SkautDance\Events\Tests\Unit\Hall\Hall_Layout_Test;
@@ -53,6 +61,7 @@ use SkautDance\Events\Tests\Unit\Ticket\Ticket_Type_Test;
 use Throwable;
 use WP_REST_Request;
 use WP_UnitTestCase;
+use WPDieException;
 
 /**
  * Tests reservations against the database: holds, whole tables, limits, expiry, tokens and the REST controller.
@@ -72,6 +81,9 @@ use WP_UnitTestCase;
  * @covers \SkautDance\Events\Application\Order\Order_Service
  * @covers \SkautDance\Events\Infrastructure\Database\Migration_0008_Emails
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue
+ * @covers \SkautDance\Events\Application\Payment\Payment_Matcher
+ * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository
+ * @covers \SkautDance\Events\Admin\Payment_Actions
  * @covers \SkautDance\Events\Infrastructure\WordPress\Email_Sender
  * @covers \SkautDance\Events\Infrastructure\WordPress\Email_Templates
  */
@@ -572,6 +584,61 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( (string) $second->variable_symbol, $sent[ count( $sent ) - 1 ]['message'] ?? '' );
 		$this->assertSame( array( 'order_created', 'payment_reminder', 'cancelled' ), $wpdb->get_col( $wpdb->prepare( 'SELECT type FROM %i WHERE order_id = %d ORDER BY id', $queue, $second->id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE last_error LIKE %s', $queue, '%@%' ) ), 'No addresses in the log.' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * Tests payment matching on real orders: an exact payment pays the order and queues the paid email, a late
+	 * payment is flagged, two partial payments add up, a manual action needs the capability and a nonce.
+	 */
+	public function test_payment_matching(): void {
+		global $wpdb;
+
+		$orders   = new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction(), $this->emails );
+		$payments = new Wpdb_Payment_Repository( $wpdb, new Savepoint_Transaction() );
+		$matcher  = new Payment_Matcher( $payments, $orders, $this->clock );
+		$placed   = array();
+
+		foreach ( array( 't2:1', 't2:2', 't2:3' ) as $seat ) {
+			$token = $this->new_token();
+			$this->service->add_seat( $token, $seat );
+			$placed[] = $this->checkout->checkout( $token, $this->customer(), array(), true );
+		}
+
+		( new Order_Service( $orders, $this->clock ) )->cancel( $placed[1]->id, 1, 1 );
+		$total = $placed[0]->total->to_decimal();
+		$half  = Money::from_decimal( $total, Currency::czk() )->minor_amount();
+		$first = intdiv( $half, 2 );
+		$csv   = "Datum;Objem;VS;ID pohybu\n16.12.2026;{$total};{$placed[0]->variable_symbol};a\n16.12.2026;{$total};{$placed[1]->variable_symbol};b\n"
+			. '16.12.2026;' . number_format( $first / 100, 2, ',', '' ) . ";{$placed[2]->variable_symbol};c\n16.12.2026;" . number_format( ( $half - $first ) / 100, 2, ',', '' ) . ";{$placed[2]->variable_symbol};d\n16.12.2026;1;999;e\n";
+		$payments->import( 'x.csv', 'fio', 1, ( new Statement_Parser() )->parse( $csv, Statement_Mapping::fio() ), $this->clock->now() );
+
+		$this->assertSame( 2, $matcher->match_pending() );
+		$this->assertSame(
+			array( 'paid', 'cancelled', 'paid' ),
+			array_map( fn ( $order ): string => (string) $orders->find( $order->id )?->status->value, $placed )
+		);
+		$this->assertSame( array( 'matched', 'needs_review', 'matched', 'matched', 'needs_review' ), $wpdb->get_col( $wpdb->prepare( 'SELECT status FROM %i ORDER BY bank_tx_id', $wpdb->prefix . 'sd_payments' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( '1', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE order_id = %d AND type = %s', $wpdb->prefix . 'sd_email_queue', $placed[0]->id, 'paid' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		// Manual: resolve the late payment through the admin handler.
+		( new Role_Installer() )->provision();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_payment_manager' ) ) );
+		$late    = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE bank_tx_id = %s', $wpdb->prefix . 'sd_payments', 'b' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$actions = new Payment_Actions( new Statement_Parser(), $payments, $this->clock, $matcher );
+		$url     = $actions->review(
+			array(
+				'_wpnonce' => wp_create_nonce( Payment_Actions::REVIEW ),
+				'payment'  => (string) $late,
+				'decision' => 'resolve',
+				'note'     => 'Returned <b>by bank</b>',
+			)
+		);
+		$this->assertStringContainsString( 'message=reviewed', $url );
+		$this->assertSame( array( 'resolved', 'late', 'Returned by bank' ), array_values( (array) $wpdb->get_row( $wpdb->prepare( 'SELECT status, review_reason, note FROM %i WHERE id = %d', $wpdb->prefix . 'sd_payments', $late ), ARRAY_A ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_viewer' ) ) );
+		$this->expectException( WPDieException::class );
+		$actions->match( array( '_wpnonce' => wp_create_nonce( Payment_Actions::MATCH ) ) );
 	}
 
 	/**

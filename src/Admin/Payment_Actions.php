@@ -13,8 +13,12 @@ use DateTimeImmutable;
 use DateTimeZone;
 use SkautDance\Events\Application\Capability;
 use SkautDance\Events\Application\Clock;
+use SkautDance\Events\Application\Concurrent_Modification;
+use SkautDance\Events\Application\Not_Found;
+use SkautDance\Events\Application\Payment\Invalid_Payment_Action;
 use SkautDance\Events\Application\Payment\Invalid_Statement;
 use SkautDance\Events\Application\Payment\Parsed_Statement;
+use SkautDance\Events\Application\Payment\Payment_Matcher;
 use SkautDance\Events\Application\Payment\Statement_Mapping;
 use SkautDance\Events\Application\Payment\Statement_Parser;
 use SkautDance\Events\Domain\Money\Currency;
@@ -31,6 +35,8 @@ final class Payment_Actions {
 	public const UPLOAD  = 'skaut_dance_events_upload_statement';
 	public const CONFIRM = 'skaut_dance_events_import_statement';
 	public const MAPPING = 'skaut_dance_events_save_import_mapping';
+	public const MATCH   = 'skaut_dance_events_match_payments';
+	public const REVIEW  = 'skaut_dance_events_review_payment';
 
 	/**
 	 * The saved column mapping of the generic import.
@@ -53,11 +59,13 @@ final class Payment_Actions {
 	 * @param Statement_Parser        $parser   The CSV parser.
 	 * @param Wpdb_Payment_Repository $payments The payments of the current site.
 	 * @param Clock                   $clock    The clock.
+	 * @param Payment_Matcher         $matcher  Applies payments to orders.
 	 */
 	public function __construct(
 		private readonly Statement_Parser $parser,
 		private readonly Wpdb_Payment_Repository $payments,
-		private readonly Clock $clock
+		private readonly Clock $clock,
+		private readonly Payment_Matcher $matcher
 	) {}
 
 	/**
@@ -119,6 +127,20 @@ final class Payment_Actions {
 	 */
 	public function handle_mapping(): void {
 		$this->redirect( $this->save_mapping( $this->request() ) );
+	}
+
+	/**
+	 * Handles the match button (`admin_post_*`).
+	 */
+	public function handle_match(): void {
+		$this->redirect( $this->match( $this->request() ) );
+	}
+
+	/**
+	 * Handles the review form (`admin_post_*`).
+	 */
+	public function handle_review(): void {
+		$this->redirect( $this->review( $this->request() ) );
 	}
 
 	/**
@@ -220,8 +242,64 @@ final class Payment_Actions {
 				'message'   => 'imported',
 				'imported'  => $result['imported'],
 				'duplicate' => $result['duplicate'],
+				'paid'      => $this->matcher->match_pending(),
 			)
 		);
+	}
+
+	/**
+	 * Tries the payments without an order again.
+	 *
+	 * @param array<mixed> $input The request.
+	 *
+	 * @return string The URL to redirect to.
+	 */
+	public function match( array $input ): string {
+		$this->authorize( self::MATCH, $input );
+
+		return Payments_Screen::url(
+			array(
+				'message' => 'matched',
+				'paid'    => $this->matcher->match_pending(),
+			)
+		);
+	}
+
+	/**
+	 * Pays, links or resolves a flagged payment.
+	 *
+	 * @param array<mixed> $input The request.
+	 *
+	 * @return string The URL to redirect to.
+	 */
+	public function review( array $input ): string {
+		$this->authorize( self::REVIEW, $input );
+		$id     = absint( $this->string( $input, 'payment' ) );
+		$symbol = sanitize_text_field( $this->string( $input, 'variable_symbol' ) );
+		$note   = mb_substr( sanitize_textarea_field( $this->string( $input, 'note' ) ), 0, 500 );
+		$user   = get_current_user_id();
+
+		try {
+			match ( $this->string( $input, 'decision' ) ) {
+				'pay'     => $this->matcher->pay( $id, $symbol, $user, $note ),
+				'link'    => $this->matcher->link( $id, $symbol, $user, $note ),
+				default   => $this->matcher->resolve( $id, $user, $note ),
+			};
+		} catch ( Invalid_Payment_Action $exception ) {
+			return Payments_Screen::url(
+				array(
+					'action'  => 'review',
+					'payment' => $id,
+					'error'   => $exception->error_code,
+				)
+			);
+		} catch ( Concurrent_Modification ) {
+			return Payments_Screen::url( array( 'error' => 'conflict' ) );
+		} catch ( Not_Found ) {
+			return Payments_Screen::url( array( 'error' => 'not_found' ) );
+		}
+
+		return Payments_Screen::url( array( 'message' => 'reviewed' ) );
 	}
 
 	/**

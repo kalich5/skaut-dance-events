@@ -67,6 +67,8 @@ final class Admin_Hooks {
 		$hooks->add_action( 'admin_post_' . Payment_Actions::UPLOAD, array( $this->payments, 'handle_upload' ) );
 		$hooks->add_action( 'admin_post_' . Payment_Actions::CONFIRM, array( $this->payments, 'handle_confirm' ) );
 		$hooks->add_action( 'admin_post_' . Payment_Actions::MAPPING, array( $this->payments, 'handle_mapping' ) );
+		$hooks->add_action( 'admin_post_' . Payment_Actions::MATCH, array( $this->payments, 'handle_match' ) );
+		$hooks->add_action( 'admin_post_' . Payment_Actions::REVIEW, array( $this->payments, 'handle_review' ) );
 		$hooks->add_action( 'admin_enqueue_scripts', array( $this->editor, 'enqueue' ) );
 	}
 }

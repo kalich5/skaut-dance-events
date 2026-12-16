@@ -12,10 +12,13 @@ namespace SkautDance\Events\Admin;
 use DateTimeImmutable;
 use DateTimeZone;
 use SkautDance\Events\Application\Capability;
+use SkautDance\Events\Application\Payment\Payment_Matcher;
 use SkautDance\Events\Application\Payment\Statement_Mapping;
 use SkautDance\Events\Application\Payment\Statement_Parser;
+use SkautDance\Events\Application\Payment\Stored_Payment;
 use SkautDance\Events\Domain\Money\Currency;
 use SkautDance\Events\Domain\Money\Money;
+use SkautDance\Events\Domain\Order\Order_Status;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
 use SkautDance\Events\Infrastructure\WordPress\Money_Formatter;
 
@@ -81,8 +84,10 @@ final class Payments_Screen implements Screen {
 
 		if ( null !== $preview ) {
 			$this->render_preview( $preview );
+		} elseif ( 'review' === $this->query( 'action' ) && null !== $this->payments->find( absint( $this->query( 'payment' ) ) ) ) {
+			$this->render_review( absint( $this->query( 'payment' ) ) );
 		} else {
-			$this->render_notice( 'preview' === $this->query( 'action' ) ? 'expired' : $this->query( 'error' ) );
+			$this->render_notice( in_array( $this->query( 'action' ), array( 'preview', 'review' ), true ) ? ( 'preview' === $this->query( 'action' ) ? 'expired' : 'not_found' ) : $this->query( 'error' ) );
 			$this->render_upload();
 			$this->render_list();
 			$this->render_mapping();
@@ -167,44 +172,95 @@ final class Payments_Screen implements Screen {
 	}
 
 	/**
-	 * Renders the imported payments.
+	 * Renders the imported payments with the review filter and the match button.
 	 */
 	private function render_list(): void {
-		$total = $this->payments->count();
-		$page  = max( 1, absint( $this->query( 'paged' ) ) );
+		$review = 'needs_review' === $this->query( 'status' );
+		$total  = $this->payments->count( $review );
+		$page   = max( 1, absint( $this->query( 'paged' ) ) );
 
-		printf( '<h2>%s</h2>', esc_html__( 'Imported payments', 'skaut-dance-events' ) );
+		$this->render_filter( $review );
 
 		if ( 0 === $total ) {
-			printf( '<p>%s</p>', esc_html__( 'No payments imported yet.', 'skaut-dance-events' ) );
+			printf( '<p>%s</p>', esc_html__( 'No payments.', 'skaut-dance-events' ) );
 
 			return;
 		}
 
 		echo '<table class="widefat striped"><thead><tr>';
 
-		foreach ( array( __( 'Date', 'skaut-dance-events' ), __( 'Amount', 'skaut-dance-events' ), __( 'Variable symbol', 'skaut-dance-events' ), __( 'Counter-account', 'skaut-dance-events' ), __( 'Message', 'skaut-dance-events' ), __( 'Status', 'skaut-dance-events' ) ) as $heading ) {
+		foreach ( array( __( 'Date', 'skaut-dance-events' ), __( 'Amount', 'skaut-dance-events' ), __( 'Variable symbol', 'skaut-dance-events' ), __( 'Counter-account', 'skaut-dance-events' ), __( 'Message', 'skaut-dance-events' ), __( 'Status', 'skaut-dance-events' ), __( 'Order', 'skaut-dance-events' ), '' ) as $heading ) {
 			printf( '<th scope="col">%s</th>', esc_html( $heading ) );
 		}
 
 		echo '</tr></thead><tbody>';
 
-		foreach ( $this->payments->page( $page, self::PER_PAGE ) as $row ) {
+		foreach ( $this->payments->page( $page, self::PER_PAGE, $review ) as $row ) {
+			$open = in_array( $row['status'], array( Stored_Payment::UNMATCHED, Stored_Payment::NEEDS_REVIEW ), true );
+
 			printf(
-				'<tr><td>%1$s</td><td>%2$s</td><td>%3$s</td><td>%4$s</td><td>%5$s</td><td>%6$s</td></tr>',
+				'<tr><td>%1$s</td><td>%2$s</td><td>%3$s</td><td>%4$s</td><td>%5$s</td><td>%6$s</td><td>%7$s</td><td>%8$s</td></tr>',
 				esc_html( (string) wp_date( (string) get_option( 'date_format' ), ( new DateTimeImmutable( $row['booked_on'] . ' 12:00', new DateTimeZone( 'UTC' ) ) )->getTimestamp() ) ),
 				esc_html( Money_Formatter::format( new Money( (int) $row['amount_minor'], Currency::from_code( $row['currency'] ) ) ) ),
 				esc_html( $row['variable_symbol'] ),
 				esc_html( $row['counter_account'] ),
 				esc_html( $row['message'] ),
-				esc_html( 'unmatched' === $row['status'] ? __( 'Unmatched', 'skaut-dance-events' ) : $row['status'] )
+				esc_html( self::status_label( $row['status'], $row['review_reason'] ) . ( null === $row['note'] ? '' : ' – ' . $row['note'] ) ),
+				esc_html( null === $row['order_symbol'] ? '' : $row['order_symbol'] . ' (' . self::order_status_label( (string) $row['order_status'] ) . ')' ),
+				$open ? sprintf(
+					'<a href="%s">%s</a>',
+					esc_url(
+						self::url(
+							array(
+								'action'  => 'review',
+								'payment' => $row['id'],
+							)
+						)
+					),
+					esc_html__( 'Review', 'skaut-dance-events' )
+				) : ''
 			);
 		}
 
 		echo '</tbody></table>';
+		$this->render_pages( $page, $total, $review );
+	}
+
+	/**
+	 * Renders the heading, the status filter and the match button.
+	 *
+	 * @param bool $review Whether only payments that need review are shown.
+	 */
+	private function render_filter( bool $review ): void {
+		printf( '<h2>%s</h2>', esc_html__( 'Imported payments', 'skaut-dance-events' ) );
+		printf(
+			'<ul class="subsubsub"><li><a href="%1$s"%2$s>%3$s</a> |</li> <li><a href="%4$s"%5$s>%6$s <span class="count">(%7$d)</span></a></li></ul>',
+			esc_url( self::url( array() ) ),
+			$review ? '' : ' class="current" aria-current="page"',
+			esc_html__( 'All', 'skaut-dance-events' ),
+			esc_url( self::url( array( 'status' => 'needs_review' ) ) ),
+			$review ? ' class="current" aria-current="page"' : '',
+			esc_html__( 'Needs review', 'skaut-dance-events' ),
+			absint( $this->payments->count( true ) )
+		);
+		printf( '<form method="post" action="%s" style="clear:both">', esc_url( admin_url( 'admin-post.php' ) ) );
+		printf( '<input type="hidden" name="action" value="%s">', esc_attr( Payment_Actions::MATCH ) );
+		wp_nonce_field( Payment_Actions::MATCH );
+		submit_button( __( 'Match again', 'skaut-dance-events' ), 'secondary', 'submit', false );
+		echo '</form>';
+	}
+
+	/**
+	 * Renders the page links.
+	 *
+	 * @param int  $page   The current page.
+	 * @param int  $total  The number of payments.
+	 * @param bool $review Whether only payments that need review are shown.
+	 */
+	private function render_pages( int $page, int $total, bool $review ): void {
 		$links = paginate_links(
 			array(
-				'base'    => add_query_arg( 'paged', '%#%', self::url( array() ) ),
+				'base'    => add_query_arg( 'paged', '%#%', self::url( $review ? array( 'status' => 'needs_review' ) : array() ) ),
 				'format'  => '',
 				'current' => $page,
 				'total'   => (int) ceil( $total / self::PER_PAGE ),
@@ -214,6 +270,121 @@ final class Payments_Screen implements Screen {
 		if ( is_string( $links ) ) {
 			echo '<div class="tablenav"><div class="tablenav-pages">' . wp_kses_post( $links ) . '</div></div>';
 		}
+	}
+
+	/**
+	 * Renders the actions for one payment.
+	 *
+	 * @param int $id The payment.
+	 */
+	private function render_review( int $id ): void {
+		$payment = $this->payments->find( $id );
+
+		if ( null === $payment ) {
+			return;
+		}
+
+		$this->render_review_error( $this->query( 'error' ) );
+		printf(
+			'<h2>%s</h2><p>%s</p>',
+			esc_html__( 'Review payment', 'skaut-dance-events' ),
+			esc_html( Money_Formatter::format( $payment->amount ) . ', VS ' . ( '' === $payment->variable_symbol ? '–' : $payment->variable_symbol ) . ', ' . self::status_label( $payment->status, $payment->reason ) )
+		);
+
+		if ( ! $payment->is_open() ) {
+			return;
+		}
+
+		printf( '<form method="post" action="%s">', esc_url( admin_url( 'admin-post.php' ) ) );
+		printf( '<input type="hidden" name="action" value="%s"><input type="hidden" name="payment" value="%d">', esc_attr( Payment_Actions::REVIEW ), absint( $payment->id ) );
+		wp_nonce_field( Payment_Actions::REVIEW );
+		echo '<table class="form-table" role="presentation"><tbody>';
+		printf(
+			'<tr><th scope="row"><label for="sde-review-vs">%1$s</label></th><td><input type="text" id="sde-review-vs" name="variable_symbol" value="%2$s" inputmode="numeric" maxlength="10"><p class="description">%3$s</p></td></tr>',
+			esc_html__( 'Order variable symbol', 'skaut-dance-events' ),
+			esc_attr( $payment->variable_symbol ),
+			esc_html__( 'Needed to pay or link an order.', 'skaut-dance-events' )
+		);
+		printf(
+			'<tr><th scope="row"><label for="sde-review-note">%1$s</label></th><td><textarea id="sde-review-note" name="note" class="large-text" rows="3" maxlength="500"></textarea><p class="description">%2$s</p></td></tr>',
+			esc_html__( 'Note', 'skaut-dance-events' ),
+			esc_html__( 'Required to resolve, and to pay an order when the amounts differ.', 'skaut-dance-events' )
+		);
+		echo '</tbody></table><p class="submit">';
+
+		foreach (
+			array(
+				'pay'     => __( 'Link and mark order paid', 'skaut-dance-events' ),
+				'link'    => __( 'Link without changing the order', 'skaut-dance-events' ),
+				'resolve' => __( 'Resolve with note', 'skaut-dance-events' ),
+			) as $decision => $label
+		) {
+			printf( '<button type="submit" class="button%1$s" name="decision" value="%2$s">%3$s</button> ', 'pay' === $decision ? ' button-primary' : '', esc_attr( $decision ), esc_html( $label ) );
+		}
+
+		printf( '<a class="button-link" href="%s">%s</a></p></form>', esc_url( self::url( array( 'status' => 'needs_review' ) ) ), esc_html__( 'Back', 'skaut-dance-events' ) );
+	}
+
+	/**
+	 * Renders a review error.
+	 *
+	 * @param string $error The error code, or empty.
+	 */
+	private function render_review_error( string $error ): void {
+		$text = match ( $error ) {
+			''            => '',
+			'closed'      => __( 'The payment is already matched or resolved.', 'skaut-dance-events' ),
+			'symbol'      => __( 'No order has this variable symbol.', 'skaut-dance-events' ),
+			'currency'    => __( 'The payment is in another currency than the order.', 'skaut-dance-events' ),
+			'order_state' => __( 'The order cannot be marked paid in its current state.', 'skaut-dance-events' ),
+			'note'        => __( 'Enter a note.', 'skaut-dance-events' ),
+			default       => __( 'Choose an action.', 'skaut-dance-events' ),
+		};
+
+		if ( '' !== $text ) {
+			printf( '<div class="notice notice-error" role="alert"><p>%s</p></div>', esc_html( $text ) );
+		}
+	}
+
+	/**
+	 * The translated status of a payment.
+	 *
+	 * @param string      $status The status.
+	 * @param string|null $reason The review reason.
+	 */
+	private static function status_label( string $status, ?string $reason ): string {
+		if ( Stored_Payment::NEEDS_REVIEW === $status ) {
+			return match ( $reason ) {
+				Payment_Matcher::UNKNOWN_SYMBOL => __( 'Needs review: unknown variable symbol', 'skaut-dance-events' ),
+				Payment_Matcher::WRONG_CURRENCY => __( 'Needs review: wrong currency', 'skaut-dance-events' ),
+				Payment_Matcher::LATE           => __( 'Needs review: order cancelled', 'skaut-dance-events' ),
+				Payment_Matcher::DUPLICATE      => __( 'Needs review: order already paid', 'skaut-dance-events' ),
+				Payment_Matcher::PARTIAL        => __( 'Needs review: partial payment', 'skaut-dance-events' ),
+				Payment_Matcher::OVERPAID       => __( 'Needs review: overpayment', 'skaut-dance-events' ),
+				default                         => __( 'Needs review', 'skaut-dance-events' ),
+			};
+		}
+
+		return match ( $status ) {
+			Stored_Payment::MATCHED  => __( 'Matched', 'skaut-dance-events' ),
+			Stored_Payment::RESOLVED => __( 'Resolved', 'skaut-dance-events' ),
+			default                  => __( 'Unmatched', 'skaut-dance-events' ),
+		};
+	}
+
+	/**
+	 * The translated status of an order.
+	 *
+	 * @param string $status The status.
+	 */
+	private static function order_status_label( string $status ): string {
+		return match ( Order_Status::tryFrom( $status ) ) {
+			Order_Status::Pending_Payment => __( 'pending payment', 'skaut-dance-events' ),
+			Order_Status::Overdue         => __( 'overdue', 'skaut-dance-events' ),
+			Order_Status::Paid            => __( 'paid', 'skaut-dance-events' ),
+			Order_Status::Cancelled       => __( 'cancelled', 'skaut-dance-events' ),
+			default                       => $status,
+		};
 	}
 
 	/**
@@ -259,6 +430,8 @@ final class Payments_Screen implements Screen {
 				'too_many_rows' => __( 'The statement has too many rows. Export a shorter period.', 'skaut-dance-events' ),
 				'mapping'       => __( 'Set the column mapping first.', 'skaut-dance-events' ),
 				'expired'       => __( 'The preview has expired. Upload the file again.', 'skaut-dance-events' ),
+				'conflict'      => __( 'The payment or order was changed meanwhile. Try again.', 'skaut-dance-events' ),
+				'not_found'     => __( 'The payment does not exist.', 'skaut-dance-events' ),
 				default         => __( 'The file could not be uploaded.', 'skaut-dance-events' ),
 			};
 			printf( '<div class="notice notice-error" role="alert"><p>%s</p></div>', esc_html( $text ) );
@@ -270,11 +443,17 @@ final class Payments_Screen implements Screen {
 
 		if ( 'imported' === $message ) {
 			$text = sprintf(
-				/* translators: 1: number of imported payments, 2: number of payments that were already imported */
-				__( 'Imported %1$d payments, %2$d were already imported.', 'skaut-dance-events' ),
+				/* translators: 1: number of imported payments, 2: number of payments that were already imported, 3: number of orders paid */
+				__( 'Imported %1$d payments, %2$d were already imported. %3$d orders paid.', 'skaut-dance-events' ),
 				absint( $this->query( 'imported' ) ),
-				absint( $this->query( 'duplicate' ) )
+				absint( $this->query( 'duplicate' ) ),
+				absint( $this->query( 'paid' ) )
 			);
+		} elseif ( 'matched' === $message ) {
+			/* translators: %d: number of orders paid */
+			$text = sprintf( __( 'Matching done. %d orders paid.', 'skaut-dance-events' ), absint( $this->query( 'paid' ) ) );
+		} elseif ( 'reviewed' === $message ) {
+			$text = __( 'Payment updated.', 'skaut-dance-events' );
 		} elseif ( 'mapping_saved' === $message ) {
 			$text = __( 'Column mapping saved.', 'skaut-dance-events' );
 		} else {

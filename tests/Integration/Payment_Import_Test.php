@@ -12,10 +12,12 @@ namespace SkautDance\Events\Tests\Integration;
 use DateTimeImmutable;
 use SkautDance\Events\Admin\Payment_Actions;
 use SkautDance\Events\Admin\Payments_Screen;
+use SkautDance\Events\Application\Payment\Payment_Matcher;
 use SkautDance\Events\Application\Payment\Statement_Mapping;
 use SkautDance\Events\Application\Payment\Statement_Parser;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -65,7 +67,7 @@ final class Payment_Import_Test extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_payment_manager' ) ) );
 
 		$this->payments = new Wpdb_Payment_Repository( $wpdb, new Savepoint_Transaction() );
-		$this->actions  = new Payment_Actions( new Statement_Parser(), $this->payments, new WordPress_Clock() );
+		$this->actions  = new Payment_Actions( new Statement_Parser(), $this->payments, new WordPress_Clock(), new Payment_Matcher( $this->payments, new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction() ), new WordPress_Clock() ) );
 	}
 
 	/**
