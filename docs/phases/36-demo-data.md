@@ -3,6 +3,37 @@
 ## Objective
 Create safe demo data.
 
+## Decisions (approved)
+1. **WP-CLI only.** `wp skaut-dance-events demo create` and `wp skaut-dance-events
+   demo delete`, registered only when WP-CLI runs; no admin screen or button.
+   Works per site (`--url=` on multisite).
+2. **Full scenario**, built through the production services (so prices,
+   availability, variable symbols and transitions follow the real rules):
+   a hall template with tables and seats, an event in Sales Open with the hall
+   assigned, 2–3 ticket types (seated with a whole-table price, standing),
+   orders in every state (pending payment, overdue, paid, cancelled; one whole
+   table), imported payments (matched and one needing review), and a few
+   check-ins. Fictional names, emails `@example.org`, fixed seed so the result
+   is the same each time.
+3. **No emails leave the site.** Emails queued for demo orders are removed
+   from the queue (marked as not to be sent) before the command ends.
+4. **Marked and removable.** Names start with `[DEMO]`; the created IDs are
+   stored in the option `skaut_dance_events_demo`. `create` refuses when a demo
+   exists; `delete` removes exactly the stored records (orders, items, sold
+   seats, payments, check-ins, email queue entries, ticket types, event hall,
+   event, hall template) in one transaction and nothing else.
+
+## Tests
+- Integration: create builds the scenario (counts per state, a review
+  payment, check-ins), sends no email, refuses a second create; delete
+  removes only demo records and leaves other events untouched; multisite:
+  demo on one site does not touch another.
+- CI smoke: run `demo create` and `demo delete` on the installed ZIP.
+
+## Deliverables
+- `src/Cli/` (command + demo builder), tests, ADR-0043-demo-data,
+  `docs/guide/cs/provoz.md` (demo section), status.
+
 ## Required Context
 Read:
 - `CLAUDE.md`

@@ -1,4 +1,4 @@
-# Phase 38 — Admin Uat
+# Phase 38 — Admin UAT
 
 ## Objective
 Perform administrator/user acceptance testing.

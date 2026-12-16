@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 35 — Documentation**
+**Phase 38 — Admin UAT**
 Status: READY (needs detailing and approval)
-File: `docs/phases/35-documentation.md`
+File: `docs/phases/38-admin-uat.md`
 
 ## Supported Platform and Compatibility
 

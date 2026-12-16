@@ -12,6 +12,9 @@ bank-transfer payment management plugin for scout dance/ball events.
 The project is intentionally implemented phase-by-phase.
 
 Architecture: `docs/ARCHITECTURE.md`. Tests and CI: `docs/TESTING.md`.
+Development: `docs/DEVELOPMENT.md`. User guides (Czech):
+`docs/guide/cs/poradatel.md` (organizers) and `docs/guide/cs/provoz.md`
+(installation and operations).
 
 The admin hall editor and the public blocks are TypeScript built with
 `@wordpress/scripts`: `npm ci && npm run build` (output in `build/`).

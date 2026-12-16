@@ -21,3 +21,4 @@
 /package-lock.json  export-ignore
 /tsconfig.json      export-ignore
 /assets             export-ignore
+/CONTRIBUTING.md    export-ignore

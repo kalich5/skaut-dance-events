@@ -328,3 +328,15 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 ## Packaging and release (ADR-0042)
 
 - `bin/package.sh` builds `dist/skaut-dance-events.zip`; CI jobs `package`, `plugin-check` (on the ZIP) and `smoke` (`tests/Smoke/`, single site and multisite install); `release.yml` attaches the ZIP to a GitHub Release on `v*` tags.
+
+## Documentation (phase 35)
+
+- Users (Czech): `docs/guide/cs/poradatel.md`, `docs/guide/cs/provoz.md`; developers: `docs/DEVELOPMENT.md` (extension points), `docs/TESTING.md`, `docs/API.md`.
+
+## Demo data (ADR-0043)
+
+- `wp skaut-dance-events demo create|delete` (`src/Cli/Demo_Command.php`, `src/Infrastructure/Demo/Demo_Data.php`): a marked scenario built through the production services; emails skipped; removal of exactly the demo records.
+
+## End-to-end tests (ADR-0044)
+
+- Playwright (`tests/E2E/`, `playwright.config.ts`) runs in the CI job `e2e` against the release ZIP with demo data.

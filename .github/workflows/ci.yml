@@ -320,3 +320,58 @@ jobs:
       - name: "Install the ZIP and check it"
         run: |
           tests/Smoke/smoke.sh skaut-dance-events.zip ${{ matrix.wordpress }} ${{ matrix.multisite }}
+
+  e2e:
+    name: "End-to-end (Playwright, ZIP on WordPress 7.0)"
+    needs: package
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8
+        ports:
+          - 3306:3306
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        options: >-
+          --health-cmd="mysqladmin ping" --health-interval=10s
+          --health-timeout=5s --health-retries=5
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Setup PHP"
+        uses: shivammathur/setup-php@2.40.0
+        with:
+          php-version: "8.3"
+          coverage: none
+          tools: wp-cli
+
+      - name: "Setup Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+
+      - name: "Install npm dependencies and Chromium"
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: "Download the plugin ZIP"
+        uses: actions/download-artifact@v8
+        with:
+          name: skaut-dance-events
+
+      - name: "Install the ZIP with demo data and serve it"
+        run: tests/E2E/setup.sh skaut-dance-events.zip 7.0
+
+      - name: "Run the end-to-end tests"
+        run: npm run test:e2e
+
+      - name: "Upload screenshots and traces"
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: test-results/
+          retention-days: 3

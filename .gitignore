@@ -24,3 +24,5 @@ clover.xml
 *.swp
 .DS_Store
 Thumbs.db
+test-results/
+playwright-report/
