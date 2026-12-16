@@ -18,6 +18,44 @@ Also inspect relevant source code, tests and ADRs.
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
 
+## Decisions (product owner, 2026-12-16)
+- Audit by a checklist over requirement 12 plus an independent review by a
+  separate security agent; findings ranked critical / high / medium / low.
+- Fix critical and high findings in this phase, with tests; medium and low
+  go into the report and are fixed when small.
+- New automated tests: capability matrix and hostile input.
+- Report in `docs/security/AUDIT-2026-12.md`; decisions as ADR-0038.
+- Anonymization (requirement 12, GDPR) stays in phase 30.
+
+## Detailed Scope
+Checklist, for every entry point (admin-post actions, admin screens, REST
+routes, blocks, cron, CSV import, exports, emails, uninstall):
+- capability check and the right capability per the matrix (ADR-0013);
+- nonce bound to the action and object; PRG;
+- REST `permission_callback`, argument schemas, no data of other
+  reservations/orders (IDOR), guest token checks (`hash_equals`);
+- prepared SQL, `%i` for tables, `esc_like` for LIKE, no interpolation;
+- sanitizing input, escaping output (HTML, attributes, URLs, emails, CSV);
+- race conditions: seat holds, whole tables, check-in, payment matching,
+  variable symbols;
+- rate limiting of public routes and the order page;
+- CSV import (size, encoding, formula and delimiter handling) and exports;
+- secrets: HMAC keys, tokens never logged or put into URLs beyond the
+  order link; no personal data in REST responses beyond the owner;
+- Multisite isolation of every table, option and cron.
+
+## Tests
+- Integration: capability matrix — each admin action, export and protected
+  REST route refuses each role without the capability and allows one with
+  it.
+- Integration: hostile input — script in event/type/attendee names is
+  escaped in the block, order page, admin lists and emails; SQL wildcards
+  in searches; formula cells in CSV exports; another visitor's reservation
+  item or order ID is refused.
+
+## Out of scope here
+Anonymization and retention (phase 30); penetration testing of a live site.
+
 ## Implementation Rules
 - Follow the established architecture.
 - Keep business logic testable.
