@@ -19,6 +19,45 @@ Also inspect relevant source code, tests and ADRs.
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
 
+## Decisions (product owner, 2026-12-16)
+- Admin side only. The guest order page (secret link in emails, order and
+  payment details with QR, attendee names) follows as its own step right
+  after this phase.
+- Admin actions: cancel, extend the deadline, mark paid manually (note
+  required, e.g. cash), edit buyer contact and attendee names, resend the
+  order email.
+- Anonymization stays in phase 30 (GDPR review).
+- To be recorded as ADR-0030.
+
+## Detailed Scope
+**Orders screen** (`sd_manage_orders`):
+- list (`WP_List_Table`): VS, buyer, event, total, status, due date, created;
+  filters by event and status, search by VS, name or email, paging;
+- detail: buyer contact, items (ticket type, seat or table, price, attendee
+  name), total, due date, status, linked payments (ADR-0029), order history
+  (ADR-0025) and the emails sent (type, status, attempts, time; ADR-0027).
+
+**Actions** (admin-post, capability + nonce + order version, PRG):
+- cancel (any unpaid or paid order; note optional; seats released, email);
+- extend the deadline (date in the future; Overdue → Pending Payment);
+- mark paid manually (Pending Payment or Overdue; note required);
+- edit contact (first and last name, email, phone; same validation as
+  checkout) and attendee names (optional, max 100 chars); a history note
+  records who changed it, without the old values;
+- resend the order email: the queued `order_created` row is set back to
+  pending (attempts reset), so the queue sends it again.
+
+All changes go through `Order_Service`; contact edits bump the version.
+
+## Tests
+- Unit: service rules for contact and attendee edits, manual payment note.
+- Integration: list filters and search, detail escaping, each action with
+  capability, nonce and stale version, resend, multisite isolation.
+
+## Out of scope here
+Guest order page (next step), anonymization (phase 30), exports (phase 25),
+refunds.
+
 ## Implementation Rules
 - Follow the established architecture.
 - Keep business logic testable.
