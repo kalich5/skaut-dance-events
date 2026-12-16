@@ -60,44 +60,47 @@ final class Checkin_Service {
 	}
 
 	/**
-	 * Checks in the ticket of a scanned code (ADR-0046) and says how it went: `checked_in`, `duplicate`, `unpaid`,
-	 * `other_event` (a genuine code of another event) or `invalid` (no ticket of this site).
+	 * Reads a scanned order code (ADR-0047): `invalid` (no order of this site), `other_event` (a genuine code of
+	 * another event) or `order` with the order; nothing is checked in until the operator confirms.
 	 *
 	 * @param Ticket_Code $codes    The site's codes.
 	 * @param string      $code     The scanned text.
 	 * @param int         $event_id The event at this door.
-	 * @param int         $operator The user.
 	 *
-	 * @return array{result: string, item: int}
+	 * @return array{result: string, order: int}
 	 */
-	public function scan( Ticket_Code $codes, string $code, int $event_id, int $operator ): array {
-		$ticket = $codes->decode( $code );
+	public static function scan( Ticket_Code $codes, string $code, int $event_id ): array {
+		$order = $codes->decode( $code );
 
-		if ( null === $ticket ) {
+		if ( null === $order ) {
 			return array(
 				'result' => 'invalid',
-				'item'   => 0,
+				'order'  => 0,
 			);
-		}
-
-		if ( $event_id !== $ticket['event'] ) {
-			return array(
-				'result' => 'other_event',
-				'item'   => $ticket['item'],
-			);
-		}
-
-		try {
-			$this->check_in( $ticket['item'], $event_id, $operator );
-			$result = 'checked_in';
-		} catch ( Invalid_Checkin $exception ) {
-			$result = 'not_found' === $exception->error_code ? 'invalid' : $exception->error_code;
 		}
 
 		return array(
-			'result' => $result,
-			'item'   => 'invalid' === $result ? 0 : $ticket['item'],
+			'result' => $event_id === $order['event'] ? 'order' : 'other_event',
+			'order'  => $order['order'],
 		);
+	}
+
+	/**
+	 * What the door does with a scanned order: `ready` (paid, someone not in yet), `duplicate` (everyone is in),
+	 * `unpaid`, or `invalid` (no tickets at this event).
+	 *
+	 * @param list<array<string, string|null>> $tickets The order's tickets with `status` and `checked_in_at`.
+	 */
+	public static function order_result( array $tickets ): string {
+		if ( array() === $tickets ) {
+			return 'invalid';
+		}
+
+		if ( Order_Status::Paid->value !== $tickets[0]['status'] ) {
+			return 'unpaid';
+		}
+
+		return in_array( null, array_column( $tickets, 'checked_in_at' ), true ) ? 'ready' : 'duplicate';
 	}
 
 	/**

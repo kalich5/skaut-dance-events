@@ -30,7 +30,7 @@ final class Ticket_Code_Test extends TestCase {
 		$this->assertSame(
 			array(
 				'event' => 12,
-				'item'  => 345,
+				'order' => 345,
 			),
 			$codes->decode( " {$code}\n" ),
 			'A reader may add whitespace.'

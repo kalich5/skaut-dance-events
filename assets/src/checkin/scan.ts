@@ -1,18 +1,24 @@
 /**
- * Scanning tickets at the door (ADR-0046): a barcode reader types into the code field and presses Enter, or the
- * phone camera reads the QR code (`BarcodeDetector` where the browser has it, `jsqr` elsewhere, e.g. on iPhone).
- * The server decides; this script only shows its answer big, with a sound and a vibration.
+ * Scanning orders at the door (ADR-0046, ADR-0047): a barcode reader types into the code field and presses Enter,
+ * or the phone camera reads the QR code (`BarcodeDetector` where the browser has it, `jsqr` elsewhere, e.g. on
+ * iPhone). The server shows the order; the operator unticks whoever is missing and confirms.
  */
 import { __, _n, sprintf } from '@wordpress/i18n';
 import jsQR from 'jsqr';
 
 export type Tone = 'ok' | 'warn' | 'error';
 
+export interface ScanTicket {
+	id: number;
+	label: string;
+	checked_in: boolean;
+	state: string;
+}
+
 export interface ScanResult {
 	result: string;
 	message: string;
-	ticket: { holder: string; line: string; state: string } | null;
-	pending: number[];
+	order: { holder: string; line: string; tickets: ScanTicket[] } | null;
 }
 
 interface Detector {
@@ -26,7 +32,7 @@ const REPEAT = 3000;
 const INTERVAL = 250;
 
 export function tone( result: string ): Tone {
-	if ( 'checked_in' === result ) {
+	if ( 'ready' === result ) {
 		return 'ok';
 	}
 
@@ -87,11 +93,7 @@ export function setupScan( root: HTMLElement ): void {
 		return data;
 	};
 
-	const show = (
-		kind: Tone,
-		lines: string[],
-		pending: number[] = []
-	): void => {
+	const show = ( kind: Tone, lines: string[] ): void => {
 		output.replaceChildren();
 		output.className = `sde-scan__result sde-scan__result--${ kind }`;
 		lines
@@ -104,40 +106,76 @@ export function setupScan( root: HTMLElement ): void {
 				element.textContent = line;
 				output.append( element );
 			} );
+		feedback( kind );
+	};
 
-		if ( pending.length > 0 ) {
-			const more = document.createElement( 'button' );
+	const confirm = ( tickets: ScanTicket[] ): void => {
+		const list = document.createElement( 'ul' );
+		const boxes: HTMLInputElement[] = [];
+		const button = document.createElement( 'button' );
+		const label = (): void => {
+			const count = boxes.filter( ( box ) => box.checked ).length;
 
-			more.type = 'button';
-			more.className = 'button button-primary sde-scan__more';
-			more.textContent = sprintf(
+			button.disabled = 0 === count;
+			button.textContent = sprintf(
 				/* translators: %d: number of tickets */
 				_n(
-					'Check in %d more ticket of this order',
-					'Check in %d more tickets of this order',
-					pending.length,
+					'Check in %d ticket',
+					'Check in %d tickets',
+					count,
 					'skaut-dance-events'
 				),
-				pending.length
+				count
 			);
-			more.addEventListener( 'click', () => {
-				more.disabled = true;
-				post< { message: string } >( '/checkin/tickets', {
-					items: pending,
-				} )
-					.then( ( data ) => {
-						more.replaceWith( data.message );
-						feedback( 'ok' );
-					} )
-					.catch( ( error: Error ) => {
-						more.replaceWith( error.message );
-						feedback( 'error' );
-					} );
-			} );
-			output.append( more );
+		};
+
+		list.className = 'sde-scan__tickets';
+		tickets.forEach( ( ticket ) => {
+			const item = document.createElement( 'li' );
+			const text = document.createElement( 'label' );
+
+			if ( ticket.checked_in ) {
+				text.textContent = `${ ticket.label } – ${ ticket.state }`;
+			} else {
+				const box = document.createElement( 'input' );
+
+				box.type = 'checkbox';
+				box.checked = true;
+				box.value = String( ticket.id );
+				box.addEventListener( 'change', label );
+				boxes.push( box );
+				text.append( box, ` ${ ticket.label }` );
+			}
+
+			item.append( text );
+			list.append( item );
+		} );
+		output.append( list );
+
+		if ( 0 === boxes.length ) {
+			return;
 		}
 
-		feedback( kind );
+		button.type = 'button';
+		button.className = 'button button-primary sde-scan__confirm';
+		button.addEventListener( 'click', () => {
+			button.disabled = true;
+			post< { message: string } >( '/checkin/tickets', {
+				items: boxes
+					.filter( ( box ) => box.checked )
+					.map( ( box ) => Number( box.value ) ),
+			} )
+				.then( ( data ) => show( 'ok', [ data.message ] ) )
+				.catch( ( error: Error ) =>
+					show( 'error', [
+						__( 'Not checked in', 'skaut-dance-events' ),
+						error.message,
+					] )
+				)
+				.finally( () => input.focus() );
+		} );
+		label();
+		output.append( button );
 	};
 
 	const check = async ( code: string ): Promise< void > => {
@@ -158,16 +196,22 @@ export function setupScan( root: HTMLElement ): void {
 		try {
 			const data = await post< ScanResult >( '/checkin/scan', { code } );
 
-			show(
-				tone( data.result ),
-				[
-					data.message,
-					data.ticket?.holder ?? '',
-					data.ticket?.line ?? '',
-					data.ticket?.state ?? '',
-				],
-				'checked_in' === data.result ? data.pending : []
-			);
+			show( tone( data.result ), [
+				data.message,
+				data.order?.holder ?? '',
+				data.order?.line ?? '',
+			] );
+
+			if ( data.order && 'ready' === data.result ) {
+				confirm( data.order.tickets );
+			} else {
+				data.order?.tickets.forEach( ( ticket ) => {
+					const line = document.createElement( 'p' );
+
+					line.textContent = `${ ticket.label } – ${ ticket.state }`;
+					output.append( line );
+				} );
+			}
 		} catch ( error ) {
 			show( 'error', [
 				__( 'Not checked', 'skaut-dance-events' ),

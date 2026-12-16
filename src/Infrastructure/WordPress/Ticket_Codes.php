@@ -12,7 +12,7 @@ namespace SkautDance\Events\Infrastructure\WordPress;
 use SkautDance\Events\Application\Checkin\Ticket_Code;
 
 /**
- * The ticket codes of the current site (ADR-0046), keyed like the order links (ADR-0031).
+ * The order codes of the current site (ADR-0046, ADR-0047), keyed like the order links (ADR-0031).
  */
 final class Ticket_Codes {
 
@@ -24,13 +24,13 @@ final class Ticket_Codes {
 	}
 
 	/**
-	 * The QR code of a ticket as an inline SVG image.
+	 * The QR code of an order as an inline SVG image.
 	 *
 	 * @param int $event The event.
-	 * @param int $item  The ticket.
+	 * @param int $order The order.
 	 */
-	public static function svg_uri( int $event, int $item ): string {
+	public static function svg_uri( int $event, int $order ): string {
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- An inline image.
-		return 'data:image/svg+xml;base64,' . base64_encode( Qr_Code::svg( self::codec()->encode( $event, $item ) ) );
+		return 'data:image/svg+xml;base64,' . base64_encode( Qr_Code::svg( self::codec()->encode( $event, $order ) ) );
 	}
 }

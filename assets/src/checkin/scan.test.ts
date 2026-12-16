@@ -32,36 +32,51 @@ function scan( code: string ): HTMLElement {
 	return root.querySelector< HTMLElement >( '.sde-scan__result' )!;
 }
 
-describe( 'ticket scanner', () => {
+describe( 'order scanner', () => {
 	afterEach( () => vi.unstubAllGlobals() );
 
 	it( 'maps results to colours', () => {
-		expect( tone( 'checked_in' ) ).toBe( 'ok' );
+		expect( tone( 'ready' ) ).toBe( 'ok' );
 		expect( tone( 'duplicate' ) ).toBe( 'warn' );
 		expect( tone( 'unpaid' ) ).toBe( 'error' );
 		expect( tone( 'invalid' ) ).toBe( 'error' );
 	} );
 
-	it( 'checks a code in and then the rest of the order', async () => {
+	it( 'shows the order and checks in only the ticked tickets', async () => {
 		const fetch = vi
 			.fn()
 			.mockReturnValueOnce(
 				reply( {
-					result: 'checked_in',
-					message: 'Checked in',
-					ticket: {
-						holder: 'Eva',
-						line: 'Adult · t2:1',
-						state: 'Checked in at 19:00',
+					result: 'ready',
+					message: 'Paid – confirm who is here',
+					order: {
+						holder: 'Eva Malá',
+						line: 'VS 2027000012 · 3 tickets',
+						tickets: [
+							{
+								id: 7,
+								label: 'Adult · t2:1',
+								checked_in: true,
+								state: 'Checked in at 19:00 by Door',
+							},
+							{
+								id: 8,
+								label: 'Adult · t2:2',
+								checked_in: false,
+								state: 'Paid, not checked in',
+							},
+							{
+								id: 9,
+								label: 'Adult · t2:3',
+								checked_in: false,
+								state: 'Paid, not checked in',
+							},
+						],
 					},
-					pending: [ 8, 9 ],
 				} )
 			)
 			.mockReturnValueOnce(
-				reply( {
-					checked_in: 2,
-					message: '2 more tickets checked in.',
-				} )
+				reply( { checked_in: 1, message: '1 ticket checked in.' } )
 			);
 
 		vi.stubGlobal( 'fetch', fetch );
@@ -71,29 +86,39 @@ describe( 'ticket scanner', () => {
 			document.querySelector< HTMLElement >( '.sde-scan' )!.hidden
 		).toBe( false );
 
-		const result = scan( ' SDE1.5.7.x ' );
+		const result = scan( ' SDE1.5.12.x ' );
 
 		await vi.waitFor( () =>
 			expect( result.className ).toContain( 'sde-scan__result--ok' )
 		);
-		expect( result.textContent ).toContain( 'Eva' );
+		expect( result.textContent ).toContain( 'Eva Malá' );
+		expect( result.textContent ).toContain( 'Checked in at 19:00' );
 		expect( JSON.parse( fetch.mock.calls[ 0 ]![ 1 ].body ) ).toEqual( {
 			event: 5,
-			code: 'SDE1.5.7.x',
+			code: 'SDE1.5.12.x',
 		} );
 		expect( fetch.mock.calls[ 0 ]![ 1 ].headers[ 'X-WP-Nonce' ] ).toBe(
 			'n'
 		);
 
-		result.querySelector< HTMLButtonElement >( '.sde-scan__more' )!.click();
+		const boxes = result.querySelectorAll< HTMLInputElement >(
+			'input[type=checkbox]'
+		);
+		const confirm =
+			result.querySelector< HTMLButtonElement >( '.sde-scan__confirm' )!;
+
+		expect( boxes ).toHaveLength( 2 );
+		expect( confirm.textContent ).toBe( 'Check in 2 tickets' );
+		boxes[ 1 ]!.click();
+		expect( confirm.textContent ).toBe( 'Check in 1 ticket' );
+
+		confirm.click();
 		await vi.waitFor( () =>
-			expect( result.textContent ).toContain(
-				'2 more tickets checked in.'
-			)
+			expect( result.textContent ).toContain( '1 ticket checked in.' )
 		);
 		expect( JSON.parse( fetch.mock.calls[ 1 ]![ 1 ].body ) ).toEqual( {
 			event: 5,
-			items: [ 8, 9 ],
+			items: [ 8 ],
 		} );
 	} );
 
@@ -106,8 +131,18 @@ describe( 'ticket scanner', () => {
 					reply( {
 						result: 'duplicate',
 						message: 'Already checked in',
-						ticket: null,
-						pending: [ 3 ],
+						order: {
+							holder: 'Eva',
+							line: 'VS 1',
+							tickets: [
+								{
+									id: 7,
+									label: 'Adult',
+									checked_in: true,
+									state: 'Checked in at 19:00',
+								},
+							],
+						},
 					} )
 				)
 				.mockReturnValueOnce(
@@ -120,14 +155,15 @@ describe( 'ticket scanner', () => {
 		document.body.innerHTML = FIXTURE;
 		setupScan( document.querySelector< HTMLElement >( '.sde-scan' )! );
 
-		const result = scan( 'SDE1.5.7.x' );
+		const result = scan( 'SDE1.5.12.x' );
 
 		await vi.waitFor( () =>
 			expect( result.className ).toContain( 'sde-scan__result--warn' )
 		);
-		expect( result.querySelector( '.sde-scan__more' ) ).toBeNull();
+		expect( result.querySelector( '.sde-scan__confirm' ) ).toBeNull();
+		expect( result.textContent ).toContain( 'Checked in at 19:00' );
 
-		scan( 'SDE1.5.7.x' );
+		scan( 'SDE1.5.12.x' );
 		await vi.waitFor( () =>
 			expect( result.className ).toContain( 'sde-scan__result--error' )
 		);

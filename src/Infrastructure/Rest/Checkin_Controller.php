@@ -22,8 +22,8 @@ use WP_REST_Response;
 use WP_REST_Server;
 
 /**
- * Scanning at the door (ADR-0046): `POST /checkin/scan` checks in the ticket of a QR code, `POST /checkin/tickets`
- * the rest of its order. For check-in managers only; cookie requests need the REST nonce, as everywhere in WordPress.
+ * Scanning at the door (ADR-0046, ADR-0047): `POST /checkin/scan` shows the order of a QR code, `POST /checkin/tickets`
+ * checks in the tickets the operator confirms. For check-in managers only; cookie requests need the REST nonce, as everywhere in WordPress.
  */
 final class Checkin_Controller {
 
@@ -115,7 +115,7 @@ final class Checkin_Controller {
 	}
 
 	/**
-	 * Checks in the ticket of a code and describes it.
+	 * Describes the order of a code; checks nothing in.
 	 *
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
 	 */
@@ -126,33 +126,40 @@ final class Checkin_Controller {
 			return Rest_Api::too_many( __( 'Too many invalid codes. Wait a few minutes.', 'skaut-dance-events' ) );
 		}
 
-		$event  = (int) $request->get_param( 'event' );
-		$result = $this->service->scan( Ticket_Codes::codec(), (string) $request->get_param( 'code' ), $event, get_current_user_id() );
+		$event   = (int) $request->get_param( 'event' );
+		$scan    = Checkin_Service::scan( Ticket_Codes::codec(), (string) $request->get_param( 'code' ), $event );
+		$tickets = 'order' === $scan['result'] ? $this->store->order_tickets( $scan['order'], $event ) : array();
+		$result  = 'order' === $scan['result'] ? Checkin_Service::order_result( $tickets ) : $scan['result'];
 
-		if ( 'invalid' === $result['result'] ) {
+		if ( 'invalid' === $result ) {
 			// Logged without the code (ADR-0046).
 			$this->limiter->hit( self::LIMIT_ACTION, $client );
 		}
 
-		$ticket = 0 === $result['item'] ? null : $this->store->details( $result['item'] );
-		$open   = null !== $ticket && in_array( $result['result'], array( 'checked_in', 'duplicate' ), true );
-
 		return new WP_REST_Response(
 			array(
-				'result'  => $result['result'],
-				'message' => self::message( $result['result'] ),
-				'ticket'  => null === $ticket || 'other_event' === $result['result'] ? null : array(
-					'holder' => Checkin_Screen::holder( $ticket ),
-					'line'   => implode( ' · ', array_filter( array( (string) $ticket['type_name'], (string) ( $ticket['seat_key'] ?? $ticket['table_id'] ?? '' ), 'VS ' . $ticket['variable_symbol'] ) ) ),
-					'state'  => Checkin_Screen::state( $ticket ),
+				'result'  => $result,
+				'message' => self::message( $result ),
+				'order'   => array() === $tickets ? null : array(
+					'holder'  => $tickets[0]['first_name'] . ' ' . $tickets[0]['last_name'],
+					/* translators: 1: variable symbol, 2: number of tickets */
+					'line'    => sprintf( _n( 'VS %1$s · %2$d ticket', 'VS %1$s · %2$d tickets', count( $tickets ), 'skaut-dance-events' ), $tickets[0]['variable_symbol'], count( $tickets ) ),
+					'tickets' => array_map(
+						static fn ( array $ticket ): array => array(
+							'id'         => (int) $ticket['id'],
+							'label'      => implode( ' · ', array_filter( array( (string) $ticket['type_name'], (string) ( $ticket['seat_key'] ?? $ticket['table_id'] ?? '' ), (string) $ticket['attendee_name'] ) ) ),
+							'checked_in' => null !== $ticket['checked_in_at'],
+							'state'      => Checkin_Screen::state( $ticket ),
+						),
+						$tickets
+					),
 				),
-				'pending' => $open ? $this->store->pending( $result['item'] ) : array(),
 			)
 		);
 	}
 
 	/**
-	 * Checks in the rest of an order; each ticket under the usual rules.
+	 * Checks in the confirmed tickets; each under the usual rules.
 	 *
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
 	 */
@@ -174,7 +181,7 @@ final class Checkin_Controller {
 			array(
 				'checked_in' => $done,
 				/* translators: %d: number of tickets */
-				'message'    => sprintf( _n( '%d more ticket checked in.', '%d more tickets checked in.', $done, 'skaut-dance-events' ), $done ),
+				'message'    => sprintf( _n( '%d ticket checked in.', '%d tickets checked in.', $done, 'skaut-dance-events' ), $done ),
 			)
 		);
 	}
@@ -186,7 +193,7 @@ final class Checkin_Controller {
 	 */
 	private static function message( string $result ): string {
 		return match ( $result ) {
-			'checked_in'  => __( 'Checked in', 'skaut-dance-events' ),
+			'ready'       => __( 'Paid – confirm who is here', 'skaut-dance-events' ),
 			'duplicate'   => __( 'Already checked in', 'skaut-dance-events' ),
 			'unpaid'      => __( 'Not paid – do not let in', 'skaut-dance-events' ),
 			'other_event' => __( 'Ticket for another event', 'skaut-dance-events' ),

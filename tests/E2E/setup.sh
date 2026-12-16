@@ -25,13 +25,16 @@ wp skaut-dance-events demo create --user=admin
 
 event="$(wp option pluck skaut_dance_events_demo event)"
 prefix="$(wp db prefix)"
-# The first ticket of demo order 2 (paid by bank, not checked in) for the scanning test.
-item="$(wp db query "SELECT i.id FROM ${prefix}sd_order_items i JOIN ${prefix}sd_orders o ON o.id = i.order_id WHERE o.email = 'demo2@example.org' ORDER BY i.id LIMIT 1" --skip-column-names)"
-code="$(wp eval "echo \\SkautDance\\Events\\Infrastructure\\WordPress\\Ticket_Codes::codec()->encode( ${event}, ${item} );")"
 wp rewrite structure "/%postname%/" --hard
 page="$(wp post create --post_type=page --post_status=publish --post_title=Ples --post_name=ples --porcelain \
 	--post_content="<!-- wp:skaut-dance-events/hall-map {\"event\":${event}} /--><!-- wp:skaut-dance-events/order /-->")"
 wp option update skaut_dance_events_order_page "$page"
+
+# Demo order 2 (paid by bank, two tickets, not checked in): its entrance code and order page.
+order="$(wp db query "SELECT id FROM ${prefix}sd_orders WHERE email = 'demo2@example.org'" --skip-column-names)"
+vs="$(wp db query "SELECT variable_symbol FROM ${prefix}sd_orders WHERE id = ${order}" --skip-column-names)"
+code="$(wp eval "echo \\SkautDance\\Events\\Infrastructure\\WordPress\\Ticket_Codes::codec()->encode( ${event}, ${order} );")"
+order_url="$(wp eval "echo \\SkautDance\\Events\\Infrastructure\\WordPress\\Order_Link::url( ${order}, '${vs}' );")"
 
 PHP_CLI_SERVER_WORKERS=4 nohup wp server --host=127.0.0.1 --port=8889 > "$root/server.log" 2>&1 &
 for _ in $(seq 1 30); do
@@ -44,6 +47,7 @@ done
 	echo "E2E_PAGE=/ples/"
 	echo "E2E_EVENT=$event"
 	echo "E2E_TICKET_CODE=$code"
+	echo "E2E_ORDER_URL=$order_url"
 	echo "E2E_USER=admin"
 	echo "E2E_PASSWORD=$password"
 } >> "${GITHUB_ENV:-/dev/null}"

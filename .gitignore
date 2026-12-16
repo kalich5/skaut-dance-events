@@ -26,3 +26,4 @@ clover.xml
 Thumbs.db
 test-results/
 playwright-report/
+bin/composer.phar

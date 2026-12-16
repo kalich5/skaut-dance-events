@@ -69,6 +69,7 @@ use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
 use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
 use SkautDance\Events\Infrastructure\WordPress\Export_Log;
 use SkautDance\Events\Infrastructure\WordPress\Order_Link;
+use SkautDance\Events\Infrastructure\WordPress\Order_Pdfs;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -783,7 +784,7 @@ final class Reservation_Test extends WP_UnitTestCase {
 	 */
 	public function test_order_page(): void {
 		$query = new Wpdb_Order_Query( $GLOBALS['wpdb'] );
-		$block = new Order_Block( dirname( __DIR__, 2 ) . '/skaut-dance-events.php', $query, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), $this->clock );
+		$block = new Order_Block( dirname( __DIR__, 2 ) . '/skaut-dance-events.php', $query, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), $this->clock, new Order_Pdfs( $query ) );
 		$token = $this->new_token();
 		$this->service->add_seat( $token, 't2:1' );
 		$order = $this->checkout->checkout( $token, new Customer( 'Jana', 'Nováková', 'jana@example.org', '+420 777 123 456' ), array( 't2:1' => '<b>Eva</b>' ), true );
@@ -856,7 +857,7 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( (string) $order->variable_symbol, $show( $link ), 'Blocked after too many wrong links.' );
 		$_SERVER['REMOTE_ADDR'] = $addr;
 
-		$late = new Order_Block( dirname( __DIR__, 2 ) . '/skaut-dance-events.php', $query, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), new Fixed_Clock( new DateTimeImmutable( '2030-01-01 00:00 UTC' ) ) );
+		$late = new Order_Block( dirname( __DIR__, 2 ) . '/skaut-dance-events.php', $query, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), new Fixed_Clock( new DateTimeImmutable( '2030-01-01 00:00 UTC' ) ), new Order_Pdfs( $query ) );
 		$_GET = array( Order_Link::PARAM => $link ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Test request.
 		$this->assertStringNotContainsString( (string) $order->variable_symbol, $late->render(), 'The link expires after the event.' );
 		$_GET                               = array();

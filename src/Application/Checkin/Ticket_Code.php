@@ -10,9 +10,9 @@ declare( strict_types = 1 );
 namespace SkautDance\Events\Application\Checkin;
 
 /**
- * The text in the QR code of a ticket (ADR-0046): `SDE1.<event>.<item>.<signature>`. The signature is an
- * HMAC-SHA256 over the site, event and ticket with the site's secret, cut to 128 bits, so codes cannot be guessed
- * or moved to another site. The ticket's state is read on every scan; the code itself grants nothing.
+ * The text in the QR code of an order (ADR-0046, ADR-0047): `SDE1.<event>.<order>.<signature>`. The signature is
+ * an HMAC-SHA256 over the site, event and order with the site's secret, cut to 128 bits, so codes cannot be guessed
+ * or moved to another site. The order's state is read on every scan; the code itself grants nothing.
  */
 final class Ticket_Code {
 
@@ -27,21 +27,21 @@ final class Ticket_Code {
 	public function __construct( private readonly string $secret, private readonly int $site ) {}
 
 	/**
-	 * The code of a ticket.
+	 * The code of an order.
 	 *
 	 * @param int $event The event.
-	 * @param int $item  The ticket (order item).
+	 * @param int $order The order.
 	 */
-	public function encode( int $event, int $item ): string {
-		return self::PREFIX . '.' . $event . '.' . $item . '.' . $this->sign( $event, $item );
+	public function encode( int $event, int $order ): string {
+		return self::PREFIX . '.' . $event . '.' . $order . '.' . $this->sign( $event, $order );
 	}
 
 	/**
-	 * The event and ticket of a genuine code, or null.
+	 * The event and order of a genuine code, or null.
 	 *
 	 * @param string $code The scanned text.
 	 *
-	 * @return array{event: int, item: int}|null
+	 * @return array{event: int, order: int}|null
 	 */
 	public function decode( string $code ): ?array {
 		if ( 1 !== preg_match( '/^' . self::PREFIX . '\.([1-9]\d{0,9})\.([1-9]\d{0,9})\.([A-Za-z0-9_-]{22})$/', trim( $code ), $parts ) ) {
@@ -49,11 +49,11 @@ final class Ticket_Code {
 		}
 
 		$event = (int) $parts[1];
-		$item  = (int) $parts[2];
+		$order = (int) $parts[2];
 
-		return hash_equals( $this->sign( $event, $item ), $parts[3] ) ? array(
+		return hash_equals( $this->sign( $event, $order ), $parts[3] ) ? array(
 			'event' => $event,
-			'item'  => $item,
+			'order' => $order,
 		) : null;
 	}
 
@@ -61,10 +61,10 @@ final class Ticket_Code {
 	 * The signature, base64url without padding.
 	 *
 	 * @param int $event The event.
-	 * @param int $item  The ticket.
+	 * @param int $order The order.
 	 */
-	private function sign( int $event, int $item ): string {
-		$mac = substr( hash_hmac( 'sha256', $this->site . '|' . $event . '|' . $item, $this->secret, true ), 0, 16 );
+	private function sign( int $event, int $order ): string {
+		$mac = substr( hash_hmac( 'sha256', $this->site . '|' . $event . '|' . $order, $this->secret, true ), 0, 16 );
 
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- base64url of a signature.
 		return rtrim( strtr( base64_encode( $mac ), '+/', '-_' ), '=' );

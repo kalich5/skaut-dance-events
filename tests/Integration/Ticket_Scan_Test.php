@@ -10,8 +10,8 @@ declare( strict_types = 1 );
 namespace SkautDance\Events\Tests\Integration;
 
 use DateTimeImmutable;
-use ReflectionClass;
 use ReflectionMethod;
+use SkautDance\Events\Application\Email\Email_Type;
 use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
 use SkautDance\Events\Frontend\Order_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
@@ -24,6 +24,8 @@ use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
 use SkautDance\Events\Infrastructure\Rest\Rest_Api;
 use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
 use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
+use SkautDance\Events\Infrastructure\WordPress\Order_Link;
+use SkautDance\Events\Infrastructure\WordPress\Order_Pdfs;
 use SkautDance\Events\Infrastructure\WordPress\Ticket_Codes;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 use SkautDance\Events\Lifecycle\Role_Installer;
@@ -33,12 +35,14 @@ use WP_REST_Response;
 use WP_UnitTestCase;
 
 /**
- * Tests QR tickets and scanning on the demo scenario (phase 37A, ADR-0046).
+ * Tests order QR codes, the order PDF and scanning on the demo scenario (ADR-0046, ADR-0047).
  *
  * @covers \SkautDance\Events\Infrastructure\Rest\Checkin_Controller
  * @covers \SkautDance\Events\Infrastructure\WordPress\Ticket_Codes
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store
  * @covers \SkautDance\Events\Infrastructure\WordPress\Email_Sender
+ * @covers \SkautDance\Events\Infrastructure\WordPress\Order_Pdfs
+ * @covers \SkautDance\Events\Frontend\Order_Block
  */
 final class Ticket_Scan_Test extends WP_UnitTestCase {
 
@@ -64,32 +68,61 @@ final class Ticket_Scan_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests scanning: check-in, the rest of the order, refusals and the limit on invalid codes.
+	 * Tests scanning an order and confirming part of it, refusals and the limit on invalid codes.
 	 */
 	public function test_scan(): void {
 		// Demo order 2: two seats, paid by bank; order 4: overdue.
-		$paid   = $this->items( 'demo2@example.org' );
-		$unpaid = $this->items( 'demo4@example.org' );
-		$codes  = Ticket_Codes::codec();
+		$paid  = $this->order( 'demo2@example.org' );
+		$codes = Ticket_Codes::codec();
 
-		$first = $this->scan( $codes->encode( $this->event, $paid[0] ) );
-		$this->assertSame( 'checked_in', $first['result'] );
-		$this->assertSame( 'Petr Svoboda', $first['ticket']['holder'] );
-		$this->assertSame( array( $paid[1] ), $first['pending'], 'The other ticket of the order.' );
+		$scan = $this->scan( $codes->encode( $this->event, $paid ) );
+		$this->assertSame( 'ready', $scan['result'] );
+		$this->assertSame( 'Petr Svoboda', $scan['order']['holder'] );
+		$this->assertCount( 2, $scan['order']['tickets'] );
+		$this->assertSame( array( false, false ), array_column( $scan['order']['tickets'], 'checked_in' ), 'Nothing is checked in by scanning.' );
 
-		$this->assertSame( 'duplicate', $this->scan( $codes->encode( $this->event, $paid[0] ) )['result'] );
-		$this->assertSame( 'unpaid', $this->scan( $codes->encode( $this->event, $unpaid[0] ) )['result'] );
-		$this->assertSame( 'other_event', $this->scan( $codes->encode( $this->event + 1000, $paid[1] ) )['result'] );
-		$this->assertNull( $this->scan( $codes->encode( $this->event + 1000, $paid[1] ) )['ticket'], 'Nothing about tickets of other events.' );
+		// One guest is missing: the operator confirms only the first ticket.
+		$first = $scan['order']['tickets'][0]['id'];
+		$this->assertSame(
+			1,
+			$this->post(
+				'/checkin/tickets',
+				array(
+					'event' => $this->event,
+					'items' => array( $first, $first ),
+				)
+			)->get_data()['checked_in']
+		);
+		$again = $this->scan( $codes->encode( $this->event, $paid ) );
+		$this->assertSame( 'ready', $again['result'], 'The second guest can still come.' );
+		$this->assertSame( array( true, false ), array_column( $again['order']['tickets'], 'checked_in' ) );
 
-		$rest = $this->post(
+		$this->post(
 			'/checkin/tickets',
 			array(
 				'event' => $this->event,
-				'items' => array( $paid[1], $unpaid[0], $paid[1] ),
+				'items' => array_column( $again['order']['tickets'], 'id' ),
 			)
 		);
-		$this->assertSame( 1, $rest->get_data()['checked_in'], 'Only the paid ticket, once.' );
+		$this->assertSame( 'duplicate', $this->scan( $codes->encode( $this->event, $paid ) )['result'] );
+
+		$unpaid = $this->order( 'demo4@example.org' );
+		$this->assertSame( 'unpaid', $this->scan( $codes->encode( $this->event, $unpaid ) )['result'] );
+		$this->assertSame(
+			0,
+			$this->post(
+				'/checkin/tickets',
+				array(
+					'event' => $this->event,
+					'items' => $this->items( 'demo4@example.org' ),
+				)
+			)->get_data()['checked_in'],
+			'Unpaid tickets stay out.'
+		);
+
+		$other = $this->scan( $codes->encode( $this->event + 1000, $paid ) );
+		$this->assertSame( 'other_event', $other['result'] );
+		$this->assertNull( $other['order'], 'Nothing about orders of other events.' );
 		$this->assertSame(
 			array(
 				'checked_in' => 5,
@@ -117,35 +150,37 @@ final class Ticket_Scan_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that the order page shows the QR codes of a paid order only, and the paid email carries them.
+	 * Tests the order PDF: only for paid orders, downloaded only with a valid link, attached to the paid email.
 	 */
-	public function test_codes_for_customers(): void {
-		$query  = new Wpdb_Order_Query( $GLOBALS['wpdb'] );
-		$block  = new Order_Block( dirname( __DIR__, 2 ) . '/skaut-dance-events.php', $query, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), $this->clock() );
-		$render = ( new ReflectionMethod( $block, 'tickets' ) );
-		$paid   = $query->find( $this->order( 'demo2@example.org' ) );
-		$this->assertNotNull( $paid );
+	public function test_pdf(): void {
+		$query = new Wpdb_Order_Query( $GLOBALS['wpdb'] );
+		$pdfs  = new Order_Pdfs( $query );
+		$paid  = $this->order( 'demo2@example.org' );
+		$found = $query->find( $paid );
+		$this->assertNotNull( $found );
 
-		$tickets = $render->invoke( $block, $paid, true );
-		$this->assertIsArray( $tickets );
-		$this->assertStringStartsWith( 'data:image/svg+xml;base64,', $tickets[0]['qr'] );
-		$this->assertSame( '', $render->invoke( $block, $paid, false )[0]['qr'], 'No codes before payment.' );
+		$pdf = $pdfs->pdf( $paid );
+		$this->assertNotNull( $pdf );
+		$this->assertSame( 'tickets-' . $found['variable_symbol'] . '.pdf', $pdf['name'] );
+		$this->assertStringStartsWith( '%PDF-', $pdf['bytes'] );
+		$this->assertNull( $pdfs->pdf( $this->order( 'demo4@example.org' ) ), 'No tickets before payment.' );
 
-		$sender = new Email_Sender( ( new ReflectionClass( Wpdb_Email_Queue::class ) )->newInstanceWithoutConstructor(), new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Email_Templates(), $this->clock(), $query );
-		$images = ( new ReflectionMethod( $sender, 'tickets' ) )->invoke( $sender, (int) $paid['id'] );
-		$this->assertIsArray( $images );
+		$block    = new Order_Block( dirname( __DIR__, 2 ) . '/skaut-dance-events.php', $query, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), $this->clock(), $pdfs );
+		$download = new ReflectionMethod( $block, 'download' );
+		$token    = Order_Link::tokens()->create( get_current_blog_id(), $paid, (string) $found['variable_symbol'] );
+		$this->assertSame( $pdf['name'], $download->invoke( $block, $token )['name'] );
+		$this->assertNull( $download->invoke( $block, $token . 'x' ), 'A wrong link gets nothing.' );
 
-		if ( ! extension_loaded( 'gd' ) ) {
-			$this->assertSame( array(), $images, 'Without GD the email only links the page.' );
-
-			return;
-		}
-
-		$this->assertCount( 2, $images );
-		$this->assertStringStartsWith( "\x89PNG", $images[0]['png'] );
-		$html = ( new ReflectionMethod( Email_Sender::class, 'tickets_html' ) )->invoke( null, $images );
-		$this->assertIsString( $html );
-		$this->assertStringContainsString( 'src="cid:sde-ticket-1"', $html );
+		$queue = new Wpdb_Email_Queue( $GLOBALS['wpdb'] );
+		$this->assertTrue( $queue->resend( $paid, Email_Type::Paid, $this->clock()->now() ) );
+		$attached = array();
+		$collect  = static function ( $mailer ) use ( &$attached ): void {
+			$attached = array_merge( $attached, array_column( $mailer->getAttachments(), 2 ) );
+		};
+		add_action( 'phpmailer_init', $collect, 11 );
+		( new Email_Sender( $queue, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Email_Templates(), $this->clock(), $pdfs ) )->send_due();
+		remove_action( 'phpmailer_init', $collect, 11 );
+		$this->assertSame( array( $pdf['name'] ), $attached );
 	}
 
 	/**
@@ -156,7 +191,7 @@ final class Ticket_Scan_Test extends WP_UnitTestCase {
 			$this->markTestSkipped( 'Needs a multisite network.' );
 		}
 
-		$code    = Ticket_Codes::codec()->encode( $this->event, $this->items( 'demo2@example.org' )[0] );
+		$code    = Ticket_Codes::codec()->encode( $this->event, $this->order( 'demo2@example.org' ) );
 		$site_id = self::factory()->blog->create();
 
 		switch_to_blog( $site_id );

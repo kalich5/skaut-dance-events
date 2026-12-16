@@ -62,6 +62,7 @@ use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
 use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
 use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
 use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
+use SkautDance\Events\Infrastructure\WordPress\Order_Pdfs;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Payee_Settings;
 use SkautDance\Events\Lifecycle\Activator;
@@ -118,7 +119,7 @@ final class Plugin_Test extends TestCase {
 		$reservations = new Fake_Reservation_Repository();
 		$public_map   = new Public_Hall_Map( $events, $event_halls, $tickets, $clock, $reservations );
 		$frontend     = new Hall_Map_Block( self::FILE, $public_map, $events );
-		$order_page   = new Order_Block( self::FILE, ( new ReflectionClass( Wpdb_Order_Query::class ) )->newInstanceWithoutConstructor(), new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), $clock );
+		$order_page   = new Order_Block( self::FILE, ( new ReflectionClass( Wpdb_Order_Query::class ) )->newInstanceWithoutConstructor(), new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Rate_Limiter(), $clock, new Order_Pdfs( ( new ReflectionClass( Wpdb_Order_Query::class ) )->newInstanceWithoutConstructor() ) );
 		$public_rest  = new Public_Hall_Controller( $public_map );
 		$reserve      = new Reservation_Service( $public_map, $reservations, $tickets, $clock );
 		$orders       = new In_Memory_Order_Repository();

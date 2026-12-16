@@ -25,6 +25,17 @@ spl_autoload_register(
 			'SkautDance\\Events\\Vendor\\chillerlan\\Settings\\' => '/vendor-prefixed/chillerlan/php-settings-container/src/',
 		);
 		$base    = '/src/';
+		// tFPDF has no PSR-4 layout.
+		$classes = array(
+			'SkautDance\\Events\\Vendor\\tFPDF\\tFPDF' => '/vendor-prefixed/setasign/tfpdf/tfpdf.php',
+			'SkautDance\\Events\\Vendor\\tFPDF\\TTFontFile' => '/vendor-prefixed/setasign/tfpdf/font/unifont/ttfonts.php',
+		);
+
+		if ( isset( $classes[ $class_name ] ) ) {
+			require __DIR__ . $classes[ $class_name ];
+
+			return;
+		}
 
 		foreach ( $vendors as $vendor => $directory ) {
 			if ( str_starts_with( $class_name, $vendor ) ) {
