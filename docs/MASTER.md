@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 27 — Accessibility**
+**Phase 28 — Responsive UX**
 Status: READY (needs detailing and approval)
-File: `docs/phases/27-accessibility.md`
+File: `docs/phases/28-responsive-ux.md`
 
 ## Supported Platform and Compatibility
 

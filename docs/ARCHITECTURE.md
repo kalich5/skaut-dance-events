@@ -299,3 +299,8 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
   `Infrastructure\Persistence\Wpdb_Checkin_Store` (tables `checkins`, `checkin_log`), which also
   serves the search, counts and the export.
 - `Admin\Checkin_Screen` and `Admin\Checkin_Actions` (`sd_manage_checkin`).
+
+## Accessibility (ADR-0036)
+
+- Hall map keyboard model (roving tabindex) in `assets/src/hall-map/cart.ts` with `rovingIndex()`.
+- axe-core checks in `assets/src/hall-map/a11y.test.ts` (jsdom).

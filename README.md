@@ -33,7 +33,8 @@ release package must include).
 - The Overview screen shows sales, occupancy, revenue, sales by day and the
   payment reconciliation of an event (ADR-0032, ADR-0033).
 - CSV exports of orders, tickets, customers and payments for Excel (ADR-0034).
-- Check-in at the door on a phone, one check-in per paid ticket (ADR-0035). There are no shortcodes.
+- Check-in at the door on a phone, one check-in per paid ticket (ADR-0035).
+- Accessible public map and checkout: keyboard, screen readers, WCAG 2.2 AA (ADR-0036). There are no shortcodes.
 - Templates can be overridden by copying `templates/<name>.php` to
   `<your theme>/skaut-dance-events/<name>.php`; the variables are listed in
   each template. Colours follow the theme (`--sde-*` custom properties on

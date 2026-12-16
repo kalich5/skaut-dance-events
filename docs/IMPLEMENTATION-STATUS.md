@@ -29,8 +29,8 @@
 | 24 | DONE | unit + integration in CI | Overview reports: average paid order, sales by day with running totals, payment reconciliation per event (ADR-0033) |
 | 25 | DONE | unit + integration in CI | CSV exports of orders, tickets, customers (Overview) and payments (Payments filter); Excel CSV with formula guard; export log (ADR-0034) |
 | 26 | DONE | unit + integration in CI | Check-in screen for phones: search, check in paid tickets once, undo with log, check-in export, Overview count (ADR-0035) |
-| 27 | READY | — | Needs detailing and approval |
-| 28 | BLOCKED | — | — |
+| 27 | DONE | JS (axe-core) + integration in CI | WCAG 2.2 AA for the public part and check-in: roving tabindex map, first-error focus, expiry announcement, named check-in buttons (ADR-0036) |
+| 28 | READY | — | Needs detailing and approval |
 | 29 | BLOCKED | — | — |
 | 30 | BLOCKED | — | — |
 | 31 | BLOCKED | — | — |
