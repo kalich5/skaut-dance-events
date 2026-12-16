@@ -1,11 +1,9 @@
-<?php
+<?php // phpcs:ignore SlevomatCodingStandard.TypeHints.DeclareStrictTypes.DeclareStrictTypesMissing -- wp eval-file runs the file inside a function.
 /**
  * Checks a plugin installed from the release ZIP; run with `wp eval-file` (phase 34, ADR-0042).
  *
  * @package skaut-dance-events
  */
-
-declare( strict_types = 1 );
 
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
