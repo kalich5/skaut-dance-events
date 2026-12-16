@@ -62,6 +62,7 @@ final class Migrations {
 				new Migration_0010_Payment_Review(),
 				new Migration_0011_Checkins(),
 				new Migration_0012_Anonymization(),
+				new Migration_0013_Order_Due_Index(),
 			)
 		);
 	}
