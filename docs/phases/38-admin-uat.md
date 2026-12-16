@@ -15,6 +15,34 @@ Relevant requirements:
 
 Also inspect relevant source code, tests and ADRs.
 
+## Decisions (approved 2026-12-16)
+1. **The product owner runs the UAT** from a Czech step-by-step script
+   (`docs/uat/admin-uat.cs.md`); Claude writes the script, the environment
+   and fixes the reported defects.
+2. **Local environment: Docker Desktop + `@wordpress/env`.** No Docker or
+   MySQL is installed yet: the owner installs Docker Desktop once.
+   `.wp-env.json` starts WordPress 7.0 multisite with MySQL, the built
+   plugin and a second site; `npm run uat` builds, starts, provisions the bank
+   account, the order page with both blocks and the demo data (as
+   `tests/E2E/setup.sh`), creates one user per plugin role and prints the
+   URLs and logins. `npm run uat:stop` / `uat:reset` stop or wipe it. Email is
+   caught, not sent (wp-env has no mail; the script installs no mail plugin
+   but sends through a `pre_wp_mail` mu-plugin that writes each email and its
+   PDF into `uat-mail/`).
+3. **Script contents**, each step with the expected result and a column for
+   OK / defect: hall editor; event and ticket types; public sale on desktop
+   and phone (seat, whole table, 15-minute hold); order page and payment QR;
+   bank statement import, matching, review queue, cash payment, cancel and
+   refund; paid email with the ticket PDF; check-in by scanning the PDF code
+   (phone camera), partial confirmation, undo; overview and CSV exports;
+   roles (each plugin role sees only its screens); multisite isolation (second
+   site has its own data); privacy export/erase; accessibility smoke
+   (keyboard only, screen zoom 200 %).
+4. **Defects** are reported by the owner in chat; each fix gets a test, goes on
+   `feature/phase-38-uat-fixes`, and the script records the result. The phase
+   is done when every step is OK or a defect is accepted as a known limitation
+   (documented).
+
 ## Scope
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
