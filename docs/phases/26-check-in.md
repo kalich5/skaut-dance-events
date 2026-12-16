@@ -19,6 +19,47 @@ Also inspect relevant source code, tests and ADRs.
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
 
+## Decisions (product owner, 2026-12-16)
+- A "Check-in" admin screen made for phones, no JS: search, then a
+  Check in button per ticket (one request per action).
+- Only tickets of paid orders can be checked in; unpaid or cancelled ones
+  are shown with a warning. Paying at the door: an order manager marks the
+  order paid first.
+- Also: undo a check-in, a check-in CSV export, "Checked in X / Y" on the
+  Overview.
+- To be recorded as ADR-0035.
+
+## Detailed Scope
+- Table `sd_checkins` (migration 0011): `order_item_id` PRIMARY KEY (one
+  check-in per ticket; the key is the duplicate-scan protection),
+  `event_id`, `checked_in_at`, `operator` (user ID). Undo deletes the row and
+  writes an entry to `sd_checkin_log` (item, action check_in/undo, operator,
+  time) so who did what stays traceable.
+- `Application\Checkin\Checkin_Service`: `check_in(item, operator)` —
+  ticket must exist, order must be paid; a second check-in fails with
+  "already checked in at <time> by <user>" (INSERT on the primary key, no
+  race); `undo(item, operator)`.
+- Screen `Checkin_Screen` (`sd_manage_checkin`): event select (default the
+  event of today/nearest), one search field matching attendee name, buyer
+  name, VS or seat/table (min. 2 characters, max. 50 results), a row per
+  ticket with state and a button; POST + nonce per ticket, PRG redirect back
+  to the same search with a clear success/error message. Large touch
+  targets, readable on 360 px.
+- The check-in architecture keys on the ticket (order item) ID, so a future
+  QR code only needs to carry a signed item ID (like ADR-0031).
+- Export `checkin` (ADR-0034 action): ticket, attendee, buyer, VS, seat,
+  order status, checked in at, operator.
+- Overview card "Checked in X / Y" (Y = tickets of paid orders).
+- Uninstall drops the new tables; multisite per site as before.
+
+## Tests
+- Unit: service rules (unpaid, cancelled, duplicate, undo).
+- Integration: search by each field, check-in and duplicate, undo and log,
+  capability and nonce, export, overview count, multisite isolation.
+
+## Out of scope here
+QR/PDF tickets and scanning, offline mode.
+
 ## Implementation Rules
 - Follow the established architecture.
 - Keep business logic testable.
