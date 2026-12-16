@@ -191,7 +191,7 @@ jobs:
       - name: "Annotate failed tests"
         if: failure()
         run: |
-          php -r '$x = simplexml_load_file("junit.xml"); if (!$x) exit; foreach ($x->xpath("//testcase[failure or error]") as $c) { $m = (string) ($c->failure ?? $c->error); echo "::error title=", $c["class"], "::", $c["name"], ": ", str_replace(["%", "\r", "\n"], ["%25", "%0D", "%0A"], substr($m, 0, 3000)), "\n"; }'
+          php -r '$x = simplexml_load_file("junit.xml"); if (!$x) exit; foreach ($x->xpath("//testcase[failure or error]") as $c) { $m = (string) $c->failure . (string) $c->error; echo "::error title=", $c["class"], "::", $c["name"], ": ", str_replace(["%", "\r", "\n"], ["%25", "%0D", "%0A"], substr($m, 0, 3000)), "\n"; }'
 
   plugin-check:
     name: "Plugin Check"
