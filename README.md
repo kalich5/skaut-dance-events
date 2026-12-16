@@ -1,53 +1,108 @@
 # Skaut Dance Events
 
-WordPress Multisite-compatible event, hall, seating, ticketing, order and
-bank-transfer payment management plugin for scout dance/ball events.
+Plugin pro WordPress na prodej vstupenek na skautské plesy a taneční akce:
+sály se stoly a místy, online výběr míst, objednávky, platba převodem s QR
+kódem, párování plateb z bankovního výpisu a odbavení u vstupu. Funguje na
+samostatném webu i v síti webů (Multisite) a nepotřebuje WooCommerce.
 
-## Start here
-1. `CLAUDE.md`
-2. `docs/MASTER.md`
-3. `docs/IMPLEMENTATION-STATUS.md`
-4. the current phase file named in `docs/MASTER.md`
+- WordPress 7.0+, PHP 8.3+, verze 0.1.0
+- Měna CZK, platba bankovním převodem (QR Platba)
+- Veřejná část jen jako bloky editoru, bez shortcodů
 
-The project is intentionally implemented phase-by-phase.
+## Jak to funguje
 
-Architecture: `docs/ARCHITECTURE.md`. Tests and CI: `docs/TESTING.md`.
-Development: `docs/DEVELOPMENT.md`. User guides (Czech):
-`docs/guide/cs/poradatel.md` (organizers) and `docs/guide/cs/provoz.md`
-(installation and operations).
+### 1. Příprava akce (administrace)
+1. **Sál:** v editoru sálu nakreslíte stoly (kulaté a obdélníkové), místa,
+   parket, pódium a popisky. Rozvržení se uloží jako šablona sálu a lze ho
+   použít pro více akcí.
+2. **Akce:** název, termín, místo, kapacita, limit vstupenek na objednávku,
+   splatnost a začátek a konec prodeje. Akce prochází stavy koncept →
+   příprava → prodej otevřen (lze pozastavit) → uzavřená → archivovaná.
+3. **Typy vstupenek:** ceny (počítané přesně v haléřích), místa k sezení
+   i na stání, volitelně cena za celý stůl. Typy se přiřadí stolům v sále
+   akce.
 
-The admin hall editor and the public blocks are TypeScript built with
-`@wordpress/scripts`: `npm ci && npm run build` (output in `build/`).
+### 2. Nákup (veřejný web)
+1. Na stránku vložíte blok **Mapa sálu** a vyberete akci; blok **Objednávka**
+   ukazuje zákazníkovi jeho objednávku (odkaz z e-mailu).
+2. Návštěvník klikne na místa, celé stoly nebo přidá vstupenky na stání.
+   Vybraná místa se mu **drží 15 minut**; ostatní je na mapě vidí jako
+   rezervovaná. Dva lidé nikdy nedostanou stejné místo – rozhoduje server
+   v databázové transakci.
+3. Vyplní jméno, e-mail, telefon a souhlas a odešle objednávku. Cenu vždy
+   počítá server, ne prohlížeč.
+4. Hned vidí **variabilní symbol, číslo účtu, částku a QR Platbu** a dostane
+   e-mail s odkazem na svou objednávku.
 
-Installable ZIP: `bin/package.sh` (needs `zip`) writes
-`dist/skaut-dance-events.zip`. A release: bump `Version` in
-`skaut-dance-events.php` and `Stable tag` in `readme.txt`, then push a tag
-`vX.Y.Z`; the Release workflow attaches the ZIP to a GitHub Release.
+Mapa jde ovládat klávesnicí i čtečkou obrazovky (WCAG 2.2 AA) a na mobilu má
+spodní lištu s výběrem.
 
-## Public blocks
-- **Hall map** (`skaut-dance-events/hall-map`): choose the event in the block
-  settings; the map is public from the opening of ticket sales. While sales
-  are open visitors select seats, whole tables and standing tickets and see
-  them in a cart held for 15 minutes (ADR-0023), then order as guests and get
-  a variable symbol with bank details and a QR Platba code (ADR-0024, ADR-0026),
-  followed by customer emails (ADR-0027).
-- Payment managers import bank statements (Fio or mapped CSV) with a preview;
-  re-imports add no duplicates (ADR-0028). Exact payments pay orders
-  automatically; the rest wait for review (ADR-0029).
-- Order managers list, search and edit orders (ADR-0030).
-- Customers see their order on the page with the Order block, from the link in
-  their emails (ADR-0031).
-- The Overview screen shows sales, occupancy, revenue, sales by day and the
-  payment reconciliation of an event (ADR-0032, ADR-0033).
-- CSV exports of orders, tickets, customers and payments for Excel (ADR-0034).
-- Check-in at the door on a phone, one check-in per paid ticket (ADR-0035).
-- Accessible public map and checkout: keyboard, screen readers, WCAG 2.2 AA (ADR-0036).
-- Phone friendly: cart bar and card layout of tables on small screens (ADR-0037). There are no shortcodes.
-- GDPR: anonymize an order or a whole event, WordPress personal data export and erasure (ADR-0039).
-- Templates can be overridden by copying `templates/<name>.php` to
-  `<your theme>/skaut-dance-events/<name>.php`; the variables are listed in
-  each template. Colours follow the theme (`--sde-*` custom properties on
-  `.sde-hall-map`). ADR-0015, ADR-0020.
-- **REST API** for custom frontends: the hall and live availability of a
-  public event, and 15-minute reservations of seats, tables and standing
-  tickets, see `docs/API.md` (ADR-0021, ADR-0022).
+### 3. Platby
+1. Pokladník nahraje **výpis z banky** (Fio nebo CSV jiné banky s nastavením
+   sloupců), zkontroluje náhled a importuje. Opakovaný import nepřidá platby
+   dvakrát.
+2. Platby se **spárují podle variabilního symbolu**. Přesná platba objednávku
+   automaticky zaplatí. Nejasné případy (neznámý VS, jiná částka, jiná měna,
+   už zaplacená objednávka) se nikdy nezaplatí samy a čekají na ruční
+   kontrolu.
+3. Zákazník dostává e-maily: objednávka vytvořena, upomínka platby, po
+   splatnosti, zaplaceno, zrušeno. Po splatnosti se objednávka podle nastavení
+   akce může sama zrušit a uvolnit místa.
+
+### 4. Správa a přehledy
+- **Objednávky:** hledání, detail s historií, prodloužení splatnosti, ruční
+  zaplacení (např. hotově), zrušení s uvolněním míst, opětovné poslání e-mailu.
+- **Přehled akce:** prodej, obsazenost, tržby, prodej po dnech a stav plateb.
+- **Exporty CSV** (pro Excel): objednávky, vstupenky, zákazníci, seznam pro
+  vstup, platby.
+- **GDPR:** anonymizace objednávky nebo celé akce, napojení na export a výmaz
+  osobních údajů ve WordPressu.
+
+### 5. U vstupu
+Stránka **Check-in** je udělaná pro mobil: vyhledání podle jména, VS, místa
+nebo stolu a odbavení jedním klepnutím. Každou zaplacenou vstupenku lze
+odbavit jen jednou; omyl jde vrátit.
+
+### Role a oprávnění
+Kromě administrátora jsou role **správce akcí**, **správce plateb**,
+**obsluha vstupu** a **jen čtení**; každá smí jen svou část.
+
+## Instalace a provoz
+1. Stáhněte ZIP z [Releases](https://github.com/kalich5/skaut-dance-events/releases)
+   a nahrajte ho ve WordPressu (Pluginy → Přidat nový → Nahrát plugin).
+2. V nastavení pluginu vyplňte **číslo účtu a majitele**, stránku
+   s blokem Objednávka a texty e-mailů.
+3. V síti webů má každý web vlastní data, tabulky a nastavení.
+
+Ukázková data pro školení (ne na ostrém webu):
+
+```
+wp skaut-dance-events demo create --user=admin
+wp skaut-dance-events demo delete
+```
+
+Podrobné návody (česky):
+- [Návod pro pořadatele](docs/guide/cs/poradatel.md)
+- [Instalace a provoz](docs/guide/cs/provoz.md) – cron, zálohy, odinstalace,
+  řešení potíží
+
+Administrace je zatím jen v angličtině.
+
+## Pro vývojáře
+- Sestavení: `composer install`, `npm ci && npm run build`; instalační ZIP
+  vytvoří `bin/package.sh` → `dist/skaut-dance-events.zip`.
+- Testy: PHPUnit (unit i integrační, i na Multisite), Vitest, Playwright E2E
+  nad hotovým ZIPem, zátěžové testy souběhu, smoke test instalace, PHPCS
+  (WPCS), PHPStan a Plugin Check. Vše běží v GitHub Actions.
+- Vydání: zvýšit `Version` v `skaut-dance-events.php` a `Stable tag`
+  v `readme.txt`, pak pushnout tag `vX.Y.Z`; ZIP se přiloží k GitHub Release.
+- Data jsou ve vlastních tabulkách `{prefix}sd_*`, peníze v haléřích (celá
+  čísla), REST API `skaut-dance-events/v1`. Šablony a barvy lze přepsat
+  v šabloně webu.
+
+Dokumentace (anglicky): [vývoj](docs/DEVELOPMENT.md),
+[architektura](docs/ARCHITECTURE.md), [testy](docs/TESTING.md),
+[REST API](docs/API.md), [rozhodnutí (ADR)](docs/decisions/),
+[stav implementace](docs/IMPLEMENTATION-STATUS.md). Projekt se staví po
+fázích podle [docs/MASTER.md](docs/MASTER.md); pravidla pro AI asistenta
+jsou v [CLAUDE.md](CLAUDE.md).
