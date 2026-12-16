@@ -193,6 +193,49 @@ jobs:
         run: |
           php -r '$x = simplexml_load_file("junit.xml"); if (!$x) exit; foreach ($x->xpath("//testcase[failure or error]") as $c) { $m = (string) $c->failure . (string) $c->error; echo "::error title=", $c["class"], "::", $c["name"], ": ", str_replace(["%", "\r", "\n"], ["%25", "%0D", "%0A"], substr($m, 0, 3000)), "\n"; }'
 
+  load:
+    name: "Load (PHP 8.3, WordPress 7.0, parallel workers)"
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8
+        ports:
+          - 3306:3306
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        options: >-
+          --health-cmd="mysqladmin ping" --health-interval=10s
+          --health-timeout=5s --health-retries=5
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Install SVN"
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        with:
+          packages: subversion
+          version: ${{ env.cache-version }}
+
+      - name: "Setup PHP"
+        uses: shivammathur/setup-php@2.40.0
+        with:
+          php-version: "8.3"
+          coverage: none
+
+      - name: "Install Composer dependencies"
+        run: |
+          composer install -n --prefer-dist
+
+      - name: "Prepare WordPress"
+        run: |
+          ./bin/install-wp-tests.sh wordpress_test root '' 127.0.0.1 7.0
+          php /tmp/wordpress-tests-lib/includes/install.php /tmp/wordpress-tests-lib/wp-tests-config.php
+
+      # Annotations carry the results: logs need a GitHub sign-in.
+      - name: "Run load scenarios"
+        run: |
+          php tests/Load/run.php 20
+
   plugin-check:
     name: "Plugin Check"
     runs-on: ubuntu-latest
