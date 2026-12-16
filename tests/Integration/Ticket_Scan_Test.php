@@ -184,6 +184,19 @@ final class Ticket_Scan_Test extends WP_UnitTestCase {
 		switch_to_blog( $site_id );
 		$this->assertTrue( ( new Migrator( Migrations::shipped() ) )->migrate() );
 		$this->assertNull( Ticket_Codes::codec()->decode( $code ) );
+		$this->assertSame(
+			403,
+			$this->post(
+				'/checkin/scan',
+				array(
+					'event' => $this->event,
+					'code'  => $code,
+				)
+			)->get_status(),
+			'The door staff of one site has no role on another.'
+		);
+		( new Role_Installer() )->provision();
+		add_user_to_blog( $site_id, get_current_user_id(), 'sd_checkin_manager' );
 		$this->assertSame( 'invalid', $this->scan( $code )['result'] );
 		restore_current_blog();
 	}
