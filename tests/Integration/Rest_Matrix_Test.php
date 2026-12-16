@@ -89,23 +89,41 @@ final class Rest_Matrix_Test extends WP_UnitTestCase {
 			list( $method ) = explode( ' ', $key, 2 );
 
 			foreach ( array( '', self::FOREIGN_TOKEN ) as $token ) {
-				$request = new WP_REST_Request( $method, $path );
-
-				if ( '' !== $token ) {
-					$request->set_header( Reservation_Controller::HEADER, $token );
-				}
-
-				if ( str_ends_with( $path, '/checkout' ) ) {
-					$request->set_param( 'customer', array() );
-				}
-
-				if ( str_ends_with( $path, '/items' ) ) {
-					$request->set_param( 'seat', 't1:1' );
-				}
-
-				$this->assertSame( 404, rest_get_server()->dispatch( $request )->get_status(), $key . ( '' === $token ? ' without a token' : ' with an unknown token' ) );
+				$this->assertSame( 404, rest_get_server()->dispatch( self::guest_request( $method, $path, $token ) )->get_status(), $key . ( '' === $token ? ' without a token' : ' with an unknown token' ) );
 			}
 		}
+	}
+
+	/**
+	 * A valid public request, so that only the token or the event decides.
+	 *
+	 * @param string $method The method.
+	 * @param string $path   The path.
+	 * @param string $token  The reservation token; '' for none.
+	 *
+	 * @return WP_REST_Request<array<string, mixed>>
+	 */
+	private static function guest_request( string $method, string $path, string $token ): WP_REST_Request {
+		$request = new WP_REST_Request( $method, $path );
+
+		if ( '' !== $token ) {
+			$request->set_header( Reservation_Controller::HEADER, $token );
+		}
+
+		$body = array(
+			'/checkout' => array( 'customer' => array() ),
+			'/items'    => array( 'seat' => 't1:1' ),
+		);
+
+		foreach ( $body as $suffix => $params ) {
+			if ( str_ends_with( $path, $suffix ) ) {
+				foreach ( $params as $name => $value ) {
+					$request->set_param( $name, $value );
+				}
+			}
+		}
+
+		return $request;
 	}
 
 	/**
