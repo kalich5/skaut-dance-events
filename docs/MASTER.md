@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 32 — Load Testing**
+**Phase 33 — Test Suite**
 Status: READY (needs detailing and approval)
-File: `docs/phases/32-load-testing.md`
+File: `docs/phases/33-test-suite.md`
 
 ## Supported Platform and Compatibility
 

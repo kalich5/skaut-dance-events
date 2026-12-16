@@ -320,3 +320,7 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 ## Performance (ADR-0040)
 
 - `tests/Integration/Performance_Test.php` keeps query counts independent of event size; report in `docs/performance/AUDIT-2026-12.md`.
+
+## Load tests (ADR-0041)
+
+- `tests/Load/` runs parallel workers against MySQL in the CI job `load`; report in `docs/performance/LOAD-2026-12.md`.
