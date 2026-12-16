@@ -281,7 +281,7 @@ final class Ticket_Type_Actions {
 	}
 
 	/**
-	 * Stops unless the user may manage events and the nonce is valid for this action, event and type.
+	 * Stops unless the user may manage ticket types and the nonce is valid for this action, event and type.
 	 *
 	 * @param string                  $action The form action.
 	 * @param int                     $event  The event ID.
@@ -289,8 +289,8 @@ final class Ticket_Type_Actions {
 	 * @param array<array-key, mixed> $input  The form input.
 	 */
 	private function authorize( string $action, int $event, int $type, array $input ): void {
-		if ( ! current_user_can( Capability::Manage_Events->value ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to manage events.', 'skaut-dance-events' ), 403 );
+		if ( ! current_user_can( Capability::Manage_Ticket_Types->value ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to manage ticket types.', 'skaut-dance-events' ), 403 );
 		}
 
 		if ( false === wp_verify_nonce( $this->string( $input, '_wpnonce' ), self::nonce_action( $action, $event, $type ) ) ) {

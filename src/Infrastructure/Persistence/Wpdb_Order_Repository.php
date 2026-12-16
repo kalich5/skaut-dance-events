@@ -26,6 +26,7 @@ use SkautDance\Events\Domain\Order\Customer;
 use SkautDance\Events\Domain\Order\Order_Status;
 use SkautDance\Events\Domain\Payment\Variable_Symbol;
 use SkautDance\Events\Domain\Reservation\Reservation;
+use SkautDance\Events\Domain\Reservation\Reservation_Item;
 use SkautDance\Events\Infrastructure\Database\Table_Names;
 use SkautDance\Events\Infrastructure\Database\Transaction;
 use wpdb;
@@ -270,6 +271,18 @@ final class Wpdb_Order_Repository implements Order_Repository {
 		// phpcs:enable
 
 		if ( array() !== array_diff( $seats, array_map( 'strval', $held ) ) ) {
+			throw new Seat_Taken();
+		}
+
+		// The items as they are now, locked: one removed or changed after the snapshot must not be sold (ADR-0038).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; prepared inline with %i.
+		$rows    = $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT id, quantity FROM %i WHERE reservation_id = %d FOR UPDATE', $this->table( 'reservation_items' ), $reservation->id ), ARRAY_A );
+		$current = array_map( static fn( array $row ): string => $row['id'] . ':' . $row['quantity'], is_array( $rows ) ? $rows : array() );
+		$wanted  = array_map( static fn( Reservation_Item $item ): string => $item->id . ':' . $item->quantity, $reservation->items );
+		sort( $current );
+		sort( $wanted );
+
+		if ( $current !== $wanted ) {
 			throw new Seat_Taken();
 		}
 	}

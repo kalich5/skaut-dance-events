@@ -28,6 +28,7 @@ use SkautDance\Events\Application\Hall\Hall_Template_Service;
 use SkautDance\Events\Application\Not_Found;
 use SkautDance\Events\Application\Order\Checkout_Service;
 use SkautDance\Events\Application\Order\Order_Service;
+use SkautDance\Events\Application\Order\Order_Ticket;
 use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
 use SkautDance\Events\Application\Payment\Payment_Matcher;
 use SkautDance\Events\Application\Payment\Statement_Mapping;
@@ -756,6 +757,7 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$html = (string) ob_get_clean();
 		$_GET = array();
 		$this->assertStringContainsString( 'Cash at the door', $html );
+		$this->assertStringNotContainsString( '<b>Nová</b>', $html, 'Names are escaped.' );
 		$this->assertStringNotContainsString( 'name="operation" value="cancel"', $html, 'A cancelled order cannot be cancelled again.' );
 
 		$this->expectException( WPDieException::class );
@@ -825,6 +827,19 @@ final class Reservation_Test extends WP_UnitTestCase {
 		);
 		( new Email_Sender( $this->emails, new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Email_Templates(), $this->clock ) )->send_due();
 		$this->assertMatchesRegularExpression( '/<a href="[^"]*' . preg_quote( Order_Link::PARAM . '=' . $link, '/' ) . '"/', $sent, 'The order email links the order page.' );
+		$html = ( new \ReflectionMethod( Email_Sender::class, 'html' ) )->invoke(
+			null,
+			'Hi {first_name}, see {order_link} or https://example.org/help',
+			array(
+				'{first_name}' => 'www.evil.example/pay',
+				'{order_link}' => 'https://example.org/o?x=1',
+			),
+			''
+		);
+		$this->assertIsString( $html );
+		$this->assertStringNotContainsString( 'href="http://www.evil', $html, 'Customer text is never linked.' );
+		$this->assertStringContainsString( '<a href="https://example.org/help"', $html, 'The admin text keeps its links.' );
+		$this->assertStringContainsString( '<a href="https://example.org/o?x=1">', $html );
 
 		$_SERVER['REMOTE_ADDR'] = '192.0.2.7';
 
@@ -981,6 +996,23 @@ final class Reservation_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A checkout working from a snapshot must not sell an item removed in the meantime (ADR-0038).
+	 */
+	public function test_checkout_rechecks_items(): void {
+		global $wpdb;
+
+		$token = $this->new_token();
+		$this->service->add_standing( $token, $this->standing, 1 );
+		$stale = $this->service->get( $token );
+		$this->service->remove_item( $token, $stale->items[0]->id );
+		$orders = new Wpdb_Order_Repository( $wpdb, new Savepoint_Transaction(), $this->emails );
+		$price  = $stale->items[0]->quantity * 100;
+		$ticket = new Order_Ticket( $this->standing, 'Standing', null, null, new Money( $price, Currency::czk() ), null );
+
+		$this->expect_throw( Seat_Taken::class, fn() => $orders->place( $stale, $this->customer(), array( $ticket ), new Money( $price, Currency::czk() ), $this->clock->now()->modify( '+3 days' ), $this->clock->now() ), 'The removed item is not sold.' );
+	}
+
+	/**
 	 * Tests the door list: search by each field, check-in of paid tickets only, duplicate, undo with log,
 	 * the counts, the export, capability and nonce.
 	 */
@@ -995,7 +1027,7 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$paid  = $this->checkout->checkout( $token, $this->customer(), array( 't2:1' => 'Eva Malá' ), true );
 		$token = $this->new_token();
 		$this->service->add_seat( $token, 't2:3' );
-		$this->checkout->checkout( $token, new Customer( 'Petr', 'Dlužník', 'petr@example.org', '+420 777 000 111' ), array(), true );
+		$this->checkout->checkout( $token, new Customer( '=HYPERLINK("x")', 'Dlužník', 'petr@example.org', '+420 777 000 111' ), array(), true );
 		( new Order_Service( $orders, $this->clock ) )->mark_paid( $paid->id, 1, 1 );
 		$event = $this->event->value();
 
@@ -1076,6 +1108,7 @@ final class Reservation_Test extends WP_UnitTestCase {
 		$csv = (string) stream_get_contents( $stream );
 		$this->assertStringContainsString( 'Eva Malá;Jana Nováková;', $csv );
 		$this->assertStringContainsString( ';Door Keeper', $csv );
+		$this->assertStringContainsString( "'=HYPERLINK(", $csv, 'Formula cells are neutralised.' );
 
 		$this->expect_throw(
 			WPDieException::class,

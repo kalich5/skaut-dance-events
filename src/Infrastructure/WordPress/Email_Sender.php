@@ -187,14 +187,17 @@ final class Email_Sender {
 	}
 
 	/**
-	 * The HTML body: the admin's text filtered as post content, values escaped, paragraphs added.
+	 * The HTML body: the admin's text filtered as post content, paragraphs added and its own URLs linked; then the
+	 * values, escaped. Only the order link becomes a link: customer text never does (ADR-0038).
 	 *
 	 * @param string                $body    The body with placeholders.
 	 * @param array<string, string> $values  The plain values.
 	 * @param string                $payment The payment details HTML.
 	 */
 	private static function html( string $body, array $values, string $payment ): string {
-		$html = make_clickable( wpautop( Email_Templates::fill( wp_kses_post( $body ), array_map( 'esc_html', $values ) ) ) );
+		$link = $values['{order_link}'] ?? '';
+		$text = str_replace( '"{order_link}"', '"' . esc_url( $link ) . '"', make_clickable( wpautop( wp_kses_post( $body ) ) ) );
+		$html = Email_Templates::fill( $text, array( '{order_link}' => sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( $link ) ) ) + array_map( 'esc_html', $values ) );
 
 		return '<!DOCTYPE html><html><body>' . str_replace( array( '<p>{payment_details}</p>', '{payment_details}' ), $payment, $html ) . '</body></html>';
 	}

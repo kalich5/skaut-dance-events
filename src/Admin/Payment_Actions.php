@@ -363,13 +363,13 @@ final class Payment_Actions {
 	}
 
 	/**
-	 * The request.
+	 * The posted form; changes never come from a GET link (ADR-0038).
 	 *
 	 * @return array<mixed>
 	 */
 	private function request(): array {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified in authorize() before any change.
-		return wp_unslash( $_REQUEST );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in authorize() before any change.
+		return wp_unslash( $_POST );
 	}
 
 	/**
