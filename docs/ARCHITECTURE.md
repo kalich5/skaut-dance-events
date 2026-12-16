@@ -328,3 +328,7 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 ## Packaging and release (ADR-0042)
 
 - `bin/package.sh` builds `dist/skaut-dance-events.zip`; CI jobs `package`, `plugin-check` (on the ZIP) and `smoke` (`tests/Smoke/`, single site and multisite install); `release.yml` attaches the ZIP to a GitHub Release on `v*` tags.
+
+## Documentation (phase 35)
+
+- Users (Czech): `docs/guide/cs/poradatel.md`, `docs/guide/cs/provoz.md`; developers: `docs/DEVELOPMENT.md` (extension points), `docs/TESTING.md`, `docs/API.md`.
