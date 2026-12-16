@@ -111,7 +111,15 @@ final class Rest_Matrix_Test extends WP_UnitTestCase {
 		}
 
 		$body = array(
-			'/checkout' => array( 'customer' => array() ),
+			'/checkout' => array(
+				'customer' => array(
+					'first_name' => 'Jana',
+					'last_name'  => 'Nováková',
+					'email'      => 'jana@example.org',
+					'phone'      => '+420 777 123 456',
+				),
+				'consent'  => true,
+			),
 			'/items'    => array( 'seat' => 't1:1' ),
 		);
 
