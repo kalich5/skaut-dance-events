@@ -3,6 +3,31 @@
 ## Objective
 Complete developer/operator documentation.
 
+## Decisions (approved)
+1. **Language.** Organizer and operator documentation in Czech (users are
+   Czech scouts): `docs/guide/cs/`. Developer documentation in English.
+2. **Organizer guide** `docs/guide/cs/poradatel.md`: hall template and editor,
+   event and its hall snapshot, ticket types and prices, sales window and the
+   public page with the hall map and order blocks, orders and their states,
+   bank statement import and matching (incl. ambiguous payments), manual
+   payments, emails, check-in, overview and exports, GDPR (export, erase,
+   anonymization), roles and who may do what.
+3. **Installation and operations** `docs/guide/cs/provoz.md`: requirements
+   (WP 7.0+, PHP 8.3+, MySQL InnoDB), installing the ZIP, multisite
+   (network activation, per-site data), settings (bank account, payee, emails),
+   WP-Cron and a real cron, backups of the `{prefix}sd_*` tables, uninstall and
+   data removal, troubleshooting (migration error notice, emails, QR without GD).
+4. **Developer guide** `docs/DEVELOPMENT.md` (English): local setup, checks,
+   tests (unit, integration, load, smoke), packaging and release, the hooks,
+   filters and theme template overrides the plugin offers, coding rules;
+   `CONTRIBUTING.md` points to it.
+5. **`readme.txt`**: description, installation, FAQ, privacy, changelog 0.1.0.
+
+## Rules
+- Document only behaviour that exists in the code; each claim checked against
+  the source (hooks listed from a grep of `apply_filters`/`do_action`).
+- No screenshots in this phase.
+
 ## Required Context
 Read:
 - `CLAUDE.md`
