@@ -447,6 +447,11 @@ final class Wpdb_Reservation_Repository implements Reservation_Repository {
 			array_push( $values, $reservation->event_id->value(), $seat, $reservation->id, $item_id, $this->utc( $reservation->expires_at ) );
 		}
 
+		// Parallel holds of overlapping seats (a table and its single seats) deadlock in INSERT IGNORE; locking the
+		// seats first, in key order, queues them instead (load test, ADR-0041).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Custom table; only placeholders are interpolated.
+		$this->wpdb->get_col( $this->wpdb->prepare( 'SELECT id FROM %i WHERE event_id = %d AND seat_key IN (' . implode( ', ', array_fill( 0, count( $seats ), '%s' ) ) . ') ORDER BY seat_key FOR UPDATE', array_merge( array( $this->table( 'event_seats' ), $reservation->event_id->value() ), $seats ) ) );
+
 		// INSERT IGNORE skips seats that are held; the count tells whether all of them were stored.
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Only placeholders are interpolated; one value per placeholder.
 		$sql = $this->wpdb->prepare( 'INSERT IGNORE INTO %i (event_id, seat_key, reservation_id, item_id, expires_at) VALUES ' . implode( ', ', array_fill( 0, count( $seats ), '(%d, %s, %d, %d, %s)' ) ), $values );
