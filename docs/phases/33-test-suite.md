@@ -20,6 +20,28 @@ Also inspect relevant source code, tests and ADRs.
 Implement only what is required for this phase. Preserve previous behavior and avoid
 unrelated refactoring.
 
+## Decisions (product owner, 2026-12-16)
+- Gap audit against requirement 14: list every important area, map it to the
+  tests that cover it, write only the missing tests. No coverage threshold.
+- REST matrix: every route called anonymously, without nonce, with a foreign
+  token and with the right role; the expected status for each.
+- CI matrix stays as is (PHP 8.3/8.4/8.5, WordPress 7.0/latest, multisite,
+  load job).
+
+## Plan
+1. `docs/testing/TEST-MATRIX.md`: requirement 14 areas (Multisite isolation,
+   migrations, domain rules, event lifecycle, hall snapshots, pricing,
+   reservations, concurrency, whole-table atomicity, checkout, order
+   transitions, variable symbols, payment matching, REST permissions,
+   capabilities, guest access, security) mapped to test files and methods;
+   gaps marked.
+2. `tests/Integration/Rest_Matrix_Test.php`: all registered plugin routes
+   (read from the REST server, so a new route without a row fails) 00d7
+   anonymous / no nonce / foreign reservation token / allowed role; expected
+   status codes.
+3. Tests for the gaps found in step 1 (behaviour, not coverage).
+4. ADR-0042 only if a decision arises; status and docs.
+
 ## Implementation Rules
 - Follow the established architecture.
 - Keep business logic testable.
