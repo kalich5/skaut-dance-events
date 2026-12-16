@@ -18,13 +18,16 @@ MySQL of CI, four scenario groups, a CI job on every push.
 - Scenarios: same seat; a table against its single seats; checkout against
   the expiry cleanup; parallel sale of a 300-seat event; parallel import and
   matching of one statement.
-- Fixes found by the run:
+- Fixes found by the run (phases 32 and 33):
   - the lazy expiry deleted holds by range, which gap-locked free seats and
     made parallel holds of one seat deadlock; it now deletes existing expired
     holds by key;
   - a table and its single seats deadlocked in `INSERT IGNORE`; a hold now
     locks its `event_seats` rows in key order first, so overlapping holds
-    queue instead.
+    queue instead;
+  - the expiry cleanup deleted items and reservations outside one
+    transaction, so a checkout could see a reservation without items; it
+    now runs in one transaction.
 
 ## Consequences
 - Holds of overlapping seats are serialised per seat; holds of different

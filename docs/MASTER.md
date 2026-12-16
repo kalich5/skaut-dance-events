@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 33 — Test Suite**
+**Phase 34 — Ci Cd**
 Status: READY (needs detailing and approval)
-File: `docs/phases/33-test-suite.md`
+File: `docs/phases/34-ci-cd.md`
 
 ## Supported Platform and Compatibility
 

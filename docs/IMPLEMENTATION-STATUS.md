@@ -35,8 +35,8 @@
 | 30 | DONE | integration in CI | Anonymization per order and event (typed confirmation, refused with a payment in review), WordPress personal data exporter and eraser, privacy policy text (ADR-0039) |
 | 31 | DONE | integration in CI | Query counts do not grow with the event (30 vs 300 seats), map JSON under 150 kB, index orders (status, due_at) (ADR-0040) |
 | 32 | DONE | load job in CI | 20 parallel workers: same seat, table vs. seats, checkout vs. cleanup, 300-seat sale, parallel payment import; four races fixed (ADR-0041) |
-| 33 | READY | — | Needs detailing and approval |
-| 34 | BLOCKED | — | — |
+| 33 | DONE | integration in CI | Test matrix for requirement 14, REST route matrix, multisite orders and privacy tools, QR round trip; expiry cleanup made atomic |
+| 34 | READY | — | Needs detailing and approval |
 | 35 | BLOCKED | — | — |
 | 36 | BLOCKED | — | — |
 | 37 | BLOCKED | — | — |
