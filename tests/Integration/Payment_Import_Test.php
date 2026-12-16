@@ -9,8 +9,10 @@ declare( strict_types = 1 );
 
 namespace SkautDance\Events\Tests\Integration;
 
+use DateTimeImmutable;
 use SkautDance\Events\Admin\Payment_Actions;
 use SkautDance\Events\Admin\Payments_Screen;
+use SkautDance\Events\Application\Payment\Statement_Mapping;
 use SkautDance\Events\Application\Payment\Statement_Parser;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
@@ -189,8 +191,8 @@ final class Payment_Import_Test extends WP_UnitTestCase {
 		$this->assertTrue( ( new Migrator( Migrations::shipped() ) )->migrate() );
 		update_option( Payment_Actions::MAPPING_OPTION, array( 'date' => 'D' ) );
 		$site = new Wpdb_Payment_Repository( $wpdb, new Savepoint_Transaction() );
-		$this->upload( 'fio.csv', Statement_Parser_Test::FIO );
-		$this->confirm();
+		// The repository directly: the user has no role on the new site.
+		$site->import( 'fio.csv', 'fio', 1, ( new Statement_Parser() )->parse( Statement_Parser_Test::FIO, Statement_Mapping::fio() ), new DateTimeImmutable() );
 		$this->assertSame( 2, $site->count() );
 		restore_current_blog();
 
