@@ -67,7 +67,7 @@ final class Rest_Matrix_Test extends WP_UnitTestCase {
 
 		foreach ( rest_get_server()->get_routes( Rest_Api::NAMESPACE ) as $route => $handlers ) {
 			foreach ( $handlers as $handler ) {
-				foreach ( array_keys( (array) ( $handler['methods'] ?? array() ) ) as $method ) {
+				foreach ( array_keys( $handler['methods'] ) as $method ) {
 					$registered[] = $method . ' ' . $route;
 				}
 			}
@@ -123,7 +123,7 @@ final class Rest_Matrix_Test extends WP_UnitTestCase {
 			}
 
 			wp_set_current_user( $manager );
-			$GLOBALS['wp_rest_auth_cookie'] = true;
+			$GLOBALS['wp_rest_auth_cookie'] = true; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WordPress core global.
 			unset( $_REQUEST['_wpnonce'] );
 			rest_cookie_check_errors( null );
 			$this->assertSame( 401, $this->dispatch( $method, $path ), $key . ' with a cookie and no nonce' );
