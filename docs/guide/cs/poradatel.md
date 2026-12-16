@@ -194,23 +194,23 @@ změny objednávek zůstávají.
 
 ## 7. Check-in
 
-**QR vstupenky:** po zaplacení má každá vstupenka vlastní QR kód. Zákazník ho
-najde na stránce své objednávky a v e-mailu „zaplaceno“ (obrázky v e-mailu
-potřebují na serveru PHP rozšíření GD, jinak e-mail jen odkazuje na stránku).
+**Vstupenky v PDF:** po zaplacení dostane zákazník e-mail s přílohou PDF:
+akce, datum a místo, číslo objednávky, všechny vstupenky (typ, stůl/místo,
+jméno), celková cena a **jeden QR kód za celou objednávku** – hosté chodí
+spolu. Stejný QR kód a tlačítko **Download tickets (PDF)** jsou i na stránce
+objednávky.
 
 **Skenování:** v den akce otevřete **Check-in** a vyberte akci. Nahoře je
 **Scan tickets**:
 - **Scan with camera** zapne kameru mobilu (prohlížeč se zeptá na povolení);
-  stačí mířit na QR kód, odbaví se sám;
-- USB nebo Bluetooth čtečka čárových kódů píše do pole **Ticket code** –
-  stačí naskenovat, Enter odešle čtečka.
+- USB nebo Bluetooth čtečka čárových kódů píše do pole **Ticket code**.
 
-Výsledek se ukáže velký a barevný se zvukem: **zelená** odbaveno, **oranžová**
-už odbaveno (s časem a jménem toho, kdo odbavil), **červená** nezaplaceno,
-jiná akce nebo neplatný kód – nepouštět. Má-li objednávka další neodbavené
-vstupenky, tlačítko **Check in N more tickets** odbaví zbytek skupiny.
-Skenování potřebuje připojení k internetu; dva vchody naráz stejnou vstupenku
-nepustí.
+Po naskenování se ukáže objednávka: **zelená** = zaplaceno, všechny dosud
+neodbavené vstupenky jsou zaškrtnuté. Kdo nepřišel, toho odškrtněte
+a stiskněte **Check in N tickets**. Opozdilce odbavíte dalším skenem stejného
+kódu. **Oranžová** = všichni už jsou uvnitř, **červená** = nezaplaceno, jiná
+akce nebo neplatný kód – nepouštět. Skenování potřebuje internet; dva vchody
+naráz stejnou vstupenku nepustí.
 
 **Bez QR:** hledejte podle jména, variabilního symbolu, místa nebo stolu.
 **Check in** odbaví vstupenku, **Undo check-in** odbavení vrátí. Odbavit jde

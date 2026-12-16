@@ -63,4 +63,4 @@ ADR-0046 updated (order code, PDF, confirmation; per-ticket version replaced),
 third-party notices for tFPDF and DejaVu, status and MASTER.
 
 ## Status
-READY (approved decisions; implementation needs "Ano, začni").
+DONE (ADR-0047).

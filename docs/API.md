@@ -158,23 +158,27 @@ capability `sd_manage_halls`, cookie + `wp_rest` nonce.
 
 Capability `sd_manage_checkin`, cookie + `wp_rest` nonce (ADR-0046).
 
-`POST /checkin/scan` — body `{ "event": 5, "code": "SDE1.5.123.…" }`. Checks in
-the ticket of a QR code. Answer `200`:
+`POST /checkin/scan` — body `{ "event": 5, "code": "SDE1.5.12.…" }`. Shows the
+order of a QR code (ADR-0047); checks nothing in. Answer `200`:
 
 ```json
 {
-  "result": "checked_in",
-  "message": "Checked in",
-  "ticket": { "holder": "Eva Malá", "line": "Adult · t2:1 · VS 2026000012", "state": "Checked in at 19:02 by Door" },
-  "pending": [124, 125]
+  "result": "ready",
+  "message": "Paid – confirm who is here",
+  "order": {
+    "holder": "Eva Malá",
+    "line": "VS 2027000012 · 2 tickets",
+    "tickets": [
+      { "id": 124, "label": "Adult · t2:1", "checked_in": false, "state": "Paid, not checked in" }
+    ]
+  }
 }
 ```
 
-`result` is `checked_in`, `duplicate`, `unpaid`, `other_event` or `invalid`;
-`ticket` is null for `invalid` and `other_event`; `pending` lists the other
-tickets of the order not yet checked in (after `checked_in` or `duplicate`).
+`result` is `ready` (paid, someone not in), `duplicate` (all in), `unpaid`,
+`other_event` or `invalid`; `order` is null for `invalid` and `other_event`.
 Ten invalid codes in 10 minutes per user answer `429`.
 
 `POST /checkin/tickets` — body `{ "event": 5, "items": [124, 125] }` (1–50).
-Checks in each ticket under the usual rules; answer
-`{ "checked_in": 2, "message": "2 more tickets checked in." }`.
+Checks in each confirmed ticket under the usual rules; answer
+`{ "checked_in": 2, "message": "2 tickets checked in." }`.

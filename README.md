@@ -59,14 +59,13 @@ spodní lištu s výběrem.
   osobních údajů ve WordPressu.
 
 ### 5. U vstupu
-Po zaplacení má každá vstupenka **vlastní QR kód** (na stránce objednávky
-a v e-mailu). Na stránce **Check-in** se skenuje kamerou mobilu nebo USB či
-Bluetooth čtečkou; výsledek se ukáže přes celou obrazovku zeleně (odbaveno),
-oranžově (už odbaveno) nebo červeně (nezaplaceno, jiná akce, neplatný kód)
-a jedním klepnutím jde odbavit i zbytek skupiny. Kód je podepsaný, nedá se
-uhodnout ani přenést na jiný web. Bez QR jde vstupenku dohledat podle jména,
-VS, místa nebo stolu. Každou zaplacenou vstupenku lze odbavit jen jednou;
-omyl jde vrátit.
+Po zaplacení dostane zákazník **PDF se vstupenkami** (příloha e-mailu, ke
+stažení i ze stránky objednávky): akce, stoly a místa, počet lístků a **jeden
+QR kód za celou objednávku**. Na stránce **Check-in** se kód skenuje kamerou
+mobilu nebo čtečkou; ukáže se objednávka, obsluha odškrtne, kdo chybí,
+a potvrdí. Zelená = zaplaceno, oranžová = už uvnitř, červená = nepouštět.
+Kód je podepsaný, nedá se uhodnout ani přenést na jiný web. Bez QR jde
+vstupenku dohledat podle jména, VS, místa nebo stolu; omyl jde vrátit.
 
 ### Role a oprávnění
 Kromě administrátora jsou role **správce akcí**, **správce plateb**,

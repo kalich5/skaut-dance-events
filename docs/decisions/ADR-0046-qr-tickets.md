@@ -1,7 +1,8 @@
 # ADR-0046 — QR tickets and scanning at the door
 
 ## Status
-Accepted
+Accepted; the per-ticket code and the scan that checks in at once are
+replaced by ADR-0047 (one code per order, confirmed at the door) before release.
 
 ## Context
 Check-in (ADR-0035) worked by searching names. The product owner moved QR

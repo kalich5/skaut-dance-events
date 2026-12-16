@@ -341,6 +341,6 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 
 - Playwright (`tests/E2E/`, `playwright.config.ts`) runs in the CI job `e2e` against the release ZIP with demo data.
 
-## QR tickets (ADR-0046)
+## Order QR code and PDF (ADR-0046, ADR-0047)
 
-- `Ticket_Code` signs one code per ticket; the Order block and the paid email show it; `Checkin_Controller` (`/checkin/scan`, `/checkin/tickets`) and `assets/src/checkin/scan.ts` scan it at the door.
+- `Ticket_Code` signs one code per order; `Order_Pdf` (tFPDF, `vendor-prefixed/setasign/tfpdf`) writes the ticket PDF, `Order_Pdfs` fills it; the Order block and the paid email deliver it; `Checkin_Controller` (`/checkin/scan`, `/checkin/tickets`) and `assets/src/checkin/scan.ts` show the order and check in the confirmed tickets.
