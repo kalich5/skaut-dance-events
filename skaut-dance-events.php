@@ -68,6 +68,7 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
+use SkautDance\Events\Infrastructure\Rest\Checkin_Controller;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
@@ -148,7 +149,8 @@ require_once __DIR__ . '/autoload.php';
 		new Reservation_Controller( $reserve, $checkout, new Rate_Limiter() ),
 		new Reservation_Cleanup( $reservations, $clock ),
 		new Order_Expiry( new Order_Service( $orders, $clock ) ),
-		new Email_Sender( $emails, $payments, new Email_Templates(), $clock )
+		new Email_Sender( $emails, $payments, new Email_Templates(), $clock, new Wpdb_Order_Query( $GLOBALS['wpdb'] ) ),
+		new Checkin_Controller( new Checkin_Service( $door, $clock ), $door, new Rate_Limiter() )
 	) )->register();
 
 	if ( defined( 'WP_CLI' ) && WP_CLI ) {

@@ -54,6 +54,7 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
+use SkautDance\Events\Infrastructure\Rest\Checkin_Controller;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
@@ -125,7 +126,8 @@ final class Plugin_Test extends TestCase {
 		$cleanup      = new Reservation_Cleanup( $reservations, $clock );
 		$expiry       = new Order_Expiry( new Order_Service( $orders, $clock ) );
 		$sender       = new Email_Sender( ( new ReflectionClass( Wpdb_Email_Queue::class ) )->newInstanceWithoutConstructor(), new Bank_Transfer_Provider( new WordPress_Payee_Settings() ), new Email_Templates(), $clock );
-		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $order_page, $public_rest, $reserve_rest, $cleanup, $expiry, $sender );
+		$checkin      = new Checkin_Controller( new Checkin_Service( ( new ReflectionClass( Wpdb_Checkin_Store::class ) )->newInstanceWithoutConstructor(), $clock ), ( new ReflectionClass( Wpdb_Checkin_Store::class ) )->newInstanceWithoutConstructor(), new Rate_Limiter() );
+		$plugin       = new Plugin( self::FILE, $hooks, $activator, $deactivator, $migrator, $site_tables, $roles, $admin, $rest, $frontend, $order_page, $public_rest, $reserve_rest, $cleanup, $expiry, $sender, $checkin );
 
 		$plugin->register();
 
@@ -243,6 +245,7 @@ final class Plugin_Test extends TestCase {
 		$this->assertSame( array( $rest, 'register_routes' ), $hooks->actions['rest_api_init'][0]['callback'] );
 		$this->assertSame( array( $public_rest, 'register_routes' ), $hooks->actions['rest_api_init'][1]['callback'] );
 		$this->assertSame( array( $reserve_rest, 'register_routes' ), $hooks->actions['rest_api_init'][2]['callback'] );
+		$this->assertSame( array( $checkin, 'register_routes' ), $hooks->actions['rest_api_init'][3]['callback'] );
 		$this->assertSame( array( $cleanup, 'add_schedule' ), $hooks->actions['cron_schedules'][0]['callback'] );
 		$this->assertSame( array( $cleanup, 'run' ), $hooks->actions[ Reservation_Cleanup::HOOK ][0]['callback'] );
 		$this->assertSame( array( $expiry, 'run' ), $hooks->actions[ Order_Expiry::HOOK ][0]['callback'] );

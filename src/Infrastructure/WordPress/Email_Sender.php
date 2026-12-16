@@ -10,11 +10,13 @@ declare( strict_types = 1 );
 namespace SkautDance\Events\Infrastructure\WordPress;
 
 use SkautDance\Events\Application\Clock;
+use SkautDance\Events\Application\Email\Email_Type;
 use SkautDance\Events\Application\Email\Queued_Email;
 use SkautDance\Events\Application\Payment\Payment_Instructions;
 use SkautDance\Events\Application\Payment\Payment_Provider;
 use SkautDance\Events\Hooks;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
+use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query;
 use WP_Error;
 
 /**
@@ -29,19 +31,23 @@ final class Email_Sender {
 
 	private const QR_CID = 'sde-qr';
 
+	private const TICKET_CID = 'sde-ticket-';
+
 	/**
 	 * Constructs the sender.
 	 *
-	 * @param Wpdb_Email_Queue $queue     The queue.
-	 * @param Payment_Provider $payments  The payment instructions.
-	 * @param Email_Templates  $templates The templates and sender.
-	 * @param Clock            $clock     The clock.
+	 * @param Wpdb_Email_Queue      $queue     The queue.
+	 * @param Payment_Provider      $payments  The payment instructions.
+	 * @param Email_Templates       $templates The templates and sender.
+	 * @param Clock                 $clock     The clock.
+	 * @param Wpdb_Order_Query|null $orders The orders, for the ticket QR codes of the paid email; none without.
 	 */
 	public function __construct(
 		private readonly Wpdb_Email_Queue $queue,
 		private readonly Payment_Provider $payments,
 		private readonly Email_Templates $templates,
-		private readonly Clock $clock
+		private readonly Clock $clock,
+		private readonly ?Wpdb_Order_Query $orders = null
 	) {}
 
 	/**
@@ -132,14 +138,19 @@ final class Email_Sender {
 		$body    = $this->templates->body( $email->type );
 		$subject = trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( Email_Templates::fill( $this->templates->subject( $email->type ), $values ) ) ) );
 		$text    = wp_strip_all_tags( Email_Templates::fill( $body, $values + array( '{payment_details}' => self::payment_text( $email, $payment ) ) ) );
-		$html    = self::html( $body, $values, self::payment_html( $email, $payment, null !== $qr ) );
+		$tickets = Email_Type::Paid === $email->type ? $this->tickets( $email->order->id ) : array();
+		$html    = str_replace( '</body>', self::tickets_html( $tickets ) . '</body>', self::html( $body, $values, self::payment_html( $email, $payment, null !== $qr ) ) );
 		$error   = null;
 
-		$prepare = static function ( $mailer ) use ( $text, $qr ): void {
+		$prepare = static function ( $mailer ) use ( $text, $qr, $tickets ): void {
 			$mailer->AltBody = $text; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer API.
 
 			if ( null !== $qr ) {
 				$mailer->addStringEmbeddedImage( $qr, self::QR_CID, 'qr-platba.png', 'base64', 'image/png' );
+			}
+
+			foreach ( $tickets as $index => $ticket ) {
+				$mailer->addStringEmbeddedImage( $ticket['png'], self::TICKET_CID . $index, 'ticket-' . ( $index + 1 ) . '.png', 'base64', 'image/png' );
 			}
 		};
 		$failed  = static function ( WP_Error $wp_error ) use ( &$error ): void {
@@ -200,6 +211,62 @@ final class Email_Sender {
 		$html = Email_Templates::fill( $text, array( '{order_link}' => sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( $link ) ) ) + array_map( 'esc_html', $values ) );
 
 		return '<!DOCTYPE html><html><body>' . str_replace( array( '<p>{payment_details}</p>', '{payment_details}' ), $payment, $html ) . '</body></html>';
+	}
+
+	/**
+	 * The QR images of the tickets of a paid order, when the server can draw PNG (GD) (ADR-0046).
+	 *
+	 * @param int $order_id The order.
+	 *
+	 * @return list<array{label: string, png: string}>
+	 */
+	private function tickets( int $order_id ): array {
+		if ( null === $this->orders ) {
+			return array();
+		}
+
+		$order = $this->orders->find( $order_id );
+
+		if ( null === $order ) {
+			return array();
+		}
+
+		$tickets = array();
+
+		foreach ( $this->orders->children( 'items', $order_id ) as $item ) {
+			$png = Qr_Code::png( Ticket_Codes::codec()->encode( (int) $order['event_id'], (int) $item['id'] ) );
+
+			if ( null === $png ) {
+				return array();
+			}
+
+			$tickets[] = array(
+				'label' => implode( ' · ', array_filter( array( (string) $item['type_name'], (string) ( $item['seat_key'] ?? $item['table_id'] ?? '' ), (string) $item['attendee_name'] ) ) ),
+				'png'   => $png,
+			);
+		}
+
+		return $tickets;
+	}
+
+	/**
+	 * The tickets section of the email: one embedded QR per ticket.
+	 *
+	 * @param list<array{label: string, png: string}> $tickets The tickets.
+	 */
+	private static function tickets_html( array $tickets ): string {
+		if ( array() === $tickets ) {
+			return '';
+		}
+
+		$html = '<h3>' . esc_html__( 'Your tickets', 'skaut-dance-events' ) . '</h3><p>' . esc_html__( 'Show the QR code of each ticket at the entrance, on your phone or printed.', 'skaut-dance-events' ) . '</p>';
+
+		foreach ( $tickets as $index => $ticket ) {
+			/* translators: %s: ticket type, place and attendee */
+			$html .= '<p><img src="cid:' . self::TICKET_CID . $index . '" width="200" height="200" alt="' . esc_attr( sprintf( __( 'Ticket QR code: %s', 'skaut-dance-events' ), $ticket['label'] ) ) . '"><br>' . esc_html( $ticket['label'] ) . '</p>';
+		}
+
+		return $html;
 	}
 
 	/**

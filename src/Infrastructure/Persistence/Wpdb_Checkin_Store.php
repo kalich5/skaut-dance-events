@@ -86,6 +86,34 @@ final class Wpdb_Checkin_Store implements Checkin_Store {
 	}
 
 	/**
+	 * What the door sees of a scanned ticket: type, place, names, order status and its check-in.
+	 *
+	 * @param int $item_id The ticket.
+	 *
+	 * @return array<string, string|null>|null
+	 */
+	public function details( int $item_id ): ?array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		$row = $this->wpdb->get_row( $this->wpdb->prepare( 'SELECT i.id, i.order_id, i.type_name, i.seat_key, i.table_id, i.attendee_name, o.variable_symbol, o.first_name, o.last_name, o.status, c.checked_in_at, u.display_name AS operator FROM %i i JOIN %i o ON o.id = i.order_id LEFT JOIN %i c ON c.order_item_id = i.id LEFT JOIN %i u ON u.ID = c.operator WHERE i.id = %d', $this->table( 'order_items' ), $this->table( 'orders' ), $this->table( 'checkins' ), $this->wpdb->users, $item_id ) ?? '', ARRAY_A );
+
+		return is_array( $row ) ? self::rows( array( $row ) )[0] : null;
+	}
+
+	/**
+	 * The other tickets of the same order that are not checked in yet.
+	 *
+	 * @param int $item_id The ticket.
+	 *
+	 * @return list<int>
+	 */
+	public function pending( int $item_id ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		$ids = $this->wpdb->get_col( $this->wpdb->prepare( 'SELECT i.id FROM %i i JOIN %i s ON s.order_id = i.order_id LEFT JOIN %i c ON c.order_item_id = i.id WHERE s.id = %d AND i.id <> %d AND c.order_item_id IS NULL ORDER BY i.id', $this->table( 'order_items' ), $this->table( 'order_items' ), $this->table( 'checkins' ), $item_id, $item_id ) ?? '' );
+
+		return array_map( 'intval', $ids );
+	}
+
+	/**
 	 * The event's tickets matching an attendee or buyer name, a variable symbol or a seat/table key.
 	 *
 	 * @param int    $event_id The event.

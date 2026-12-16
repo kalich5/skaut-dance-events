@@ -132,6 +132,32 @@ test( 'a ticket is checked in and the check-in undone', async ( { page } ) => {
 	).toHaveCount( 3 );
 } );
 
+test( 'a scanned ticket code checks the ticket in once', async ( { page } ) => {
+	// A barcode reader types the code and Enter into the focused field.
+	const content = await screen( page, 'checkin', `&event=${ EVENT }` );
+	const field = content.getByLabel(
+		'Ticket code (camera or barcode reader)'
+	);
+	const result = content.getByRole( 'status' ).last();
+
+	await expect( field ).toBeFocused();
+	await field.fill( process.env.E2E_TICKET_CODE ?? '' );
+	await field.press( 'Enter' );
+	await expect( result ).toContainText( 'Checked in' );
+	await expect( result ).toContainText( 'Petr Svoboda' );
+	await expect(
+		result.getByRole( 'button', { name: /Check in 1 more ticket/ } )
+	).toBeVisible();
+
+	await field.fill( process.env.E2E_TICKET_CODE ?? '' );
+	await field.press( 'Enter' );
+	await expect( result ).toContainText( 'Already checked in' );
+
+	await field.fill( 'SDE1.1.1.AAAAAAAAAAAAAAAAAAAAAA' );
+	await field.press( 'Enter' );
+	await expect( result ).toContainText( 'Not a valid ticket' );
+} );
+
 test( 'the check-in list downloads as CSV', async ( { page } ) => {
 	const content = await screen( page, 'overview', `&event=${ EVENT }` );
 	const [ download ] = await Promise.all( [

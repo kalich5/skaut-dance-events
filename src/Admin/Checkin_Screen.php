@@ -18,6 +18,7 @@ use SkautDance\Events\Application\Event\Event_Repository;
 use SkautDance\Events\Domain\Event\Event;
 use SkautDance\Events\Domain\Order\Order_Status;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store;
+use SkautDance\Events\Infrastructure\Rest\Rest_Api;
 
 /**
  * The door list (ADR-0035): search tickets and check them in, made for a phone, without JavaScript.
@@ -25,6 +26,11 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store;
 final class Checkin_Screen implements Screen {
 
 	public const SLUG = 'skaut-dance-events-checkin';
+
+	/**
+	 * The scanner script.
+	 */
+	public const SCRIPT = 'skaut-dance-events-checkin-scan';
 
 	/**
 	 * Constructs the screen.
@@ -82,7 +88,7 @@ final class Checkin_Screen implements Screen {
 		$event  = Overview_Screen::pick( $events, absint( $this->query( 'event' ) ), $this->clock->now() );
 		$search = mb_substr( trim( $this->query( 's' ) ), 0, 100 );
 
-		echo '<div class="wrap sde-checkin"><style>.sde-checkin input[type=search],.sde-checkin select{min-height:44px;font-size:16px;max-width:100%}.sde-checkin .button{min-height:44px;line-height:42px;padding:0 1.2em;font-size:16px}.sde-checkin__ticket{border:1px solid #c3c4c7;background:#fff;padding:.8em;margin:.6em 0;max-width:40em}.sde-checkin__ticket--done{border-left:6px solid #00a32a}.sde-checkin__ticket--blocked{border-left:6px solid #d63638}</style>';
+		echo '<div class="wrap sde-checkin"><style>.sde-checkin input[type=search],.sde-checkin select{min-height:44px;font-size:16px;max-width:100%}.sde-checkin .button{min-height:44px;line-height:42px;padding:0 1.2em;font-size:16px}.sde-checkin__ticket{border:1px solid #c3c4c7;background:#fff;padding:.8em;margin:.6em 0;max-width:40em}.sde-checkin__ticket--done{border-left:6px solid #00a32a}.sde-checkin__ticket--blocked{border-left:6px solid #d63638}.sde-scan__code{min-height:44px;font-size:16px;width:20em;max-width:100%}.sde-scan__video{display:block;width:100%;max-width:28em;margin:.6em 0;background:#000}.sde-scan__result{padding:1em;margin:.6em 0;max-width:40em;font-size:18px}.sde-scan__result strong{display:block;font-size:28px}.sde-scan__result--ok{background:#00a32a;color:#fff}.sde-scan__result--warn{background:#dba617;color:#1d2327}.sde-scan__result--error{background:#d63638;color:#fff}</style>';
 		printf( '<h1>%s</h1>', esc_html( $this->title() ) );
 
 		if ( null === $event || null === $event->id ) {
@@ -92,6 +98,7 @@ final class Checkin_Screen implements Screen {
 		}
 
 		$this->render_notice();
+		$this->render_scan( $event->id->value() );
 		$this->render_form( $events, $event, $search );
 
 		$counts = $this->checkins->counts( $event->id->value() );
@@ -129,6 +136,41 @@ final class Checkin_Screen implements Screen {
 		if ( '' !== $error ) {
 			printf( '<div class="notice notice-error" role="alert"><p>%s</p></div>', esc_html( $error ) );
 		}
+	}
+
+	/**
+	 * Renders the scanner (ADR-0046). Hidden until its script runs; the search below works without it.
+	 *
+	 * @param int $event_id The event at this door.
+	 */
+	private function render_scan( int $event_id ): void {
+		$plugin = defined( 'SKAUT_DANCE_EVENTS_FILE' ) ? (string) constant( 'SKAUT_DANCE_EVENTS_FILE' ) : '';
+		$asset  = '' === $plugin ? '' : dirname( $plugin ) . '/build/checkin-scan.asset.php';
+
+		if ( '' === $asset || ! is_readable( $asset ) ) {
+			return;
+		}
+
+		$data = require $asset;
+		wp_enqueue_script(
+			self::SCRIPT,
+			plugins_url( 'build/checkin-scan.js', $plugin ),
+			is_array( $data ) && is_array( $data['dependencies'] ?? null ) ? array_values( array_filter( $data['dependencies'], static fn( mixed $dependency ): bool => is_string( $dependency ) && '' !== $dependency ) ) : array(),
+			is_array( $data ) && is_string( $data['version'] ?? null ) ? $data['version'] : null,
+			array( 'in_footer' => true )
+		);
+		wp_set_script_translations( self::SCRIPT, 'skaut-dance-events', dirname( $plugin ) . '/languages' );
+
+		printf(
+			'<section class="sde-scan" hidden data-api="%1$s" data-nonce="%2$s" data-event="%3$d" aria-labelledby="sde-scan-title"><h2 id="sde-scan-title">%4$s</h2><form class="sde-scan__form"><label for="sde-scan-code">%5$s</label><br><input type="text" id="sde-scan-code" class="sde-scan__code" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"> <button type="submit" class="button">%6$s</button> <button type="button" class="button button-primary sde-scan__camera">%7$s</button></form><video class="sde-scan__video" playsinline muted hidden></video><div class="sde-scan__result" role="status" aria-live="assertive"></div></section>',
+			esc_url( rest_url( Rest_Api::NAMESPACE ) ),
+			esc_attr( wp_create_nonce( 'wp_rest' ) ),
+			absint( $event_id ),
+			esc_html__( 'Scan tickets', 'skaut-dance-events' ),
+			esc_html__( 'Ticket code (camera or barcode reader)', 'skaut-dance-events' ),
+			esc_html__( 'Check', 'skaut-dance-events' ),
+			esc_html__( 'Scan with camera', 'skaut-dance-events' )
+		);
 	}
 
 	/**
@@ -177,7 +219,7 @@ final class Checkin_Screen implements Screen {
 				$done ? ' sde-checkin__ticket--done' : ( $paid ? '' : ' sde-checkin__ticket--blocked' ),
 				esc_html( self::holder( $ticket ) ),
 				esc_html( implode( ' · ', array_filter( array( (string) $ticket['type_name'], (string) ( $ticket['seat_key'] ?? $ticket['table_id'] ?? '' ), 'VS ' . $ticket['variable_symbol'], $ticket['first_name'] . ' ' . $ticket['last_name'] ) ) ) ),
-				esc_html( $this->state( $ticket ) )
+				esc_html( self::state( $ticket ) )
 			);
 
 			if ( $done || $paid ) {
@@ -197,7 +239,7 @@ final class Checkin_Screen implements Screen {
 	 *
 	 * @param array<string, string|null> $ticket The ticket row.
 	 */
-	private static function holder( array $ticket ): string {
+	public static function holder( array $ticket ): string {
 		return '' !== (string) $ticket['attendee_name'] ? (string) $ticket['attendee_name'] : $ticket['first_name'] . ' ' . $ticket['last_name'];
 	}
 
@@ -206,7 +248,7 @@ final class Checkin_Screen implements Screen {
 	 *
 	 * @param array<string, string|null> $ticket The ticket row.
 	 */
-	private function state( array $ticket ): string {
+	public static function state( array $ticket ): string {
 		if ( null !== $ticket['checked_in_at'] ) {
 			$at = ( new DateTimeImmutable( $ticket['checked_in_at'], new DateTimeZone( 'UTC' ) ) )->getTimestamp();
 

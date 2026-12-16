@@ -24,6 +24,10 @@ wp option update skaut_dance_events_account_holder 'Skautské středisko'
 wp skaut-dance-events demo create --user=admin
 
 event="$(wp option pluck skaut_dance_events_demo event)"
+prefix="$(wp db prefix)"
+# The first ticket of demo order 2 (paid by bank, not checked in) for the scanning test.
+item="$(wp db query "SELECT i.id FROM ${prefix}sd_order_items i JOIN ${prefix}sd_orders o ON o.id = i.order_id WHERE o.email = 'demo2@example.org' ORDER BY i.id LIMIT 1" --skip-column-names)"
+code="$(wp eval "echo \\SkautDance\\Events\\Infrastructure\\WordPress\\Ticket_Codes::codec()->encode( ${event}, ${item} );")"
 wp rewrite structure "/%postname%/" --hard
 page="$(wp post create --post_type=page --post_status=publish --post_title=Ples --post_name=ples --porcelain \
 	--post_content="<!-- wp:skaut-dance-events/hall-map {\"event\":${event}} /--><!-- wp:skaut-dance-events/order /-->")"
@@ -39,6 +43,7 @@ done
 	echo "E2E_BASE_URL=$url"
 	echo "E2E_PAGE=/ples/"
 	echo "E2E_EVENT=$event"
+	echo "E2E_TICKET_CODE=$code"
 	echo "E2E_USER=admin"
 	echo "E2E_PASSWORD=$password"
 } >> "${GITHUB_ENV:-/dev/null}"

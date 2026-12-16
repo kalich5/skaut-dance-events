@@ -13,7 +13,7 @@ if [ "${1:-}" != "--skip-build" ]; then
 	npm run build
 fi
 
-for entry in hall-editor hall-map-editor hall-map-view order-editor; do
+for entry in hall-editor hall-map-editor hall-map-view order-editor checkin-scan; do
 	if [ ! -f "build/${entry}.js" ] || [ ! -f "build/${entry}.asset.php" ]; then
 		echo "Missing build/${entry}.js or its asset file; run npm run build." >&2
 		exit 1

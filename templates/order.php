@@ -10,7 +10,8 @@
  * - `status`          string The status value; `status_label` its name.
  * - `total`           string The formatted total.
  * - `due`             string The formatted deadline, empty when paid or cancelled.
- * - `tickets`         list<array{name: string, place: string, price: string, attendee: string}>
+ * - `tickets`         list<array{qr: string, name: string, place: string, price: string, attendee: string}>;
+ *                     `qr` is the ticket's QR image (a data URI) once the order is paid, else empty (ADR-0046).
  * - `payment`         array{account: string, iban: string, holder: string, message: string, qr: string}|null
  * Ticket cells carry `data-label` with their column header for the narrow-screen card layout (ADR-0037).
  *
@@ -53,6 +54,19 @@ defined( 'ABSPATH' ) || exit;
 	</table>
 	<?php if ( '' !== $args['due'] ) : ?>
 		<p><?php echo esc_html( sprintf( /* translators: %s: payment deadline */ __( 'Please pay by %s.', 'skaut-dance-events' ), $args['due'] ) ); ?></p>
+	<?php endif; ?>
+	<?php if ( array() !== array_filter( array_column( $args['tickets'], 'qr' ) ) ) : ?>
+		<h3><?php esc_html_e( 'Your tickets', 'skaut-dance-events' ); ?></h3>
+		<p><?php esc_html_e( 'Show the QR code of each ticket at the entrance, on your phone or printed.', 'skaut-dance-events' ); ?></p>
+		<div class="sde-order__tickets">
+			<?php foreach ( $args['tickets'] as $skaut_dance_events_ticket ) : ?>
+				<?php $skaut_dance_events_label = implode( ' · ', array_filter( array( $skaut_dance_events_ticket['name'], $skaut_dance_events_ticket['place'], $skaut_dance_events_ticket['attendee'] ) ) ); ?>
+				<figure class="sde-order__ticket">
+					<img src="<?php echo esc_attr( $skaut_dance_events_ticket['qr'] ); ?>" alt="<?php echo esc_attr( sprintf( /* translators: %s: ticket type, place and attendee */ __( 'Ticket QR code: %s', 'skaut-dance-events' ), $skaut_dance_events_label ) ); ?>" width="200" height="200">
+					<figcaption><?php echo esc_html( $skaut_dance_events_label ); ?></figcaption>
+				</figure>
+			<?php endforeach; ?>
+		</div>
 	<?php endif; ?>
 	<?php if ( null !== $args['payment'] ) : ?>
 		<dl class="sde-order__payment">

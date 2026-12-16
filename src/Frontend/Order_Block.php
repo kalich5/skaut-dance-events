@@ -25,6 +25,7 @@ use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
 use SkautDance\Events\Infrastructure\WordPress\Money_Formatter;
 use SkautDance\Events\Infrastructure\WordPress\Order_Link;
 use SkautDance\Events\Infrastructure\WordPress\Qr_Code;
+use SkautDance\Events\Infrastructure\WordPress\Ticket_Codes;
 
 /**
  * The guest order block (ADR-0031): shows one order to whoever has its signed link, read-only.
@@ -140,15 +141,7 @@ final class Order_Block {
 				'status_label'    => self::status_label( $status ),
 				'total'           => Money_Formatter::format( $total ),
 				'due'             => $unpaid ? (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $due_at->getTimestamp() ) : '',
-				'tickets'         => array_map(
-					static fn ( array $item ): array => array(
-						'name'     => (string) $item['type_name'],
-						'place'    => (string) ( $item['seat_key'] ?? $item['table_id'] ?? '' ),
-						'price'    => Money_Formatter::format( new Money( (int) $item['unit_amount'], Currency::from_code( (string) $item['currency'] ) ) ),
-						'attendee' => (string) $item['attendee_name'],
-					),
-					$this->orders->children( 'items', (int) $order['id'] )
-				),
+				'tickets'         => $this->tickets( $order, Order_Status::Paid === $status ),
 				'payment'         => null === $payment ? null : array(
 					'account' => $payment->account,
 					'iban'    => $payment->iban,
@@ -157,6 +150,29 @@ final class Order_Block {
 					'qr'      => 'data:image/svg+xml;base64,' . base64_encode( Qr_Code::svg( $payment->spd ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- An inline image.
 				),
 			)
+		);
+	}
+
+	/**
+	 * The tickets of an order for the page, with their QR codes once it is paid (ADR-0046).
+	 *
+	 * @param array<string, string|null> $order The order row.
+	 * @param bool                       $paid  Whether the order is paid.
+	 *
+	 * @return list<array{qr: string, name: string, place: string, price: string, attendee: string}>
+	 */
+	private function tickets( array $order, bool $paid ): array {
+		$event = (int) $order['event_id'];
+
+		return array_map(
+			static fn ( array $item ): array => array(
+				'qr'       => $paid ? Ticket_Codes::svg_uri( $event, (int) $item['id'] ) : '',
+				'name'     => (string) $item['type_name'],
+				'place'    => (string) ( $item['seat_key'] ?? $item['table_id'] ?? '' ),
+				'price'    => Money_Formatter::format( new Money( (int) $item['unit_amount'], Currency::from_code( (string) $item['currency'] ) ) ),
+				'attendee' => (string) $item['attendee_name'],
+			),
+			$this->orders->children( 'items', (int) $order['id'] )
 		);
 	}
 

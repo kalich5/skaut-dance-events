@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use SkautDance\Events\Application\Checkin\Checkin_Service;
 use SkautDance\Events\Application\Checkin\Checkin_Store;
 use SkautDance\Events\Application\Checkin\Invalid_Checkin;
+use SkautDance\Events\Application\Checkin\Ticket_Code;
 use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
 
 /**
@@ -21,6 +22,7 @@ use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
  *
  * @covers \SkautDance\Events\Application\Checkin\Checkin_Service
  * @covers \SkautDance\Events\Application\Checkin\Invalid_Checkin
+ * @covers \SkautDance\Events\Application\Checkin\Ticket_Code
  */
 final class Checkin_Service_Test extends TestCase implements Checkin_Store {
 
@@ -77,6 +79,35 @@ final class Checkin_Service_Test extends TestCase implements Checkin_Store {
 		$this->assertSame( array(), $this->checkins );
 		$this->assertSame( 'not_checked_in', $this->error( fn () => $service->undo( 1, 5, 8 ) ) );
 		$this->assertSame( array( '1:check_in:7', '1:undo:8' ), $this->log );
+	}
+
+	/**
+	 * Tests the results of scanned codes (ADR-0046).
+	 */
+	public function test_scan(): void {
+		$service = new Checkin_Service( $this, new Fixed_Clock( new DateTimeImmutable( '2027-03-01 19:00 UTC' ) ) );
+		$codes   = new Ticket_Code( 'secret', 1 );
+		$scan    = fn ( string $code, int $event = 5 ): array => $service->scan( $codes, $code, $event, 7 );
+
+		$this->assertSame(
+			array(
+				'result' => 'checked_in',
+				'item'   => 1,
+			),
+			$scan( $codes->encode( 5, 1 ) )
+		);
+		$this->assertSame( 'duplicate', $scan( $codes->encode( 5, 1 ) )['result'] );
+		$this->assertSame( 'unpaid', $scan( $codes->encode( 5, 2 ) )['result'] );
+		$this->assertSame( 'other_event', $scan( $codes->encode( 6, 1 ) )['result'] );
+		$this->assertSame( 'invalid', $scan( $codes->encode( 5, 9 ) )['result'], 'A signed code of a deleted ticket.' );
+		$this->assertSame(
+			array(
+				'result' => 'invalid',
+				'item'   => 0,
+			),
+			$scan( ( new Ticket_Code( 'other', 1 ) )->encode( 5, 1 ) )
+		);
+		$this->assertSame( array( 1 => 7 ), $this->checkins );
 	}
 
 	/**
