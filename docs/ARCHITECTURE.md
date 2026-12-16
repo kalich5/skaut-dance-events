@@ -308,3 +308,7 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 ## Responsive UX (ADR-0037)
 
 - Cart bar in `assets/src/hall-map/cart.ts` (`showBar`, `ticketCount`); card layout in the block `style.css` files driven by `data-label`.
+
+## Security audit (ADR-0038)
+
+- Report in `docs/security/AUDIT-2026-12.md`; capability matrix test in `tests/Integration/Capability_Matrix_Test.php`.

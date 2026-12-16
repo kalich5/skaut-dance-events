@@ -31,8 +31,8 @@
 | 26 | DONE | unit + integration in CI | Check-in screen for phones: search, check in paid tickets once, undo with log, check-in export, Overview count (ADR-0035) |
 | 27 | DONE | JS (axe-core) + integration in CI | WCAG 2.2 AA for the public part and check-in: roving tabindex map, first-error focus, expiry announcement, named check-in buttons (ADR-0036) |
 | 28 | DONE | JS (jsdom) + integration in CI, manual check at 375 px | Cart bar on phones, ticket tables as cards on narrow screens, stacked payment details (ADR-0037) |
-| 29 | READY | — | Needs detailing and approval |
-| 30 | BLOCKED | — | — |
+| 29 | DONE | integration (capability matrix, hostile input) in CI | Security audit: no critical/high; fixed standing oversell race, links in emails, POST-only actions, ticket type capability; open items in `docs/security/AUDIT-2026-12.md` (ADR-0038) |
+| 30 | READY | — | Needs detailing and approval |
 | 31 | BLOCKED | — | — |
 | 32 | BLOCKED | — | — |
 | 33 | BLOCKED | — | — |

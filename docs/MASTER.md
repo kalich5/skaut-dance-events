@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 29 — Security Audit**
+**Phase 30 — GDPR Review**
 Status: READY (needs detailing and approval)
-File: `docs/phases/29-security-audit.md`
+File: `docs/phases/30-gdpr-review.md`
 
 ## Supported Platform and Compatibility
 
