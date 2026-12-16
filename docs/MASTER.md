@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 38 — Admin UAT**
-Status: READY (needs detailing and approval)
-File: `docs/phases/38-admin-uat.md`
+**Phase 37B — Order PDF with One QR Code**
+Status: READY (planned, needs approval)
+File: `docs/phases/37b-order-pdf.md`
 
 ## Supported Platform and Compatibility
 
