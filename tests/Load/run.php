@@ -22,7 +22,7 @@ $runner    = new Load_Scenarios();
 $failed    = false;
 
 foreach ( array() === $scenarios ? Load_Scenarios::NAMES : $scenarios as $scenario ) {
-	$context = $runner->prepare( $scenario );
+	$context = $runner->prepare( $scenario, $workers );
 	$file    = (string) tempnam( sys_get_temp_dir(), 'sde-load' );
 	file_put_contents( $file, (string) wp_json_encode( $context ) );
 	$start     = microtime( true ) + 10;
@@ -57,8 +57,8 @@ foreach ( array() === $scenarios ? Load_Scenarios::NAMES : $scenarios as $scenar
 		fclose( $pipes[1] );
 		fclose( $pipes[2] );
 		proc_close( $process );
-		$line          = strrchr( $out, 'RESULT:' );
-		$decoded       = false === $line ? null : json_decode( substr( $line, 7 ), true );
+		$at            = strrpos( $out, 'RESULT:' );
+		$decoded       = false === $at ? null : json_decode( trim( substr( $out, $at + 7 ) ), true );
 		$results[ $i ] = is_array( $decoded ) ? $decoded : array(
 			'outcome' => 'error: no result: ' . substr( trim( $err . ' ' . $out ), 0, 500 ),
 			'ms'      => 0,
