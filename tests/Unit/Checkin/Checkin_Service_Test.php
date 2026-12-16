@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use SkautDance\Events\Application\Checkin\Checkin_Service;
 use SkautDance\Events\Application\Checkin\Checkin_Store;
 use SkautDance\Events\Application\Checkin\Invalid_Checkin;
+use SkautDance\Events\Application\Checkin\Ticket_Code;
 use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
 
 /**
@@ -21,6 +22,7 @@ use SkautDance\Events\Tests\Unit\Event\Fixed_Clock;
  *
  * @covers \SkautDance\Events\Application\Checkin\Checkin_Service
  * @covers \SkautDance\Events\Application\Checkin\Invalid_Checkin
+ * @covers \SkautDance\Events\Application\Checkin\Ticket_Code
  */
 final class Checkin_Service_Test extends TestCase implements Checkin_Store {
 
@@ -77,6 +79,46 @@ final class Checkin_Service_Test extends TestCase implements Checkin_Store {
 		$this->assertSame( array(), $this->checkins );
 		$this->assertSame( 'not_checked_in', $this->error( fn () => $service->undo( 1, 5, 8 ) ) );
 		$this->assertSame( array( '1:check_in:7', '1:undo:8' ), $this->log );
+	}
+
+	/**
+	 * Tests reading scanned order codes and what the door does with the order (ADR-0047).
+	 */
+	public function test_scan(): void {
+		$codes = new Ticket_Code( 'secret', 1 );
+
+		$this->assertSame(
+			array(
+				'result' => 'order',
+				'order'  => 12,
+			),
+			Checkin_Service::scan( $codes, $codes->encode( 5, 12 ), 5 )
+		);
+		$this->assertSame( 'other_event', Checkin_Service::scan( $codes, $codes->encode( 6, 12 ), 5 )['result'] );
+		$this->assertSame(
+			array(
+				'result' => 'invalid',
+				'order'  => 0,
+			),
+			Checkin_Service::scan( $codes, ( new Ticket_Code( 'other', 1 ) )->encode( 5, 12 ), 5 )
+		);
+
+		$in   = array(
+			'status'        => 'paid',
+			'checked_in_at' => '2027-03-01 19:00:00',
+		);
+		$out  = array(
+			'status'        => 'paid',
+			'checked_in_at' => null,
+		);
+		$owed = array(
+			'status'        => 'overdue',
+			'checked_in_at' => null,
+		);
+		$this->assertSame( 'ready', Checkin_Service::order_result( array( $in, $out ) ) );
+		$this->assertSame( 'duplicate', Checkin_Service::order_result( array( $in, $in ) ) );
+		$this->assertSame( 'unpaid', Checkin_Service::order_result( array( $owed ) ) );
+		$this->assertSame( 'invalid', Checkin_Service::order_result( array() ), 'No tickets at this event.' );
 	}
 
 	/**

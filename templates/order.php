@@ -11,6 +11,8 @@
  * - `total`           string The formatted total.
  * - `due`             string The formatted deadline, empty when paid or cancelled.
  * - `tickets`         list<array{name: string, place: string, price: string, attendee: string}>
+ * - `entry`           array{qr: string, pdf: string}|null Once paid: the order's QR image (a data URI) and the URL of
+ *                     its PDF (ADR-0047).
  * - `payment`         array{account: string, iban: string, holder: string, message: string, qr: string}|null
  * Ticket cells carry `data-label` with their column header for the narrow-screen card layout (ADR-0037).
  *
@@ -53,6 +55,12 @@ defined( 'ABSPATH' ) || exit;
 	</table>
 	<?php if ( '' !== $args['due'] ) : ?>
 		<p><?php echo esc_html( sprintf( /* translators: %s: payment deadline */ __( 'Please pay by %s.', 'skaut-dance-events' ), $args['due'] ) ); ?></p>
+	<?php endif; ?>
+	<?php if ( null !== $args['entry'] ) : ?>
+		<h3><?php esc_html_e( 'Your tickets', 'skaut-dance-events' ); ?></h3>
+		<p><?php esc_html_e( 'Show this QR code at the entrance, on your phone or printed. It admits the whole order.', 'skaut-dance-events' ); ?></p>
+		<img class="sde-order__entry" src="<?php echo esc_attr( $args['entry']['qr'] ); ?>" alt="<?php esc_attr_e( 'Entrance QR code of this order', 'skaut-dance-events' ); ?>" width="200" height="200">
+		<p><a class="wp-element-button" href="<?php echo esc_url( $args['entry']['pdf'] ); ?>" download><?php esc_html_e( 'Download tickets (PDF)', 'skaut-dance-events' ); ?></a></p>
 	<?php endif; ?>
 	<?php if ( null !== $args['payment'] ) : ?>
 		<dl class="sde-order__payment">

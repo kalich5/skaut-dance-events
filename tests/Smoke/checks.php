@@ -33,7 +33,7 @@ $skaut_dance_events_check( array_key_exists( '/' . Rest_Api::NAMESPACE, rest_get
 $skaut_dance_events_check( WP_Block_Type_Registry::get_instance()->is_registered( 'skaut-dance-events/hall-map' ), 'hall map block' );
 $skaut_dance_events_check( WP_Block_Type_Registry::get_instance()->is_registered( 'skaut-dance-events/order' ), 'order block' );
 
-foreach ( array( 'hall-editor', 'hall-map-editor', 'hall-map-view', 'order-editor' ) as $skaut_dance_events_entry ) {
+foreach ( array( 'hall-editor', 'hall-map-editor', 'hall-map-view', 'order-editor', 'checkin-scan' ) as $skaut_dance_events_entry ) {
 	$skaut_dance_events_check( is_readable( WP_PLUGIN_DIR . '/skaut-dance-events/build/' . $skaut_dance_events_entry . '.js' ), 'build/' . $skaut_dance_events_entry . '.js' );
 }
 

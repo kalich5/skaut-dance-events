@@ -4,8 +4,9 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f95324041d7017ecf04586c9d4fa56c2",
-    "packages": [
+    "content-hash": "26be48df531ac6bae8e1422b45d6e960",
+    "packages": [],
+    "packages-dev": [
         {
             "name": "chillerlan/php-qrcode",
             "version": "5.0.5",
@@ -169,9 +170,7 @@
             ],
             "time": "2026-03-20T21:10:52+00:00",
             "published-time": "2026-03-20T21:26:09+00:00"
-        }
-    ],
-    "packages-dev": [
+        },
         {
             "name": "dealerdirect/phpcodesniffer-composer-installer",
             "version": "v1.2.1",
@@ -2626,6 +2625,61 @@
             ],
             "time": "2020-09-28T06:39:44+00:00",
             "published-time": "2020-09-28T06:40:08+00:00"
+        },
+        {
+            "name": "setasign/tfpdf",
+            "version": "v1.34",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/Setasign/tFPDF.git",
+                "reference": "69b06444b929e0d54ffbb5efcadfe97ecbad831b"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/Setasign/tFPDF/zipball/69b06444b929e0d54ffbb5efcadfe97ecbad831b",
+                "reference": "69b06444b929e0d54ffbb5efcadfe97ecbad831b",
+                "shasum": ""
+            },
+            "type": "library",
+            "autoload": {
+                "classmap": [
+                    "tfpdf.php",
+                    "font/unifont/ttfonts.php"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "LGPL-2.1"
+            ],
+            "authors": [
+                {
+                    "name": "Ian Back"
+                },
+                {
+                    "name": "Tycho Veltmeijer",
+                    "email": "tfpdf@tychoveltmeijer.nl",
+                    "role": "Maintainer"
+                },
+                {
+                    "name": "Olivier Plathey",
+                    "email": "oliver@fpdf.org",
+                    "homepage": "http://fpdf.org/"
+                }
+            ],
+            "description": "This class is a modified version of FPDF that adds UTF-8 support. The latest version is based on FPDF 1.85.",
+            "homepage": "http://fpdf.org/en/script/script92.php",
+            "keywords": [
+                "fpdf",
+                "pdf",
+                "tfpdf",
+                "unicode"
+            ],
+            "support": {
+                "issues": "https://github.com/Setasign/tFPDF/issues",
+                "source": "https://github.com/Setasign/tFPDF/tree/v1.34"
+            },
+            "time": "2026-10-12T08:18:19+00:00",
+            "published-time": "2026-10-12T08:24:15+00:00"
         },
         {
             "name": "slevomat/coding-standard",

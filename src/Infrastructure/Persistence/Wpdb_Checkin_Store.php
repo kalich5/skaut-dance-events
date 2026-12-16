@@ -86,6 +86,21 @@ final class Wpdb_Checkin_Store implements Checkin_Store {
 	}
 
 	/**
+	 * The tickets of an order at an event, as the door sees them (ADR-0047).
+	 *
+	 * @param int $order_id The order.
+	 * @param int $event_id The event.
+	 *
+	 * @return list<array<string, string|null>>
+	 */
+	public function order_tickets( int $order_id, int $event_id ): array {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Custom tables; prepared inline with %i.
+		$rows = $this->wpdb->get_results( $this->wpdb->prepare( 'SELECT i.id, i.type_name, i.seat_key, i.table_id, i.attendee_name, o.variable_symbol, o.first_name, o.last_name, o.status, c.checked_in_at, u.display_name AS operator FROM %i i JOIN %i o ON o.id = i.order_id LEFT JOIN %i c ON c.order_item_id = i.id LEFT JOIN %i u ON u.ID = c.operator WHERE i.order_id = %d AND i.event_id = %d ORDER BY i.id', $this->table( 'order_items' ), $this->table( 'orders' ), $this->table( 'checkins' ), $this->wpdb->users, $order_id, $event_id ) ?? '', ARRAY_A );
+
+		return self::rows( $rows );
+	}
+
+	/**
 	 * The event's tickets matching an attendee or buyer name, a variable symbol or a seat/table key.
 	 *
 	 * @param int    $event_id The event.

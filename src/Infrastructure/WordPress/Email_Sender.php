@@ -10,6 +10,7 @@ declare( strict_types = 1 );
 namespace SkautDance\Events\Infrastructure\WordPress;
 
 use SkautDance\Events\Application\Clock;
+use SkautDance\Events\Application\Email\Email_Type;
 use SkautDance\Events\Application\Email\Queued_Email;
 use SkautDance\Events\Application\Payment\Payment_Instructions;
 use SkautDance\Events\Application\Payment\Payment_Provider;
@@ -29,6 +30,7 @@ final class Email_Sender {
 
 	private const QR_CID = 'sde-qr';
 
+
 	/**
 	 * Constructs the sender.
 	 *
@@ -36,12 +38,14 @@ final class Email_Sender {
 	 * @param Payment_Provider $payments  The payment instructions.
 	 * @param Email_Templates  $templates The templates and sender.
 	 * @param Clock            $clock     The clock.
+	 * @param Order_Pdfs|null  $pdfs   The order PDFs, attached to the paid email (ADR-0047); none without.
 	 */
 	public function __construct(
 		private readonly Wpdb_Email_Queue $queue,
 		private readonly Payment_Provider $payments,
 		private readonly Email_Templates $templates,
-		private readonly Clock $clock
+		private readonly Clock $clock,
+		private readonly ?Order_Pdfs $pdfs = null
 	) {}
 
 	/**
@@ -132,14 +136,26 @@ final class Email_Sender {
 		$body    = $this->templates->body( $email->type );
 		$subject = trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( Email_Templates::fill( $this->templates->subject( $email->type ), $values ) ) ) );
 		$text    = wp_strip_all_tags( Email_Templates::fill( $body, $values + array( '{payment_details}' => self::payment_text( $email, $payment ) ) ) );
+		$pdf     = Email_Type::Paid === $email->type && null !== $this->pdfs ? $this->pdfs->pdf( $email->order->id ) : null;
 		$html    = self::html( $body, $values, self::payment_html( $email, $payment, null !== $qr ) );
-		$error   = null;
 
-		$prepare = static function ( $mailer ) use ( $text, $qr ): void {
+		if ( null !== $pdf ) {
+			$note  = __( 'Your tickets are attached as a PDF. Show its QR code at the entrance; it admits the whole order.', 'skaut-dance-events' );
+			$html  = str_replace( '</body>', '<p>' . esc_html( $note ) . '</p></body>', $html );
+			$text .= "\n\n" . $note;
+		}
+
+		$error = null;
+
+		$prepare = static function ( $mailer ) use ( $text, $qr, $pdf ): void {
 			$mailer->AltBody = $text; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer API.
 
 			if ( null !== $qr ) {
 				$mailer->addStringEmbeddedImage( $qr, self::QR_CID, 'qr-platba.png', 'base64', 'image/png' );
+			}
+
+			if ( null !== $pdf ) {
+				$mailer->addStringAttachment( $pdf['bytes'], $pdf['name'], 'base64', 'application/pdf' );
 			}
 		};
 		$failed  = static function ( WP_Error $wp_error ) use ( &$error ): void {

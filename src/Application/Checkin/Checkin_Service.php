@@ -60,6 +60,50 @@ final class Checkin_Service {
 	}
 
 	/**
+	 * Reads a scanned order code (ADR-0047): `invalid` (no order of this site), `other_event` (a genuine code of
+	 * another event) or `order` with the order; nothing is checked in until the operator confirms.
+	 *
+	 * @param Ticket_Code $codes    The site's codes.
+	 * @param string      $code     The scanned text.
+	 * @param int         $event_id The event at this door.
+	 *
+	 * @return array{result: string, order: int}
+	 */
+	public static function scan( Ticket_Code $codes, string $code, int $event_id ): array {
+		$order = $codes->decode( $code );
+
+		if ( null === $order ) {
+			return array(
+				'result' => 'invalid',
+				'order'  => 0,
+			);
+		}
+
+		return array(
+			'result' => $event_id === $order['event'] ? 'order' : 'other_event',
+			'order'  => $order['order'],
+		);
+	}
+
+	/**
+	 * What the door does with a scanned order: `ready` (paid, someone not in yet), `duplicate` (everyone is in),
+	 * `unpaid`, or `invalid` (no tickets at this event).
+	 *
+	 * @param list<array<string, string|null>> $tickets The order's tickets with `status` and `checked_in_at`.
+	 */
+	public static function order_result( array $tickets ): string {
+		if ( array() === $tickets ) {
+			return 'invalid';
+		}
+
+		if ( Order_Status::Paid->value !== $tickets[0]['status'] ) {
+			return 'unpaid';
+		}
+
+		return in_array( null, array_column( $tickets, 'checked_in_at' ), true ) ? 'ready' : 'duplicate';
+	}
+
+	/**
 	 * Undoes a check-in made by mistake.
 	 *
 	 * @param int $item_id  The ticket.

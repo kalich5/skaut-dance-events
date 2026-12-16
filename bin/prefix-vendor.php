@@ -52,4 +52,46 @@ foreach ( $packages as $package ) {
 	}
 }
 
+// tFPDF (PDF tickets, ADR-0047): no namespace upstream, so one is added. It never writes or includes its font
+// cache in the plugin folder (writable plugin folders would run that PHP); metrics are read from the font instead.
+$source = $root . '/vendor/setasign/tfpdf';
+$out    = $target . '/setasign/tfpdf';
+mkdir( $out . '/font/unifont', 0777, true );
+$patches = array(
+	'tfpdf.php'                  => array(
+		"<?php\n"                                             => "<?php\nnamespace SkautDance\\Events\\Vendor\\tFPDF;\n",
+		'new Exception('                                      => 'new \\Exception(',
+		"defined('FPDF_FONTPATH')"                            => 'false',
+		'defined("_SYSTEM_TTFONTS")'                          => 'false',
+		"file_exists(\$unifilename.'.mtx.php')"                => 'false',
+		"is_writable(dirname(\$this->fontpath.'unifont/'.'x'))" => 'false',
+		"file_exists(\$font['unifilename'].'.cw127.php')"      => 'false',
+		"is_writable(dirname(\$this->fontpath.'unifont/x'))"   => 'false',
+	),
+	'font/unifont/ttfonts.php' => array(
+		"<?php\n" => "<?php\nnamespace SkautDance\\Events\\Vendor\\tFPDF;\n",
+	),
+);
+
+foreach ( $patches as $file => $replacements ) {
+	$code = (string) file_get_contents( $source . '/' . $file );
+
+	foreach ( $replacements as $from => $to ) {
+		if ( ! str_contains( $code, $from ) ) {
+			fwrite( STDERR, "tFPDF changed: {$from} not found in {$file}.\n" );
+			exit( 1 );
+		}
+
+		$code = str_replace( $from, $to, $code );
+	}
+
+	file_put_contents( $out . '/' . $file, $code );
+}
+
+foreach ( array( 'DejaVuSans.ttf', 'DejaVuSans-Bold.ttf', 'DejaVu_LICENSE.txt' ) as $font ) {
+	copy( $source . '/font/unifont/' . $font, $out . '/font/unifont/' . $font );
+}
+
+copy( $source . '/composer.json', $out . '/composer.json' );
+
 echo "Prefixed into vendor-prefixed/.\n";

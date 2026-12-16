@@ -153,3 +153,32 @@ Then the reservation no longer exists (`404`). A seat lost meanwhile → `409`.
 
 `GET`/`PUT /hall-templates/{id}/layout` — the hall editor (ADR-0017),
 capability `sd_manage_halls`, cookie + `wp_rest` nonce.
+
+## Check-in
+
+Capability `sd_manage_checkin`, cookie + `wp_rest` nonce (ADR-0046).
+
+`POST /checkin/scan` — body `{ "event": 5, "code": "SDE1.5.12.…" }`. Shows the
+order of a QR code (ADR-0047); checks nothing in. Answer `200`:
+
+```json
+{
+  "result": "ready",
+  "message": "Paid – confirm who is here",
+  "order": {
+    "holder": "Eva Malá",
+    "line": "VS 2027000012 · 2 tickets",
+    "tickets": [
+      { "id": 124, "label": "Adult · t2:1", "checked_in": false, "state": "Paid, not checked in" }
+    ]
+  }
+}
+```
+
+`result` is `ready` (paid, someone not in), `duplicate` (all in), `unpaid`,
+`other_event` or `invalid`; `order` is null for `invalid` and `other_event`.
+Ten invalid codes in 10 minutes per user answer `429`.
+
+`POST /checkin/tickets` — body `{ "event": 5, "items": [124, 125] }` (1–50).
+Checks in each confirmed ticket under the usual rules; answer
+`{ "checked_in": 2, "message": "2 tickets checked in." }`.

@@ -68,6 +68,7 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Payment_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Reservation_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Ticket_Type_Repository;
+use SkautDance\Events\Infrastructure\Rest\Checkin_Controller;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
@@ -75,6 +76,7 @@ use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
 use SkautDance\Events\Infrastructure\WordPress\Email_Sender;
 use SkautDance\Events\Infrastructure\WordPress\Email_Templates;
 use SkautDance\Events\Infrastructure\WordPress\Order_Expiry;
+use SkautDance\Events\Infrastructure\WordPress\Order_Pdfs;
 use SkautDance\Events\Infrastructure\WordPress\Reservation_Cleanup;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Clock;
 use SkautDance\Events\Infrastructure\WordPress\WordPress_Hooks;
@@ -143,12 +145,13 @@ require_once __DIR__ . '/autoload.php';
 		),
 		new Hall_Layout_Controller( $hall_service ),
 		new Hall_Map_Block( __FILE__, $public_map, $events ),
-		new Order_Block( __FILE__, new Wpdb_Order_Query( $GLOBALS['wpdb'] ), $payments, new Rate_Limiter(), $clock ),
+		new Order_Block( __FILE__, new Wpdb_Order_Query( $GLOBALS['wpdb'] ), $payments, new Rate_Limiter(), $clock, new Order_Pdfs( new Wpdb_Order_Query( $GLOBALS['wpdb'] ) ) ),
 		new Public_Hall_Controller( $public_map ),
 		new Reservation_Controller( $reserve, $checkout, new Rate_Limiter() ),
 		new Reservation_Cleanup( $reservations, $clock ),
 		new Order_Expiry( new Order_Service( $orders, $clock ) ),
-		new Email_Sender( $emails, $payments, new Email_Templates(), $clock )
+		new Email_Sender( $emails, $payments, new Email_Templates(), $clock, new Order_Pdfs( new Wpdb_Order_Query( $GLOBALS['wpdb'] ) ) ),
+		new Checkin_Controller( new Checkin_Service( $door, $clock ), $door, new Rate_Limiter() )
 	) )->register();
 
 	if ( defined( 'WP_CLI' ) && WP_CLI ) {

@@ -24,7 +24,9 @@ use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
 use SkautDance\Events\Infrastructure\WordPress\Money_Formatter;
 use SkautDance\Events\Infrastructure\WordPress\Order_Link;
+use SkautDance\Events\Infrastructure\WordPress\Order_Pdfs;
 use SkautDance\Events\Infrastructure\WordPress\Qr_Code;
+use SkautDance\Events\Infrastructure\WordPress\Ticket_Codes;
 
 /**
  * The guest order block (ADR-0031): shows one order to whoever has its signed link, read-only.
@@ -39,6 +41,11 @@ final class Order_Block {
 	private const LIMIT_ACTION = 'order_page';
 
 	/**
+	 * The query parameter that downloads the order's PDF (ADR-0047).
+	 */
+	public const PDF_PARAM = 'sde_pdf';
+
+	/**
 	 * Constructs the block.
 	 *
 	 * @param string           $plugin_file The main plugin file.
@@ -46,13 +53,15 @@ final class Order_Block {
 	 * @param Payment_Provider $payments    The payment instructions.
 	 * @param Rate_Limiter     $limiter     Limits wrong tokens per client.
 	 * @param Clock            $clock       The clock.
+	 * @param Order_Pdfs       $pdfs        The order PDFs.
 	 */
 	public function __construct(
 		private readonly string $plugin_file,
 		private readonly Wpdb_Order_Query $orders,
 		private readonly Payment_Provider $payments,
 		private readonly Rate_Limiter $limiter,
-		private readonly Clock $clock
+		private readonly Clock $clock,
+		private readonly Order_Pdfs $pdfs
 	) {}
 
 	/**
@@ -99,6 +108,48 @@ final class Order_Block {
 		header( 'Cache-Control: no-store, private' );
 		header( 'Referrer-Policy: no-referrer' );
 		header( 'X-Robots-Tag: noindex, nofollow' );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A signed read-only link, verified in download().
+		if ( ! isset( $_GET[ self::PDF_PARAM ] ) ) {
+			return;
+		}
+
+		$pdf = $this->download( $this->token() );
+
+		if ( null === $pdf ) {
+			return;
+		}
+
+		header( 'Content-Type: application/pdf' );
+		header( 'Content-Disposition: attachment; filename="' . $pdf['name'] . '"' );
+		header( 'Content-Length: ' . strlen( $pdf['bytes'] ) );
+		echo $pdf['bytes']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- PDF bytes.
+		exit;
+	}
+
+	/**
+	 * The PDF of the order of a valid link, rate limited like the page; null shows the page instead.
+	 *
+	 * @param string $token The token.
+	 *
+	 * @return array{name: string, bytes: string}|null
+	 */
+	private function download( string $token ): ?array {
+		$client = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+
+		if ( $this->limiter->blocked( self::LIMIT_ACTION, $client ) ) {
+			return null;
+		}
+
+		$order = $this->order( $token );
+
+		if ( null === $order ) {
+			$this->limiter->hit( self::LIMIT_ACTION, $client );
+
+			return null;
+		}
+
+		return $this->pdfs->pdf( (int) $order['id'] );
 	}
 
 	/**
@@ -140,15 +191,8 @@ final class Order_Block {
 				'status_label'    => self::status_label( $status ),
 				'total'           => Money_Formatter::format( $total ),
 				'due'             => $unpaid ? (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $due_at->getTimestamp() ) : '',
-				'tickets'         => array_map(
-					static fn ( array $item ): array => array(
-						'name'     => (string) $item['type_name'],
-						'place'    => (string) ( $item['seat_key'] ?? $item['table_id'] ?? '' ),
-						'price'    => Money_Formatter::format( new Money( (int) $item['unit_amount'], Currency::from_code( (string) $item['currency'] ) ) ),
-						'attendee' => (string) $item['attendee_name'],
-					),
-					$this->orders->children( 'items', (int) $order['id'] )
-				),
+				'tickets'         => $this->tickets( $order ),
+				'entry'           => self::entry( $order, $status ),
 				'payment'         => null === $payment ? null : array(
 					'account' => $payment->account,
 					'iban'    => $payment->iban,
@@ -157,6 +201,40 @@ final class Order_Block {
 					'qr'      => 'data:image/svg+xml;base64,' . base64_encode( Qr_Code::svg( $payment->spd ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- An inline image.
 				),
 			)
+		);
+	}
+
+	/**
+	 * The entrance QR code and the PDF link of a paid order (ADR-0047).
+	 *
+	 * @param array<string, string|null> $order  The order row.
+	 * @param Order_Status               $status Its status; nothing before payment.
+	 *
+	 * @return array{qr: string, pdf: string}|null
+	 */
+	private static function entry( array $order, Order_Status $status ): ?array {
+		return Order_Status::Paid !== $status ? null : array(
+			'qr'  => Ticket_Codes::svg_uri( (int) $order['event_id'], (int) $order['id'] ),
+			'pdf' => add_query_arg( self::PDF_PARAM, '1' ),
+		);
+	}
+
+	/**
+	 * The tickets of an order for the page.
+	 *
+	 * @param array<string, string|null> $order The order row.
+	 *
+	 * @return list<array{name: string, place: string, price: string, attendee: string}>
+	 */
+	private function tickets( array $order ): array {
+		return array_map(
+			static fn ( array $item ): array => array(
+				'name'     => (string) $item['type_name'],
+				'place'    => (string) ( $item['seat_key'] ?? $item['table_id'] ?? '' ),
+				'price'    => Money_Formatter::format( new Money( (int) $item['unit_amount'], Currency::from_code( (string) $item['currency'] ) ) ),
+				'attendee' => (string) $item['attendee_name'],
+			),
+			$this->orders->children( 'items', (int) $order['id'] )
 		);
 	}
 

@@ -2,6 +2,8 @@
  * The organizer's side on the demo data: statement import and matching, payment review, cancellation,
  * check-in and exports (phase 37). The tests share one site and run in order.
  */
+import { readFileSync } from 'node:fs';
+
 import { expect, test } from '@playwright/test';
 
 import { EVENT, PAGE, login, screen, seat } from './helpers';
@@ -130,6 +132,63 @@ test( 'a ticket is checked in and the check-in undone', async ( { page } ) => {
 			.locator( '#wpbody-content' )
 			.getByRole( 'button', { name: /^Undo check-in:/ } )
 	).toHaveCount( 3 );
+} );
+
+test( 'the paid order page offers the entrance QR code and the PDF', async ( {
+	page,
+} ) => {
+	await page.goto( process.env.E2E_ORDER_URL ?? '' );
+	await expect(
+		page.getByRole( 'img', { name: 'Entrance QR code of this order' } )
+	).toBeVisible();
+
+	const [ download ] = await Promise.all( [
+		page.waitForEvent( 'download' ),
+		page.getByRole( 'link', { name: 'Download tickets (PDF)' } ).click(),
+	] );
+
+	expect( download.suggestedFilename() ).toMatch( /^tickets-\d+\.pdf$/ );
+	expect(
+		readFileSync( await download.path() )
+			.subarray( 0, 5 )
+			.toString()
+	).toBe( '%PDF-' );
+} );
+
+test( 'a scanned order code checks in the guests who are here', async ( {
+	page,
+} ) => {
+	// A barcode reader types the code and Enter into the focused field.
+	const content = await screen( page, 'checkin', `&event=${ EVENT }` );
+	const field = content.getByLabel(
+		'Ticket code (camera or barcode reader)'
+	);
+	const result = content.getByRole( 'status' ).last();
+	const scan = async ( code: string ) => {
+		await field.fill( code );
+		await field.press( 'Enter' );
+	};
+
+	await expect( field ).toBeFocused();
+	await scan( process.env.E2E_TICKET_CODE ?? '' );
+	await expect( result ).toContainText( 'Paid – confirm who is here' );
+	await expect( result ).toContainText( 'Petr Svoboda' );
+
+	// One guest has not come yet.
+	await result.getByRole( 'checkbox' ).last().uncheck();
+	await result.getByRole( 'button', { name: 'Check in 1 ticket' } ).click();
+	await expect( result ).toContainText( '1 ticket checked in.' );
+
+	await scan( process.env.E2E_TICKET_CODE ?? '' );
+	await expect( result.getByRole( 'checkbox' ) ).toHaveCount( 1 );
+	await result.getByRole( 'button', { name: 'Check in 1 ticket' } ).click();
+	await expect( result ).toContainText( '1 ticket checked in.' );
+
+	await scan( process.env.E2E_TICKET_CODE ?? '' );
+	await expect( result ).toContainText( 'Already checked in' );
+
+	await scan( 'SDE1.1.1.AAAAAAAAAAAAAAAAAAAAAA' );
+	await expect( result ).toContainText( 'Not a valid ticket' );
 } );
 
 test( 'the check-in list downloads as CSV', async ( { page } ) => {

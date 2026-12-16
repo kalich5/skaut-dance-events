@@ -73,7 +73,7 @@ final class Rest_Matrix_Test extends WP_UnitTestCase {
 			}
 		}
 
-		$expected = array_merge( array_keys( self::guest_routes() ), array_keys( self::admin_routes() ), array( 'GET /' . Rest_Api::NAMESPACE ) );
+		$expected = array_merge( array_keys( self::guest_routes() ), array_keys( self::admin_routes() ), array_keys( self::checkin_routes() ), array( 'GET /' . Rest_Api::NAMESPACE ) );
 		sort( $expected );
 		$registered = array_values( array_unique( $registered ) );
 		sort( $registered );
@@ -162,6 +162,58 @@ final class Rest_Matrix_Test extends WP_UnitTestCase {
 			wp_set_current_user( $manager );
 			$this->assertNotContains( $this->dispatch( $method, $path ), array( 401, 403 ), $key . ' as an event manager' );
 		}
+	}
+
+	/**
+	 * Tests the scanning routes (ADR-0046): 401 without a user or without the nonce of a cookie session, 403 without
+	 * the check-in capability, allowed for the door staff and event managers.
+	 */
+	public function test_checkin_routes(): void {
+		foreach ( self::checkin_routes() as $key => $path ) {
+			$request = static function () use ( $path ): WP_REST_Request {
+				$request = new WP_REST_Request( 'POST', $path );
+				$request->set_param( 'event', 1 );
+				$request->set_param( 'code', 'x' );
+				$request->set_param( 'items', array( 1 ) );
+
+				return $request;
+			};
+			$status  = static fn (): int => rest_get_server()->dispatch( $request() )->get_status();
+
+			wp_set_current_user( 0 );
+			$this->assertSame( 401, $status(), $key . ' without a user' );
+
+			foreach ( array( 'subscriber', 'sd_viewer', 'sd_payment_manager' ) as $role ) {
+				wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+				$this->assertSame( 403, $status(), $key . ' as ' . $role );
+			}
+
+			wp_set_current_user( self::factory()->user->create( array( 'role' => 'sd_checkin_manager' ) ) );
+			$GLOBALS['wp_rest_auth_cookie'] = true; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WordPress core global.
+			unset( $_REQUEST['_wpnonce'] );
+			rest_cookie_check_errors( null );
+			$this->assertSame( 401, $status(), $key . ' with a cookie and no nonce' );
+			unset( $GLOBALS['wp_rest_auth_cookie'] );
+
+			foreach ( array( 'sd_checkin_manager', 'sd_event_manager' ) as $role ) {
+				wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+				$this->assertSame( 200, $status(), $key . ' as ' . $role );
+			}
+		}
+	}
+
+	/**
+	 * The scanning routes.
+	 *
+	 * @return array<string, string> `METHOD route` => path.
+	 */
+	private static function checkin_routes(): array {
+		return self::full(
+			array(
+				'POST /checkin/scan'    => '/checkin/scan',
+				'POST /checkin/tickets' => '/checkin/tickets',
+			)
+		);
 	}
 
 	/**

@@ -13,6 +13,7 @@ use SkautDance\Events\Admin\Admin_Hooks;
 use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Frontend\Order_Block;
 use SkautDance\Events\Infrastructure\Database\Migrator;
+use SkautDance\Events\Infrastructure\Rest\Checkin_Controller;
 use SkautDance\Events\Infrastructure\Rest\Hall_Layout_Controller;
 use SkautDance\Events\Infrastructure\Rest\Public_Hall_Controller;
 use SkautDance\Events\Infrastructure\Rest\Reservation_Controller;
@@ -52,6 +53,7 @@ final class Plugin {
 	 * @param Reservation_Cleanup    $cleanup     Schedules the cleanup of expired reservations.
 	 * @param Order_Expiry           $expiry      Schedules the expiry of unpaid orders.
 	 * @param Email_Sender           $emails      Sends the queued customer emails.
+	 * @param Checkin_Controller     $checkin     Registers the scanning REST routes.
 	 */
 	public function __construct(
 		private readonly string $file,
@@ -69,7 +71,8 @@ final class Plugin {
 		private readonly Reservation_Controller $reservations,
 		private readonly Reservation_Cleanup $cleanup,
 		private readonly Order_Expiry $expiry,
-		private readonly Email_Sender $emails
+		private readonly Email_Sender $emails,
+		private readonly Checkin_Controller $checkin
 	) {}
 
 	/**
@@ -94,6 +97,7 @@ final class Plugin {
 		$this->cleanup->register( $this->hooks );
 		$this->expiry->register( $this->hooks );
 		$this->emails->register( $this->hooks );
+		$this->checkin->register( $this->hooks );
 	}
 
 	/**
