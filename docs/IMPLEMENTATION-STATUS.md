@@ -22,8 +22,8 @@
 | 17 | DONE | unit + integration (single site, multisite) + JS in CI | Bank transfer: site bank account in Settings (Czech number, IBAN derived), QR Platba (SPD) as locally generated SVG, `Payment_Provider` abstraction, payment details and QR in the checkout confirmation (ADR-0026) |
 | 18 | DONE | unit + integration (single site, multisite) in CI | Customer emails (order created, reminder, overdue, cancelled, paid) through a queue with retries (migration 8), editable templates and sender in Settings, QR Platba PNG when GD is available (ADR-0027) |
 | 19 | DONE | unit + integration (single site, multisite) in CI | CSV bank statement import: Fio preset and saved column mapping, preview then confirm, incoming payments only, deduplicated by fingerprint (migration 9, ADR-0028) |
-| 20 | READY | — | Needs detailing and approval |
-| 21 | BLOCKED | — | — |
+| 20 | DONE | unit + integration (single site, multisite) in CI | Payment matching after import and on demand, partial payments add up, Needs Review reasons, manual pay/link/resolve with notes (migration 10, ADR-0029) |
+| 21 | READY | — | Needs detailing and approval |
 | 22 | BLOCKED | — | — |
 | 23 | BLOCKED | — | — |
 | 24 | BLOCKED | — | — |
