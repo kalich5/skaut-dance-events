@@ -11,6 +11,7 @@ import {
 	readStored,
 	remaining,
 	rovingIndex,
+	ticketCount,
 	storageKey,
 	url,
 	type Reservation,
@@ -227,5 +228,12 @@ describe( 'rovingIndex', () => {
 		expect( rovingIndex( 'Home', 2, 3 ) ).toBe( 0 );
 		expect( rovingIndex( 'End', 0, 3 ) ).toBe( 2 );
 		expect( rovingIndex( 'a', 0, 3 ) ).toBeNull();
+	} );
+} );
+
+describe( 'ticketCount', () => {
+	it( 'adds the quantities', () => {
+		expect( ticketCount( reservation.items ) ).toBe( 9 );
+		expect( ticketCount( [] ) ).toBe( 0 );
 	} );
 } );

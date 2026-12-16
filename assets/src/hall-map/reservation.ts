@@ -279,6 +279,16 @@ export function rovingIndex(
 	}
 }
 
+/**
+ * The number of tickets in a selection (a whole table counts its seats).
+ *
+ * @param items The reservation items.
+ * @return The number of tickets.
+ */
+export function ticketCount( items: Item[] ): number {
+	return items.reduce( ( sum, item ) => sum + item.quantity, 0 );
+}
+
 export function remaining( expires: string, now: Date ): string {
 	const seconds = Math.max(
 		0,

@@ -12,6 +12,7 @@
  * - `due`             string The formatted deadline, empty when paid or cancelled.
  * - `tickets`         list<array{name: string, place: string, price: string, attendee: string}>
  * - `payment`         array{account: string, iban: string, holder: string, message: string, qr: string}|null
+ * Ticket cells carry `data-label` with their column header for the narrow-screen card layout (ADR-0037).
  *
  * @package skaut-dance-events
  */
@@ -36,10 +37,10 @@ defined( 'ABSPATH' ) || exit;
 		<tbody>
 			<?php foreach ( $args['tickets'] as $skaut_dance_events_ticket ) : ?>
 				<tr>
-					<td><?php echo esc_html( $skaut_dance_events_ticket['name'] ); ?></td>
-					<td><?php echo esc_html( $skaut_dance_events_ticket['place'] ); ?></td>
-					<td><?php echo esc_html( $skaut_dance_events_ticket['attendee'] ); ?></td>
-					<td><?php echo esc_html( $skaut_dance_events_ticket['price'] ); ?></td>
+					<td data-label="<?php esc_attr_e( 'Ticket', 'skaut-dance-events' ); ?>"><?php echo esc_html( $skaut_dance_events_ticket['name'] ); ?></td>
+					<td data-label="<?php esc_attr_e( 'Place', 'skaut-dance-events' ); ?>"><?php echo esc_html( $skaut_dance_events_ticket['place'] ); ?></td>
+					<td data-label="<?php esc_attr_e( 'Attendee', 'skaut-dance-events' ); ?>"><?php echo esc_html( $skaut_dance_events_ticket['attendee'] ); ?></td>
+					<td data-label="<?php esc_attr_e( 'Price', 'skaut-dance-events' ); ?>"><?php echo esc_html( $skaut_dance_events_ticket['price'] ); ?></td>
 				</tr>
 			<?php endforeach; ?>
 		</tbody>

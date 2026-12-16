@@ -14,7 +14,9 @@
  *                           `table_price` ('' = none), `available`.
  * - `selectable`    bool    Whether visitors can select seats now (sales open). The view script needs the
  *                           `sde-hall-map__cart`, `__status` and `__add` elements below; without them the map
- *                           stays read-only (ADR-0023). The checkout form and confirmation are optional (ADR-0024).
+ *                           stays read-only (ADR-0023). The checkout form and confirmation are optional (ADR-0024),
+ *                           and so is the `sde-hall-map__bar` for phones (ADR-0037). Table cells carry `data-label`
+ *                           with their column header for the narrow-screen card layout.
  * - `privacy_url`   string  The privacy policy page; '' when the site has none.
  *
  * @package skaut-dance-events
@@ -74,11 +76,11 @@ defined( 'ABSPATH' ) || exit;
 									<span class="sde-hall-map__description"><?php echo esc_html( $skaut_dance_events_row['description'] ); ?></span>
 								<?php endif; ?>
 							</th>
-							<td><?php echo esc_html( $skaut_dance_events_row['price'] ); ?></td>
-							<td><?php echo esc_html( '' === $skaut_dance_events_row['table_price'] ? '—' : $skaut_dance_events_row['table_price'] ); ?></td>
-							<td><?php echo esc_html( $skaut_dance_events_row['available'] ); ?></td>
+							<td data-label="<?php esc_attr_e( 'Price', 'skaut-dance-events' ); ?>"><?php echo esc_html( $skaut_dance_events_row['price'] ); ?></td>
+							<td data-label="<?php esc_attr_e( 'Whole table', 'skaut-dance-events' ); ?>"><?php echo esc_html( '' === $skaut_dance_events_row['table_price'] ? '—' : $skaut_dance_events_row['table_price'] ); ?></td>
+							<td data-label="<?php esc_attr_e( 'Available', 'skaut-dance-events' ); ?>"><?php echo esc_html( $skaut_dance_events_row['available'] ); ?></td>
 							<?php if ( $args['selectable'] ) : ?>
-								<td>
+								<td data-label="<?php esc_attr_e( 'Standing tickets', 'skaut-dance-events' ); ?>">
 									<?php if ( $skaut_dance_events_row['standing'] ) : ?>
 										<span class="sde-hall-map__add" data-type="<?php echo esc_attr( (string) $skaut_dance_events_row['type'] ); ?>" data-name="<?php echo esc_attr( $skaut_dance_events_row['name'] ); ?>">
 											<input type="number" class="sde-hall-map__quantity" min="1" max="100" value="1" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: ticket type */ __( 'Number of tickets: %s', 'skaut-dance-events' ), $skaut_dance_events_row['name'] ) ); ?>">
@@ -95,7 +97,7 @@ defined( 'ABSPATH' ) || exit;
 	<?php endif; ?>
 	<?php if ( $args['selectable'] ) : ?>
 		<p class="sde-hall-map__status" role="status" aria-live="polite"></p>
-		<section class="sde-hall-map__cart" hidden aria-label="<?php esc_attr_e( 'Your selection', 'skaut-dance-events' ); ?>">
+		<section class="sde-hall-map__cart" hidden tabindex="-1" aria-label="<?php esc_attr_e( 'Your selection', 'skaut-dance-events' ); ?>">
 			<h2 class="sde-hall-map__cart-title"><?php esc_html_e( 'Your selection', 'skaut-dance-events' ); ?></h2>
 			<p class="sde-hall-map__timer"></p>
 			<ul class="sde-hall-map__items"></ul>
@@ -140,6 +142,10 @@ defined( 'ABSPATH' ) || exit;
 				<button type="submit" class="sde-hall-map__button sde-hall-map__button--primary"><?php esc_html_e( 'Place order', 'skaut-dance-events' ); ?></button>
 			</form>
 		</section>
+		<div class="sde-hall-map__bar" hidden>
+			<span class="sde-hall-map__bar-summary"></span>
+			<button type="button" class="sde-hall-map__button sde-hall-map__button--primary" data-cart="show"><?php esc_html_e( 'Show selection', 'skaut-dance-events' ); ?></button>
+		</div>
 		<section class="sde-hall-map__confirmation" hidden tabindex="-1" aria-label="<?php esc_attr_e( 'Order placed', 'skaut-dance-events' ); ?>"></section>
 	<?php endif; ?>
 </div>

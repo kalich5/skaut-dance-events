@@ -796,6 +796,7 @@ final class Reservation_Test extends WP_UnitTestCase {
 
 		$html = $show( $link );
 		$this->assertStringContainsString( (string) $order->variable_symbol, $html );
+		$this->assertStringContainsString( 'data-label="Attendee"', $html, 'Cells name their column for the card layout.' );
 		$this->assertStringNotContainsString( '<b>Eva</b>', $html );
 		$this->assertStringNotContainsString( 'jana@example.org', $html, 'No contact data on the page.' );
 

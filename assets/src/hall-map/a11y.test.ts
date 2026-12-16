@@ -33,7 +33,7 @@ const FIXTURE = `
 		<tbody><tr><th scope="row">Standing</th><td>200 Kč</td><td><span class="sde-hall-map__add" data-type="2" data-name="Standing"><input type="number" class="sde-hall-map__quantity" min="1" max="100" value="1" aria-label="Number of tickets: Standing"><button type="button" class="sde-hall-map__button">Add</button></span></td></tr></tbody>
 	</table></div>
 	<p class="sde-hall-map__status" role="status" aria-live="polite"></p>
-	<section class="sde-hall-map__cart" aria-label="Your selection">
+	<section class="sde-hall-map__cart" tabindex="-1" aria-label="Your selection">
 		<h2 class="sde-hall-map__cart-title">Your selection</h2>
 		<p class="sde-hall-map__timer"></p>
 		<ul class="sde-hall-map__items"></ul>
@@ -51,6 +51,7 @@ const FIXTURE = `
 			<button type="submit" class="sde-hall-map__button sde-hall-map__button--primary">Place order</button>
 		</form>
 	</section>
+	<div class="sde-hall-map__bar" hidden><span class="sde-hall-map__bar-summary"></span><button type="button" class="sde-hall-map__button sde-hall-map__button--primary" data-cart="show">Show selection</button></div>
 	<section class="sde-hall-map__confirmation" hidden tabindex="-1" aria-label="Order placed"></section>
 </div>
 </main>`;
@@ -112,5 +113,71 @@ describe( 'hall map accessibility', () => {
 		);
 
 		expect( seats[ 0 ]!.ownerDocument.activeElement ).toBe( seats[ 2 ] );
+	} );
+} );
+
+describe( 'cart bar on phones', () => {
+	afterEach( () => {
+		vi.unstubAllGlobals();
+		window.localStorage.clear();
+	} );
+
+	it( 'sums up the selection and leads to the cart', async () => {
+		const api = 'https://example.org/wp-json/skaut-dance-events/v1';
+		const expires = new Date( Date.now() + 600_000 ).toISOString();
+		const reservation = {
+			event: 5,
+			expires_at: expires,
+			items: [
+				{
+					id: 1,
+					kind: 'seat',
+					ticket_type: 2,
+					object_id: null,
+					seats: [ 't1:1' ],
+					quantity: 1,
+					price: { amount: 30000, currency: 'CZK' },
+				},
+			],
+			total: { amount: 30000, currency: 'CZK' },
+		};
+
+		window.localStorage.setItem(
+			`sde-reservation:${ api }:5`,
+			JSON.stringify( { token: 'abc', expires } )
+		);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async ( address: string ) => ( {
+				ok: true,
+				json: async () =>
+					address.includes( 'reservations' )
+						? reservation
+						: { seats: {} },
+			} ) )
+		);
+		// jsdom does no layout.
+		Element.prototype.scrollIntoView = vi.fn();
+		document.body.innerHTML = FIXTURE;
+		const root = document.querySelector< HTMLElement >( '.sde-hall-map' )!;
+		setupCart( root );
+		await vi.waitFor( () =>
+			expect(
+				root.querySelector< HTMLElement >( '.sde-hall-map__bar' )!
+					.hidden
+			).toBe( false )
+		);
+
+		expect(
+			root.querySelector( '.sde-hall-map__bar-summary' )!.textContent
+		).toMatch( /^1 ticket · .+ · \d+:\d\d$/ );
+
+		root.querySelector< HTMLButtonElement >(
+			'[data-cart="show"]'
+		)!.click();
+
+		expect( root.ownerDocument.activeElement ).toBe(
+			root.querySelector( '.sde-hall-map__cart' )
+		);
 	} );
 } );

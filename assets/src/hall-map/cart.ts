@@ -2,7 +2,7 @@
  * Seat selection and the cart of the public hall map (ADR-0023). The server holds the reservation and quotes the
  * prices; this only shows them. Without the cart elements of the template the map stays read-only.
  */
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 import {
 	attendeeSlots,
@@ -12,6 +12,7 @@ import {
 	readStored,
 	remaining,
 	rovingIndex,
+	ticketCount,
 	storageKey,
 	svgImage,
 	url,
@@ -102,6 +103,12 @@ export function setupCart( root: HTMLElement ): void {
 	const attendees = form?.querySelector< HTMLElement >(
 		'.sde-hall-map__attendee-list'
 	);
+	const bar = root.querySelector< HTMLElement >( '.sde-hall-map__bar' );
+	const summary = bar?.querySelector< HTMLElement >(
+		'.sde-hall-map__bar-summary'
+	);
+	// The bar shows only while the cart is off screen (ADR-0037); without the observer it stays on.
+	let cartOnScreen = false;
 	const proceed = cart.querySelector< HTMLButtonElement >(
 		'[data-cart="continue"]'
 	);
@@ -359,7 +366,39 @@ export function setupCart( root: HTMLElement ): void {
 		say( message( result.failure ) );
 	};
 
+	function showBar(): void {
+		if ( ! bar || ! summary ) {
+			return;
+		}
+
+		const items = reservation?.items ?? [];
+
+		bar.hidden = 0 === items.length || cartOnScreen;
+		summary.textContent = reservation
+			? [
+					sprintf(
+						/* translators: %d: number of tickets */
+						_n(
+							'%d ticket',
+							'%d tickets',
+							ticketCount( items ),
+							'skaut-dance-events'
+						),
+						ticketCount( items )
+					),
+					reservation.total
+						? formatPrice( reservation.total, locale ?? 'cs' )
+						: '',
+					remaining( reservation.expires_at, new Date() ),
+				]
+					.filter( Boolean )
+					.join( ' · ' )
+			: '';
+	}
+
 	function tick(): void {
+		showBar();
+
 		if ( ! timer || ! reservation ) {
 			return;
 		}
@@ -688,6 +727,9 @@ export function setupCart( root: HTMLElement ): void {
 				'DELETE',
 				`/reservations/current/items/${ item.dataset.item ?? '' }`
 			);
+		} else if ( 'show' === action ) {
+			cart.scrollIntoView( { block: 'start' } );
+			cart.focus();
 		} else if ( 'release' === action ) {
 			void release();
 		} else if ( 'continue' === action && form ) {
@@ -696,6 +738,13 @@ export function setupCart( root: HTMLElement ): void {
 			form.querySelector< HTMLInputElement >( 'input' )?.focus();
 		}
 	} );
+
+	if ( 'IntersectionObserver' in window ) {
+		new IntersectionObserver( ( [ entry ] ) => {
+			cartOnScreen = entry?.isIntersecting ?? false;
+			showBar();
+		} ).observe( cart );
+	}
 
 	window.setInterval( tick, 1000 );
 	window.setInterval( () => {
