@@ -236,19 +236,87 @@ jobs:
         run: |
           php tests/Load/run.php 20
 
-  plugin-check:
-    name: "Plugin Check"
+  package:
+    name: "Package (ZIP)"
     runs-on: ubuntu-latest
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
 
-      - name: "Build plugin package"
+      - name: "Setup Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+
+      - name: "Build the plugin ZIP"
         run: |
-          mkdir -p build/skaut-dance-events
-          git archive HEAD | tar -x -C build/skaut-dance-events
+          bin/package.sh
+
+      - name: "Upload the plugin ZIP"
+        uses: actions/upload-artifact@v7
+        with:
+          name: skaut-dance-events
+          path: dist/skaut-dance-events.zip
+          if-no-files-found: error
+
+  plugin-check:
+    name: "Plugin Check"
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Download the plugin ZIP"
+        uses: actions/download-artifact@v8
+        with:
+          name: skaut-dance-events
+
+      - name: "Unpack the plugin ZIP"
+        run: |
+          unzip -q skaut-dance-events.zip -d package
 
       - name: "Run Plugin Check"
         uses: wordpress/plugin-check-action@v1
         with:
-          build-dir: build/skaut-dance-events
+          build-dir: package/skaut-dance-events
+
+  smoke:
+    name: >-
+      Smoke (ZIP on WordPress ${{ matrix.wordpress }}${{ matrix.multisite &&
+      ', multisite' || '' }})
+    needs: package
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {wordpress: "7.0"}
+          - {wordpress: "7.0", multisite: "1"}
+    services:
+      mysql:
+        image: mysql:8
+        ports:
+          - 3306:3306
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        options: >-
+          --health-cmd="mysqladmin ping" --health-interval=10s
+          --health-timeout=5s --health-retries=5
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Setup PHP"
+        uses: shivammathur/setup-php@2.40.0
+        with:
+          php-version: "8.3"
+          coverage: none
+          tools: wp-cli
+
+      - name: "Download the plugin ZIP"
+        uses: actions/download-artifact@v8
+        with:
+          name: skaut-dance-events
+
+      - name: "Install the ZIP and check it"
+        run: |
+          tests/Smoke/smoke.sh skaut-dance-events.zip ${{ matrix.wordpress }} ${{ matrix.multisite }}
