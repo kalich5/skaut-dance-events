@@ -27,7 +27,9 @@ release package must include).
 - Payment managers import bank statements (Fio or mapped CSV) with a preview;
   re-imports add no duplicates (ADR-0028). Exact payments pay orders
   automatically; the rest wait for review (ADR-0029).
-- Order managers list, search and edit orders (ADR-0030). There are no shortcodes.
+- Order managers list, search and edit orders (ADR-0030).
+- Customers see their order on the page with the Order block, from the link in
+  their emails (ADR-0031). There are no shortcodes.
 - Templates can be overridden by copying `templates/<name>.php` to
   `<your theme>/skaut-dance-events/<name>.php`; the variables are listed in
   each template. Colours follow the theme (`--sde-*` custom properties on

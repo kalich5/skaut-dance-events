@@ -269,3 +269,12 @@ on `wp_initialize_site` when the plugin is network-active (ADR-0008) through
 - `Admin\Orders_Screen` reads through `Infrastructure\Persistence\Wpdb_Order_Query`.
 - `Admin\Order_Actions` changes orders through `Order_Service` (incl. `update_details`)
   and resends emails through `Wpdb_Email_Queue::resend()`.
+
+## Guest order page (ADR-0031)
+
+- `Application\Order\Order_Token` signs and verifies links; `Infrastructure\WordPress\Order_Link`
+  holds the site key, the page option and builds URLs (also `{order_link}` in emails).
+- `Frontend\Order_Block` (block `skaut-dance-events/order`, template `templates/order.php`)
+  reads through `Wpdb_Order_Query`, rate-limits wrong tokens with `Rate_Limiter`.
+- Payments: `Payment_Matcher::reopen()`, `Wpdb_Payment_Repository::batches()` and the
+  search/date filter of `page()`/`count()`.

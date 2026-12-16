@@ -19,9 +19,9 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 22 — Payment Administration**
+**Phase 23 — Dashboard**
 Status: READY (needs detailing and approval)
-File: `docs/phases/22-payment-administration.md`
+File: `docs/phases/23-dashboard.md`
 
 ## Supported Platform and Compatibility
 

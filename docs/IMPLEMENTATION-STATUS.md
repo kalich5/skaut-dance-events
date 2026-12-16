@@ -24,8 +24,8 @@
 | 19 | DONE | unit + integration (single site, multisite) in CI | CSV bank statement import: Fio preset and saved column mapping, preview then confirm, incoming payments only, deduplicated by fingerprint (migration 9, ADR-0028) |
 | 20 | DONE | unit + integration (single site, multisite) in CI | Payment matching after import and on demand, partial payments add up, Needs Review reasons, manual pay/link/resolve with notes (migration 10, ADR-0029) |
 | 21 | DONE | unit + integration (single site, multisite) in CI | Orders screen: filtered list, detail with items, payments, history and emails; cancel, extend, mark paid, edit contact and attendees, resend (ADR-0030). Next: guest order page |
-| 22 | READY | — | Needs detailing and approval; start with the guest order page deferred from phases 18 and 21 |
-| 23 | BLOCKED | — | — |
+| 22 | DONE | unit + integration (single site, multisite) in CI | Guest order page (Order block, signed link valid until event end + 30 days, `{order_link}` in emails); payments: import history, return to review, search and date filter (ADR-0031) |
+| 23 | READY | — | Needs detailing and approval |
 | 24 | BLOCKED | — | — |
 | 25 | BLOCKED | — | — |
 | 26 | BLOCKED | — | — |
