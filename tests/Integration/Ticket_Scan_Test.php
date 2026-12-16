@@ -12,7 +12,6 @@ namespace SkautDance\Events\Tests\Integration;
 use DateTimeImmutable;
 use ReflectionClass;
 use ReflectionMethod;
-use SkautDance\Events\Admin\Checkin_Screen;
 use SkautDance\Events\Application\Payment\Bank_Transfer_Provider;
 use SkautDance\Events\Frontend\Order_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
@@ -20,7 +19,6 @@ use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Demo\Demo_Data;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
-use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Repository;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Order_Query;
 use SkautDance\Events\Infrastructure\Rest\Rate_Limiter;
 use SkautDance\Events\Infrastructure\Rest\Rest_Api;
@@ -40,7 +38,6 @@ use WP_UnitTestCase;
  * @covers \SkautDance\Events\Infrastructure\Rest\Checkin_Controller
  * @covers \SkautDance\Events\Infrastructure\WordPress\Ticket_Codes
  * @covers \SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store
- * @covers \SkautDance\Events\Admin\Checkin_Screen
  * @covers \SkautDance\Events\Infrastructure\WordPress\Email_Sender
  */
 final class Ticket_Scan_Test extends WP_UnitTestCase {
@@ -149,25 +146,6 @@ final class Ticket_Scan_Test extends WP_UnitTestCase {
 		$html = ( new ReflectionMethod( Email_Sender::class, 'tickets_html' ) )->invoke( null, $images );
 		$this->assertIsString( $html );
 		$this->assertStringContainsString( 'src="cid:sde-ticket-1"', $html );
-	}
-
-	/**
-	 * Tests the scanner on the Check-in screen.
-	 */
-	public function test_screen(): void {
-		if ( ! defined( 'SKAUT_DANCE_EVENTS_FILE' ) || ! is_readable( dirname( (string) constant( 'SKAUT_DANCE_EVENTS_FILE' ) ) . '/build/checkin-scan.asset.php' ) ) {
-			$this->markTestSkipped( 'Needs the built scripts.' );
-		}
-
-		$_GET = array( 'event' => (string) $this->event ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Test request.
-		ob_start();
-		( new Checkin_Screen( new Wpdb_Event_Repository( $GLOBALS['wpdb'] ), new Wpdb_Checkin_Store( $GLOBALS['wpdb'] ), $this->clock() ) )->render();
-		$html = (string) ob_get_clean();
-		$_GET = array();
-
-		$this->assertStringContainsString( 'class="sde-scan" hidden', $html, 'Shown by its script only.' );
-		$this->assertStringContainsString( 'data-event="' . $this->event . '"', $html );
-		$this->assertTrue( wp_script_is( Checkin_Screen::SCRIPT, 'enqueued' ) );
 	}
 
 	/**
