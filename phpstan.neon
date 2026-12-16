@@ -10,4 +10,5 @@ parameters:
     - src
     - tests
   scanFiles:
+    - tests/stubs/wp-cli.php
     - vendor/php-stubs/wordpress-tests-stubs/wordpress-tests-stubs.php

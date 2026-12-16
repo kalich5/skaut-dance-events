@@ -30,11 +30,15 @@ if [ -n "$multisite" ]; then
 	# A site created after network activation gets its own tables.
 	wp site create --slug=second --quiet
 	wp eval-file "$checks" --url=localhost/second
+	wp skaut-dance-events demo create --user=admin --url=localhost/second
+	wp skaut-dance-events demo delete --url=localhost/second
 	wp plugin deactivate skaut-dance-events --network
 else
 	wp core install "${args[@]}"
 	wp plugin install "$zip" --activate
 	wp eval-file "$checks"
+	wp skaut-dance-events demo create --user=admin
+	wp skaut-dance-events demo delete
 	wp plugin deactivate skaut-dance-events
 fi
 

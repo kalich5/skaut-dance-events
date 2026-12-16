@@ -50,11 +50,13 @@ use SkautDance\Events\Application\Payment\Statement_Parser;
 use SkautDance\Events\Application\Report\Event_Overview;
 use SkautDance\Events\Application\Reservation\Reservation_Service;
 use SkautDance\Events\Application\Ticket\Ticket_Type_Service;
+use SkautDance\Events\Cli\Demo_Command;
 use SkautDance\Events\Frontend\Hall_Map_Block;
 use SkautDance\Events\Frontend\Order_Block;
 use SkautDance\Events\Infrastructure\Database\Migrations;
 use SkautDance\Events\Infrastructure\Database\Migrator;
 use SkautDance\Events\Infrastructure\Database\Wpdb_Transaction;
+use SkautDance\Events\Infrastructure\Demo\Demo_Data;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Checkin_Store;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Email_Queue;
 use SkautDance\Events\Infrastructure\Persistence\Wpdb_Event_Hall_Repository;
@@ -148,4 +150,8 @@ require_once __DIR__ . '/autoload.php';
 		new Order_Expiry( new Order_Service( $orders, $clock ) ),
 		new Email_Sender( $emails, $payments, new Email_Templates(), $clock )
 	) )->register();
+
+	if ( defined( 'WP_CLI' ) && WP_CLI ) {
+		WP_CLI::add_command( 'skaut-dance-events demo', new Demo_Command( new Demo_Data( $GLOBALS['wpdb'], new Wpdb_Transaction( $GLOBALS['wpdb'] ), $clock ) ) );
+	}
 } )();
