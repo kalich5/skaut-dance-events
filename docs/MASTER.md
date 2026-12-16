@@ -19,7 +19,7 @@ loads only the context needed for the current task.
   never reused.
 
 ## Current phase
-**Phase 38 — Admin Uat**
+**Phase 38 — Admin UAT**
 Status: READY (needs detailing and approval)
 File: `docs/phases/38-admin-uat.md`
 
